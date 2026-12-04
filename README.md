@@ -83,3 +83,16 @@ pipenv sync --dev
 ```
 
 Run tests inside either folder with `pipenv run pytest`. Before pushing, run `pipenv run black .` in the folder you changed.
+To run the app locally, start the two services in two terminals:
+
+```bash
+cd evolution-engine
+pipenv run python engine.py
+```
+
+```bash
+cd web-app
+pipenv run flask run --port 5001
+```
+
+Then open http://localhost:5001. To watch evolution quickly, set `EVOLVE_EVERY_SECONDS=30` in `.env` before starting both.
