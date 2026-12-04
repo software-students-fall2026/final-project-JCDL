@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Blob Evolution</title>
+  </head>
+  <body>
+    <main>
+      <h1>Blob Evolution</h1>
+
+      {% if blobs %}
+      <p>Living blobs: {{ blobs | length }}</p>
+      <ul>
+        {% for blob in blobs %}
+        <li>
+          hue {{ blob.genes.hue }}, size {{ blob.genes.size }},
+          eyes {{ blob.genes.eyes }}, legs {{ blob.genes.legs }},
+          spikes {{ blob.genes.spikes }}, loves {{ blob.loves }}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>No blobs yet.</p>
+      {% endif %}
+    </main>
+  </body>
+</html>
