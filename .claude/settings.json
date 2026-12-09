@@ -10,6 +10,26 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.automations/save-transcript.py\" --tool=claude || python \"$CLAUDE_PROJECT_DIR/.automations/save-transcript.py\" --tool=claude"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.automations/save-transcript.py\" --tool=claude || python \"$CLAUDE_PROJECT_DIR/.automations/save-transcript.py\" --tool=claude"
+          }
+        ]
+      }
     ]
   }
 }

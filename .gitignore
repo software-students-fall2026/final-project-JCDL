@@ -147,3 +147,6 @@ dmypy.json
 
 # Cython debug symbols
 cython_debug/
+
+# personal Claude Code settings (e.g. permissions), never shared
+.claude/settings.local.json
