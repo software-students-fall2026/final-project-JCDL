@@ -15,7 +15,7 @@ A population of little creatures that evolves by popular vote. Each blob is draw
 |---|---|---|
 | Web app | `web-app/` | Flask site. Shows the living blobs, lets visitors love them, shows past generations. |
 | Evolution engine | `evolution-engine/` | Python program on a timer. Kills the least loved blobs and breeds the most loved. |
-| Database | none (official `mongo` image) | Stores the blobs. The two services only communicate through it. |
+| Database | none (official `mongo` image) | Stores the blobs. The two services communicate only through it. |
 
 ## Data contract
 
