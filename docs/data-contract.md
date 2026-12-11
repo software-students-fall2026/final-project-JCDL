@@ -9,7 +9,7 @@ It stores what [game-spec.md](game-spec.md) settles and nothing more. A change t
 1. [The one rule](#1-the-one-rule)
 2. [Database roles](#2-database-roles)
 3. [Conventions](#3-conventions)
-4. [Collections](#4-collections): [`users`](#users), [`worlds`](#worlds), [`blobs`](#blobs), [`expeditions`](#expeditions), [`actions`](#actions), [`config`](#config)
+4. [Collections](#4-collections): [`users`](#users), [`worlds`](#worlds), [`blobs`](#blobs), [`expeditions`](#expeditions), [`events`](#events), [`actions`](#actions), [`config`](#config)
 5. [What the browser must never receive](#5-what-the-browser-must-never-receive)
 6. [What is not stored](#6-what-is-not-stored)
 7. [Enums](#7-enums)
@@ -22,7 +22,7 @@ It stores what [game-spec.md](game-spec.md) settles and nothing more. A change t
 **The web app asks. The engine decides.**
 
 - The **web app** owns accounts. It creates and updates `users`, and it adds the player's requests to `actions`. It reads everything else to draw the game.
-- The **engine** owns the game. It is the only writer of `worlds`, `blobs` and `expeditions`. It takes requests from `actions` in the order they were made, applies or rejects each one, and records the result.
+- The **engine** owns the game. It is the only writer of `worlds`, `blobs`, `expeditions` and `events`. It takes requests from `actions` in the order they were made, applies or rejects each one, and records the result.
 - Every player move goes through `actions`: giving love, naming a blob, sending an expedition, spending deity points. The web app never changes game state directly, even for something as small as a name.
 
 So every field has exactly one writer, and work on one service cannot corrupt what the other one owns.
@@ -37,11 +37,12 @@ The rule above is enforced by MongoDB itself, not only by this file. Each servic
 | `worlds` | read | read, insert, update |
 | `blobs` | read | read, insert, update |
 | `expeditions` | read | read, insert, update |
+| `events` | read | read, insert |
 | `actions` | read, insert | read, update |
 | `config` | read | read, insert |
 
 - Nobody deletes. No service has delete rights on any collection (see [Conventions](#3-conventions)).
-- The engine can only insert `config`, never update it, because it is seeded once and then left alone.
+- The engine can only insert `config` and `events`, never update them. The config is seeded once and then left alone, and an event is a record of something that happened.
 - A third user, the database administrator, exists for setup and for people fixing things by hand. No service uses it.
 - On a developer's machine and in tests, a service may connect without these users. The rule still holds there, kept by the code and by this file.
 
@@ -51,7 +52,7 @@ The rule above is enforced by MongoDB itself, not only by this file. Each servic
 - **Times** are UTC datetimes.
 - **Enums** are lowercase strings, exactly as listed in [Enums](#7-enums).
 - **Null and missing.** A field in a table below is always present. When it has no value it is `null`. The one exception is `blobs.evolved`, where a missing key has a meaning.
-- **Nothing is deleted.** Dead blobs, ended worlds, finished expeditions and handled actions all stay. The family tree and the player's history need them.
+- **Nothing is deleted.** Dead blobs, ended worlds, finished expeditions, events and handled actions all stay. The family tree and the player's history need them.
 - **Numbers are plain numbers.** How big a stat can be, how much love a blob can hold and every other limit is tuning, and lives in `config`.
 - **"By"** in the tables below says who writes the field: **W** for the web app, **E** for the engine.
 
@@ -63,6 +64,7 @@ The rule above is enforced by MongoDB itself, not only by this file. Each servic
 | [`worlds`](#worlds) | world, active or ended | engine |
 | [`blobs`](#blobs) | blob, living or dead | engine |
 | [`expeditions`](#expeditions) | expedition, running or finished | engine |
+| [`events`](#events) | thing that happened in a world | engine |
 | [`actions`](#actions) | player request | web app adds, engine records the result |
 | [`config`](#config) | game (a single document) | engine, once |
 
@@ -70,11 +72,12 @@ How they point at each other:
 
 ```
 users ◄── worlds ◄── blobs ◄──► expeditions
-  ▲          ▲
+  ▲          ▲  ▲
+  │          │  └── events
   └── actions ┘
 ```
 
-A world belongs to one user. A blob and an expedition belong to one world. An action names the user who asked and the world it is about.
+A world belongs to one user. A blob, an expedition and an event belong to one world. An action names the user who asked and the world it is about.
 
 ### `users`
 
@@ -103,6 +106,7 @@ One world. A user's current world is the one with their `user_id` and status `ac
 | `ended_at` | time or null | E | Set when the last blob dies |
 | `last_tick_at` | time | E | How far the engine has moved this world forward. It stops moving once the player has been away longer than the cap |
 | `seed` | number | E | Starts the world's random numbers, so a test can repeat an exact result |
+| `step` | number | E | How many steps the engine has moved this world forward. With `seed`, it fixes the random numbers of every step, so no roll is ever repeated or skipped |
 | `generation` | number | E | The highest generation born so far |
 
 Love and deity points:
@@ -129,6 +133,7 @@ The Meadow:
 |---|---|---|
 | `key` | enum | Achievement |
 | `item` | string, number or null | Which one, for an achievement earned once per item. Null otherwise |
+| `points` | number | The deity points it paid, kept so that later tuning does not change the past |
 | `earned_at` | time | |
 
 | Achievement key | `item` | How often |
@@ -158,12 +163,14 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `_id` | id | E | |
 | `world_id` | id | E | |
 | `name` | string | E | An automatic name at first, replaced when the player names the blob |
+| `named_by_player` | boolean | E | False while the blob still has its automatic name |
 | `origin` | enum | E | Blob origin |
 | `parents` | list of id | E | Two for a blob born in the world, empty for a founder or a wild blob |
 | `found_by` | id or null | E | For a wild blob, the blob that found it. The two pair up at home |
 | `generation` | number | E | 0 for a founder or a wild blob. For a blob born in the world, one more than its higher parent |
 | `born_at` | time | E | For a founder or a wild blob, when it joined the world |
 | `genes` | object | E | `hue`, `eyes`, `pattern`, `sheen` |
+| `mutations` | list of string | E | The stat keys and gene keys that came from a big mutation at birth. Empty for most blobs. Hidden stats are left out when sent to the browser |
 
 **Stats.** What it is capable of.
 
@@ -222,6 +229,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `started_at` | time | E | |
 | `ended_at` | time or null | E | |
 | `checkpoint` | number | E | The last checkpoint reached, from 1 to 3. 0 before the first |
+| `next_change_at` | time or null | E | When the blob next arrives at a checkpoint or sets off from one. Null once the trip is over. The engine needs it to carry a trip across wake-ups |
 | `outcome` | enum or null | E | How the trip ended. Null while running |
 | `wild_blob_id` | id or null | E | The wild blob that came home, for a `wild_mate` outcome |
 | `log` | list of object | E | One entry per checkpoint reached, in order. This is the report the player reads when the trip is over |
@@ -238,6 +246,38 @@ One blob, from the moment it joins the world. It stays after it dies.
 A blob that has a breakthrough carries on, so one log can hold several results. Whether the blob is travelling or resting right now is on the blob, in `location`.
 
 **Indexes:** `world_id` with `status`; `blob_id`.
+
+### `events`
+
+The news of a world: one short entry each time something worth telling the player happens. The page uses it to show what changed since the player's last visit, by comparing `at` with `users.last_seen_at`. The engine adds entries and never changes them.
+
+| Field | Type | By | Notes |
+|---|---|---|---|
+| `_id` | id | E | |
+| `world_id` | id | E | |
+| `at` | time | E | |
+| `type` | enum | E | Event type |
+| `blob_ids` | list of id | E | The blobs it is about, in the order given below |
+| `detail` | string or null | E | Extra information, see below |
+
+| Event type | `blob_ids` | `detail` |
+|---|---|---|
+| `born` | the child, then its two parents | null |
+| `grew_up` | the blob | its new life stage |
+| `died` | the blob | the death cause |
+| `befriended` | the two blobs | null |
+| `friendship_ended` | the two blobs | null |
+| `love_level_changed` | the blob | its new love level |
+| `expedition_left` | the blob | the biome |
+| `expedition_returned` | the blob, then the wild blob if there is one | the outcome |
+| `rank_up` | the blob | its new rank |
+| `evolved_stat_gained` | the blob | the stat's key |
+| `achievement` | empty | the achievement key |
+| `world_ended` | empty | null |
+
+The web app writes the sentence the player reads. The engine stores only what happened.
+
+**Indexes:** `world_id` with `at`.
 
 ### `actions`
 
@@ -300,7 +340,9 @@ The web app can read every collection, so it must leave these out of anything it
 - **`blobs.hidden`**. The spec says hidden stats are never shown.
 - **`worlds.seed`**. It would let a player predict results.
 - **`users.password_hash`**.
-- **The `log` of a running expedition.** The player sees what happened only when the trip is over. Until then, the page shows where the blob is and nothing more.
+- **The `log` and `next_change_at` of a running expedition.** The player sees what happened only when the trip is over. Until then, the page shows where the blob is and nothing more.
+- **`worlds.step`**, for the same reason as the seed.
+- **Hidden stat keys in `blobs.mutations`.**
 - **Anything from another user's world.**
 
 ## 6. What is not stored
@@ -328,6 +370,7 @@ Stored as lowercase strings, exactly as written here.
 | Expedition status | `running`, `finished` |
 | Outcome | `died`, `came_home`, `turned_back`, `wild_mate` |
 | Checkpoint result | `died`, `grew`, `breakthrough`, `wild_mate` |
+| Event type | `born`, `grew_up`, `died`, `befriended`, `friendship_ended`, `love_level_changed`, `expedition_left`, `expedition_returned`, `rank_up`, `evolved_stat_gained`, `achievement`, `world_ended` |
 | Action type | `create_world`, `give_love`, `name_blob`, `send_expedition`, `matchmake`, `open_biome`, `expand_meadow`, `raise_love_cap`, `make_beloved` |
 | Action status | `pending`, `done`, `rejected` |
 | Achievement | `new_generation`, `checkpoint_cleared`, `biome_cleared`, `evolved_stat`, `rank_reached`, `first_wild_mate`, `first_beloved`, `first_big_mutation`, `first_old_age_death`, `all_evolved_stats`, `meadow_full` |
@@ -344,17 +387,17 @@ Stat keys, used in `base`, `evolved`, `stats_now`, `hidden` and `gains`:
 
 | Game spec section | Stored in |
 |---|---|
-| 2. The world | `users`; `worlds.status`, `capacity`, `last_tick_at`; `users.last_seen_at` for the cap on time away |
-| 3. A blob | `blobs.name`, `genes`, `parents`, `generation`, `origin` |
+| 2. The world | `users`; `worlds.status`, `capacity`, `last_tick_at`; `users.last_seen_at` for the cap on time away; `events` for what happened meanwhile |
+| 3. A blob | `blobs.name`, `named_by_player`, `genes`, `parents`, `generation`, `origin` |
 | 4. Stats | `blobs.base`, `evolved`, `stats_now`, `hidden` |
 | 5. States | `blobs.age`, `life_stage`, `health_now`, `fatigue`, `love_level`, `rank`, `location` |
 | 6. Life at home | `blobs.friends`. Activities are not stored |
 | 7. Life and death | `blobs.age`, `life_stage`, `alive`, `died_at`, `death_cause` |
 | 8. Love | `worlds.love_pool`, `love_cap`; `blobs.love`, `love_level` |
-| 9. Breeding | `blobs.parents`, `found_by`, `times_bred`, `last_bred_at` |
+| 9. Breeding | `blobs.parents`, `found_by`, `mutations`, `times_bred`, `last_bred_at` |
 | 10. Ranks | `blobs.rank` |
 | 11. Deity points | `worlds.deity_points`, `achievements`, `open_biomes`, `love_cap_raises`, `meadow_expansions` |
-| 12. Expeditions | `expeditions`; `blobs.location`, `expedition_id` |
+| 12. Expeditions | `expeditions`; `blobs.location`, `expedition_id`; `worlds.seed`, `step` for repeatable results |
 
 ## 9. Provisional parts
 
