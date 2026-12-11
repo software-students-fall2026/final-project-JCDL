@@ -1,5 +1,16 @@
 # Decision log
 
+## 2026-12-10: A status page every teammate runs for themselves (Jrleitersdorf)
+
+**Decided:** Replace the Mac-only status dashboard (a claude.ai artifact refreshed by hand) with `tools/team-status/status.py`, a small local web page anyone can open with one command. It detects the person from `git config user.name` and `gh api user`.
+
+**Options considered:**
+- Keep publishing a private artifact. Only Julian could refresh or see it.
+- A static HTML file written by the script. Simple, but no Refresh button and stale quickly.
+- A local server on 127.0.0.1 using only Python's standard library. Chosen.
+
+**Why this one:** No new dependencies, nothing to deploy, and each teammate sees their own work. Julian found the old board confusing, so the page has six plain tabs (Working now, Waiting on you, Red checks, Amber checks, Transcripts on GitHub, Open PRs) and folds finished items away.
+
 ## 2026-12-09: Claude Code guardrails for the course rules (carinutza)
 
 **Decided:** Add a `CLAUDE.md` instruction file that states the course rules for agents. For now, `.claude/settings.json` stays exactly as the instructor provided it, with no extra permission rules or hooks.

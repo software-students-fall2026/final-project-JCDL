@@ -96,3 +96,13 @@ pipenv run flask run --port 5001
 ```
 
 Then open http://localhost:5001. To watch evolution quickly, set `EVOLVE_EVERY_SECONDS=30` in `.env` before starting both.
+
+## My status page
+
+See your own agent work at a glance (who you are comes from your git name and `gh` login):
+
+```bash
+python3 tools/team-status/status.py
+```
+
+It opens a local page with six tabs: Working now, Waiting on you, Red checks, Amber checks, Transcripts on GitHub and Open PRs. Finished items fold away. Needs Python 3 and the `gh` CLI (`gh auth login`). It only reads; press Ctrl+C to stop it. Details in [tools/team-status/README.md](tools/team-status/README.md).

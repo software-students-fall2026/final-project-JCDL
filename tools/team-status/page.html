@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My project status</title>
+<style>
+  :root {
+    --bg: #f6f6f3; --card: #ffffff; --ink: #1d1d1b; --muted: #6b6b66;
+    --line: #e4e3dd; --accent: #2f5bd3; --red: #c8321e; --amber: #b7791f;
+    --green: #2f7d4f; --redbg: #fbeceA; --amberbg: #fbf3e2; --greenbg: #e9f4ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614; --card: #1f1f1d; --ink: #ecebe6; --muted: #9a9993;
+      --line: #33332f; --accent: #7d9bff; --red: #ff7a66; --amber: #e8b04f;
+      --green: #6cc890; --redbg: #3a201b; --amberbg: #362c19; --greenbg: #1b3024;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  button.refresh { border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 8px; padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+  button.refresh:hover { border-color: var(--accent); }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 22px 0 18px; }
+  nav button { border: 1px solid var(--line); background: transparent; color: var(--ink);
+    border-radius: 999px; padding: 6px 13px; font: inherit; font-size: 14px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px; }
+  nav button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .count { font-size: 12px; min-width: 20px; padding: 0 6px; border-radius: 999px;
+    background: var(--line); color: var(--ink); text-align: center; }
+  nav button[aria-selected="true"] .count { background: var(--bg); color: var(--ink); }
+  .count.red { background: var(--red); color: #fff; }
+  .count.amber { background: var(--amber); color: #fff; }
+  .count.zero { opacity: .45; }
+  .intro { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    margin-bottom: 8px; }
+  .card > summary { list-style: none; cursor: pointer; padding: 12px 14px;
+    display: flex; gap: 10px; align-items: flex-start; }
+  .card > summary::-webkit-details-marker { display: none; }
+  .card > summary::after { content: "▸"; margin-left: auto; color: var(--muted);
+    transition: transform .15s; }
+  .card[open] > summary::after { transform: rotate(90deg); }
+  .card.plain > summary { cursor: default; }
+  .card.plain > summary::after { content: ""; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; flex: none; background: var(--muted); }
+  .dot.red { background: var(--red); } .dot.amber { background: var(--amber); }
+  .dot.green { background: var(--green); } .dot.blue { background: var(--accent); }
+  .t { font-weight: 560; }
+  .d { color: var(--muted); font-size: 13.5px; }
+  .body { padding: 0 14px 13px 33px; font-size: 14px; }
+  .body p { margin: 4px 0; }
+  .body ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+  .pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--muted); margin-left: 6px; font-weight: 400; }
+  .pill.red { color: var(--red); background: var(--redbg); border-color: transparent; }
+  .pill.amber { color: var(--amber); background: var(--amberbg); border-color: transparent; }
+  .pill.green { color: var(--green); background: var(--greenbg); border-color: transparent; }
+  .empty { padding: 26px; text-align: center; color: var(--muted); border: 1px dashed var(--line);
+    border-radius: 10px; }
+  details.finished { margin-top: 18px; }
+  details.finished > summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 6px 0; }
+  details.finished[open] > summary { margin-bottom: 8px; }
+  .banner { background: var(--amberbg); color: var(--ink); border-radius: 10px; padding: 10px 14px;
+    margin-top: 14px; font-size: 14px; }
+  .loading { color: var(--muted); padding: 40px 0; text-align: center; }
+  .right { margin-left: auto; text-align: right; flex: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="hello">My project status</h1>
+      <div class="sub" id="sub">Loading…</div>
+    </div>
+    <button class="refresh" id="refresh">Refresh</button>
+  </header>
+  <div id="banner"></div>
+  <nav id="tabs" role="tablist"></nav>
+  <main id="panel"><div class="loading">Reading git and GitHub…</div></main>
+</div>
+<script>
+const TABS = [
+  {id: "working", name: "Working now",
+   intro: "Agent sessions that saved a transcript in the last 15 minutes.",
+   empty: "No agent is working right now.", finished: "Quiet worktrees"},
+  {id: "waiting", name: "Waiting on you",
+   intro: "Things only you can do: reviews, PR sections, left-over work.",
+   empty: "Nothing is waiting on you.", finished: "Your merged PRs"},
+  {id: "red", name: "Red checks", color: "red",
+   intro: "Rule breaks that can cost points. Fix these first.",
+   empty: "No red checks. Every rule passes.", finished: "Passing checks"},
+  {id: "amber", name: "Amber checks", color: "amber",
+   intro: "Not broken, but needs tidying before you submit.",
+   empty: "No amber checks.", finished: null},
+  {id: "transcripts", name: "Transcripts on GitHub",
+   intro: "Only transcripts pushed to GitHub count. Not yet pushed are listed first.",
+   empty: "Every transcript is on GitHub.", finished: "Already on GitHub"},
+  {id: "prs", name: "Open PRs",
+   intro: "Open pull requests on the team repository. Yours first.",
+   empty: "No open pull requests.", finished: "Recently closed or merged"},
+];
+let data = null;
+let current = localStorage.getItem("tab") || "waiting";
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+    else n.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) n.append(k);
+  return n;
+}
+function ago(min) {
+  if (min == null) return "never";
+  if (min < 1) return "just now";
+  if (min < 60) return `${Math.round(min)} min ago`;
+  if (min < 1440) return `${Math.round(min / 60)} h ago`;
+  return `${Math.round(min / 1440)} d ago`;
+}
+function link(url, text) { return url ? el("a", {href: url, target: "_blank", text}) : text; }
+
+function card({dot, title, detail, right, body, open}) {
+  const sum = el("summary", {},
+    el("span", {class: "dot " + (dot || "")}),
+    el("div", {}, el("div", {class: "t"}, title), detail ? el("div", {class: "d"}, detail) : null),
+    right ? el("div", {class: "right d"}, right) : null);
+  const d = el("details", {class: "card" + (body ? "" : " plain")}, sum);
+  if (body) { d.append(el("div", {class: "body"}, ...body)); if (open) d.open = true; }
+  else sum.addEventListener("click", e => e.preventDefault());
+  return d;
+}
+
+const RENDER = {
+  working: r => card({dot: "blue", title: r.title,
+    detail: `${r.branch || "no branch"} · ${r.detail || ""}`, right: ago(r.minutes_ago),
+    body: [el("p", {class: "d", text: r.path})]}),
+  waiting: r => card({dot: r.kind === "review" ? "blue" : "amber",
+    title: r.url ? link(r.url, r.title) : r.title, detail: r.detail}),
+  check: r => card({dot: r.status === "ok" ? "green" : r.status, title: r.title,
+    body: [el("p", {}, r.why),
+           r.status !== "ok" ? el("p", {}, el("span", {class: "label", text: "How to fix  "}), r.fix) : null,
+           r.items.length ? el("ul", {}, ...r.items.map(i => el("li", {text: i}))) : null]}),
+  transcripts: r => card({dot: r.on_github ? "green" : "amber",
+    title: r.worktree || r.branch || r.session,
+    detail: `${r.tool} · session ${r.session}` + (r.older_copy_on_github ? " · an older copy is on GitHub" : ""),
+    right: "saved " + ago(r.minutes_ago),
+    body: [el("p", {class: "d", text: r.path})]}),
+  prs: r => {
+    const mine = data.me.login === r.author;
+    const ci = {failing: ["red", "tests failing"], passing: ["green", "tests pass"],
+                running: ["amber", "tests running"], none: [null, "no tests yet"]}[r.ci];
+    const t = el("span", {}, link(r.url, `#${r.number} ${r.title}`),
+      r.draft ? el("span", {class: "pill", text: "draft"}) : null,
+      r.state !== "OPEN" ? el("span", {class: "pill" + (r.state === "MERGED" ? " green" : ""), text: r.state.toLowerCase()}) : null,
+      r.state === "OPEN" ? el("span", {class: "pill " + (ci[0] || ""), text: ci[1]}) : null);
+    const bits = [mine ? "yours" : `by ${r.author}`];
+    if (r.decision === "APPROVED") bits.push("approved");
+    if (r.decision === "CHANGES_REQUESTED") bits.push("changes asked");
+    if (r.missing.length && r.state === "OPEN") bits.push(`missing: ${r.missing.join(", ")}`);
+    return card({dot: mine ? "blue" : "", title: t, detail: bits.join(" · ")});
+  },
+};
+const renderer = id => (id === "red" || id === "amber") ? RENDER.check : RENDER[id];
+
+function counts(id) { return data ? data.tabs[id].active.length : 0; }
+
+function drawTabs() {
+  const nav = document.getElementById("tabs"); nav.textContent = "";
+  for (const t of TABS) {
+    const n = counts(t.id);
+    const b = el("button", {role: "tab", "aria-selected": String(t.id === current)},
+      t.name, el("span", {class: "count " + (n ? (t.color || "") : "zero"), text: String(n)}));
+    b.onclick = () => { current = t.id; localStorage.setItem("tab", t.id); draw(); };
+    nav.append(b);
+  }
+}
+
+function drawPanel() {
+  const p = document.getElementById("panel"); p.textContent = "";
+  const t = TABS.find(x => x.id === current);
+  const tab = data.tabs[current];
+  p.append(el("p", {class: "intro", text: t.intro}));
+  if (current === "prs" && !data.github_ok)
+    p.append(el("div", {class: "empty", text: "GitHub isn't reachable. Run gh auth login, then Refresh."}));
+  else if (!tab.active.length) p.append(el("div", {class: "empty", text: t.empty}));
+  else tab.active.forEach(r => p.append(renderer(current)(r)));
+  if (t.finished && tab.finished.length) {
+    const key = "open-" + current;
+    const f = el("details", {class: "finished"},
+      el("summary", {text: `${t.finished} (${tab.finished.length})`}));
+    tab.finished.forEach(r => f.append(renderer(current)(r)));
+    f.open = localStorage.getItem(key) === "1";
+    f.addEventListener("toggle", () => localStorage.setItem(key, f.open ? "1" : "0"));
+    p.append(f);
+  }
+}
+
+function draw() { drawTabs(); drawPanel(); }
+
+async function load() {
+  const btn = document.getElementById("refresh");
+  btn.disabled = true; btn.textContent = "Refreshing…";
+  try {
+    const r = await fetch("/api/status", {cache: "no-store"});
+    data = await r.json();
+    const me = data.me;
+    document.getElementById("hello").textContent = `Hi ${me.login}`;
+    const when = new Date(data.generated_at).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+    document.getElementById("sub").textContent =
+      `Transcripts filed as ${me.git_name} · ${data.repo} · updated ${when}`;
+    const banner = document.getElementById("banner"); banner.textContent = "";
+    if (!me.gh_ok) banner.append(el("div", {class: "banner",
+      text: "Couldn't ask GitHub who you are. Install the gh CLI and run gh auth login for PR info."}));
+    draw();
+  } catch (e) {
+    document.getElementById("panel").textContent = "Couldn't load status: " + e;
+  } finally { btn.disabled = false; btn.textContent = "Refresh"; }
+}
+document.getElementById("refresh").onclick = load;
+load();
+</script>
+</body>
+</html>
