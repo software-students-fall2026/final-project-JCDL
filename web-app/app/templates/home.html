@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block stage_blobs %}{{ stage_blobs | default([]) | tojson }}{% endblock %}
 {% block content %}
 {% if world %}
 <p class="eyebrow">Your world</p>

@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 
 from bson import ObjectId
 
+from app.world import stage_blobs
+
 
 def make_world(db, user_id):
     """A world as the engine would store it, with the fields that must stay private."""
@@ -120,3 +122,51 @@ def test_loading_world_updates_last_seen(client, db, signup):
     client.get("/")
     seen = db.users.find_one()["last_seen_at"]
     assert seen.replace(tzinfo=timezone.utc) > old
+
+
+def test_stage_shows_real_genes_of_blobs_at_home(client, db, signup):
+    """The stage draws the player's own blobs at home from their stored genes."""
+    signup()
+    user = db.users.find_one()
+    make_world(db, user["_id"])
+    genes = {
+        "hue": 271,
+        "eyes": 3,
+        "legs": 4,
+        "spikes": 7,
+        "shape": "dome",
+        "element": "frost",
+    }
+    db.blobs.update_one({"name": "Pip"}, {"$set": {"genes": genes}})
+    db.blobs.update_one({"name": "Zed"}, {"$set": {"location": "quest"}})
+    page = client.get("/").data.decode()
+    assert '"hue": 271' in page and '"element": "frost"' in page
+    assert "const real = null;" not in page
+    real = page.split("const real = ")[1].split(";")[0]
+    assert '"Pip"' in real and '"Zed"' not in real
+
+
+def test_stage_blobs_sends_only_what_drawing_needs():
+    """Only name, genes and life stage reach the stage, never hidden stats."""
+    blobs = [
+        {
+            "name": "Pip",
+            "genes": {"hue": 5},
+            "life_stage": "child",
+            "location": "home",
+            "hidden": {"luck": 1},
+            "stats_now": {"strength": 3},
+        },
+        {"name": "Mo", "life_stage": "adult", "location": "home"},
+        {"name": "Bea", "genes": {}, "life_stage": "elder", "location": "quest"},
+    ]
+    assert stage_blobs(blobs) == [
+        {"name": "Pip", "genes": {"hue": 5}, "life_stage": "child"},
+        {"name": "Mo", "genes": {}, "life_stage": "adult"},
+    ]
+
+
+def test_no_world_means_no_stage_blobs(client, signup):
+    """Before a world exists the home stage stays empty, without random blobs."""
+    signup()
+    assert "const real = [];" in client.get("/").data.decode()

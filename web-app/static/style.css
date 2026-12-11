@@ -75,3 +75,60 @@ body.fullscreen .card a { color: var(--logo-mint); }
   body.fullscreen .logo { height: 110px; }
   body.fullscreen .card { left: 50%; top: 60%; transform: translate(-50%, -50%); }
 }
+
+/* Blobs on the stage, drawn by blob.js. left and bottom say where a blob's feet are, and
+   --depth shrinks the ones further back. The motion follows the painted-world prototype. */
+.blob { position: absolute; width: calc(clamp(64px, 9vw, 130px) * var(--depth, 1)); aspect-ratio: 180 / 190;
+  transform: translate(-50%, 21.05%); transition: left 2.4s ease-in-out, bottom 2.4s ease-in-out, width 2.4s ease-in-out;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.blob svg { display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 79%;
+  filter: drop-shadow(0 0 .8px #2a1840) drop-shadow(0 0 .8px #2a1840) drop-shadow(0 3px 2px rgba(30, 40, 20, .25)) !important; }
+.blob .edge { stroke-opacity: 1; }
+.blob .pool { display: none; }
+.hopper { display: block; transform-origin: 50% 79%; }
+.blob .eye { transform-box: fill-box; transform-origin: center; animation: blink 4.6s infinite; }
+.blob .squash { transform-origin: 0 0; animation: idle 2.2s ease-in-out infinite; }
+.blob .jumper { transform-origin: 0 0; }
+.blob .shadow { transform-box: fill-box; transform-origin: center; }
+.blob.walking .squash { animation: walk .62s ease-in-out infinite; }
+.blob.hop .jumper { animation: jump .9s; }
+.blob.hop .shadow { animation: shadow-jump .9s; }
+.blob .eyes-hurt, .blob .eyes-dead, .blob .eyes-closed, .blob .eyes-happy, .blob .mouth-open, .blob .mouth-flat { display: none; }
+.blob.hop .eyes-normal, .blob.hop .mouth-line { display: none; }
+.blob.hop .eyes-happy, .blob.hop .mouth-open { display: inline; }
+.blob .sprout { animation: lean 2.6s ease-in-out infinite alternate; }
+.blob .flame { transform-origin: 0 0; animation: flicker .5s ease-in-out infinite alternate; }
+.blob .wing { animation: flap .55s ease-in-out infinite alternate; }
+.blob .halo { animation: bob 1.6s ease-in-out infinite alternate; }
+.blob .orbit { animation: tilt 5s ease-in-out infinite alternate; }
+.blob .bolt { animation: bolt 2.6s linear infinite; }
+.blob .light { animation: twinkle 2.2s ease-in-out infinite alternate; }
+.impact { position: absolute; left: 50%; bottom: 21%; width: 70%; height: 0; transform: translateX(-50%); pointer-events: none; }
+.impact::before, .impact::after { content: ""; position: absolute; bottom: 0; width: 12%; height: 3px; border-radius: 2px;
+  background: #ffe27a; animation: spark .38s ease-out forwards; }
+.impact::before { left: 0; --tilt: 24deg; --fly: -9px; }
+.impact::after { right: 0; --tilt: -24deg; --fly: 9px; }
+@media (prefers-reduced-motion: reduce) { .blob, .blob * { animation: none !important; transition: none !important; } }
+
+@keyframes idle { 0%, 100% { transform: scale(1.035, .965) skewX(-1.2deg); } 50% { transform: scale(.975, 1.03) skewX(1.2deg); } }
+@keyframes walk { 0%, 100% { transform: skewX(0deg) scale(1.14, .86); } 50% { transform: skewX(calc(var(--turn, 0) * -12deg)) scale(.9, 1.12); } }
+@keyframes jump {
+  0% { transform: translateY(0) scale(1, 1); }
+  14% { transform: translateY(0) scale(1.25, .7); }
+  30% { transform: translateY(calc(var(--jump) * -.4)) scale(.8, 1.3); }
+  50% { transform: translateY(calc(var(--jump) * -1)) scale(.96, 1.05); }
+  66% { transform: translateY(calc(var(--jump) * -.3)) scale(.86, 1.2); }
+  76% { transform: translateY(0) scale(1.4, .55); }
+  88% { transform: translateY(0) scale(.94, 1.1); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes shadow-jump { 0%, 76%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.6); opacity: .5; } }
+@keyframes blink { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.1); } }
+@keyframes spark { from { opacity: 1; transform: translateX(0) rotate(var(--tilt)); } to { opacity: 0; transform: translateX(var(--fly)) rotate(var(--tilt)); } }
+@keyframes flicker { from { transform: scale(1, 1) skewX(-3deg); } to { transform: scale(1.04, 1.1) skewX(3deg); } }
+@keyframes flap { from { transform: rotate(-10deg); } to { transform: rotate(8deg); } }
+@keyframes bolt { 0%, 22%, 100% { opacity: 0; } 4%, 12% { opacity: 1; } 8% { opacity: .2; } }
+@keyframes tilt { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes twinkle { from { opacity: .2; } to { opacity: 1; } }
+@keyframes lean { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }

@@ -29,7 +29,26 @@ def home():
         )
     )
     shown = {"created_at": world.get("created_at")}
-    return render_template("home.html", world=shown, blobs=blobs, waiting=False)
+    return render_template(
+        "home.html",
+        world=shown,
+        blobs=blobs,
+        stage_blobs=stage_blobs(blobs),
+        waiting=False,
+    )
+
+
+def stage_blobs(blobs):
+    """What blob.js needs to draw the blobs at home on the stage, and nothing more."""
+    return [
+        {
+            "name": blob.get("name"),
+            "genes": blob.get("genes") or {},
+            "life_stage": blob.get("life_stage"),
+        }
+        for blob in blobs
+        if blob.get("location") == "home"
+    ]
 
 
 @bp.route("/world/new", methods=("POST",))

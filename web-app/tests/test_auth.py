@@ -105,5 +105,13 @@ def test_connects_to_mongo_from_environment(monkeypatch):
 
 def test_design_assets_are_served(client):
     """The stylesheet, logo and painted meadow from web-app/static are served."""
-    for name in ["style.css", "blob-god-logo.svg", "meadow.jpg"]:
+    for name in ["style.css", "blob-god-logo.svg", "meadow.jpg", "blob.js"]:
         assert client.get(f"/static/{name}").status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/login", "/signup"])
+def test_login_pages_get_decorative_blobs(client, path):
+    """With no player yet, login and signup load blob.js and ask it for random blobs."""
+    page = client.get(path).data
+    assert b"/static/blob.js" in page
+    assert b"const real = null;" in page

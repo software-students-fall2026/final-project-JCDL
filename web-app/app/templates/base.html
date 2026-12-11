@@ -13,7 +13,7 @@
     <header>
       <img class="logo" src="{{ url_for('static', filename='blob-god-logo.svg') }}" alt="Blob god">
     </header>
-    <section class="stage" aria-label="The Meadow">
+    <section class="stage" aria-label="The Meadow" data-lane="right">
       {% if g.user %}
       <div class="hud">
         <form class="pill" method="post" action="{{ url_for('auth.logout') }}">
@@ -29,5 +29,17 @@
       </div>
     </section>
   </div>
+  <script src="{{ url_for('static', filename='blob.js') }}"></script>
+  <script>
+    // Pages with a world list its blobs. Login and signup have no player yet, so a few
+    // decorative blobs with random genes hop around instead.
+    (function () {
+      const real = {% block stage_blobs %}null{% endblock %};
+      const list = real || Array.from({ length: 4 }, () => ({
+        genes: BlobGod.randomGenes(), size: 70 + Math.floor(Math.random() * 26),
+      }));
+      BlobGod.roam(document.querySelector('.stage'), list);
+    })();
+  </script>
 </body>
 </html>
