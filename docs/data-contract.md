@@ -183,7 +183,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 
 `base` and `evolved` hold the stats at full strength, as an adult. Growth and inheritance work on these. `stats_now` is the same stats as they are today: lower for a child or an elder, equal for an adult. The engine keeps it up to date, so the web app never works out the age curve itself.
 
-**While a blob is away, its document is frozen.** The player learns how a trip went only when it is over. So during a trip the engine keeps everything the trip changes on the expedition: gains in its `log`, and the blob's health and fatigue in its own `health` and `fatigue`. On the blob it leaves `base`, `evolved`, `rank`, `health_now` and `fatigue` as they were when it left, and applies everything at once when the trip is over. For the trip's own rolls, the engine counts the blob's stats and rank together with what the log holds so far. Ageing, love and location are not frozen.
+**On an expedition, results land at checkpoints.** Between checkpoints only `health_now`, `fatigue` and `location` change, and the player can watch them. At a checkpoint the engine applies the result to the blob at once (its gains, a new rank, a new evolved stat) and adds an entry to the expedition's `log`.
 
 **States.** How it is right now.
 
@@ -191,8 +191,8 @@ One blob, from the moment it joins the world. It stays after it dies.
 |---|---|---|---|
 | `age` | number | E | Stored, not worked out from `born_at`, because a Beloved blob at home stops ageing |
 | `life_stage` | enum | E | Life stage |
-| `health_now` | number | E | Health left, from 0 up to `stats_now.health`. Frozen while the blob is away |
-| `fatigue` | number | E | From 0 up to `stats_now.stamina`. Frozen while the blob is away |
+| `health_now` | number | E | Health left, from 0 up to `stats_now.health`. Kept up to date at home and away |
+| `fatigue` | number | E | From 0 up to `stats_now.stamina`. Kept up to date at home and away |
 | `love` | number | E | The blob's current, fading love |
 | `love_level` | enum | E | Love level. Love alone moves it between the first four. `beloved` is set only by a `make_beloved` action |
 | `rank` | enum | E | Rank. A new blob is `rookie` |
@@ -231,12 +231,10 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `started_at` | time | E | |
 | `ended_at` | time or null | E | |
 | `checkpoint` | number | E | The last checkpoint reached, from 1 to 3. 0 before the first |
-| `health` | number | E | The blob's health during the trip. It starts from the blob's `health_now` and is written back when the trip is over |
-| `fatigue` | number | E | The blob's fatigue during the trip, kept the same way |
 | `next_change_at` | time or null | E | When the blob next arrives at a checkpoint or sets off from one. Null once the trip is over. The engine needs it to carry a trip across wake-ups |
 | `outcome` | enum or null | E | How the trip ended. Null while running |
 | `wild_blob_id` | id or null | E | The wild blob that came home, for a `wild_mate` outcome |
-| `log` | list of object | E | One entry per checkpoint reached, in order. This is the report the player reads when the trip is over |
+| `log` | list of object | E | One entry per checkpoint reached, in order, added when the blob gets there. The player can read each one as soon as it exists |
 
 **Each entry in `log`:**
 
@@ -280,8 +278,6 @@ The news of a world: one short entry each time something worth telling the playe
 | `world_ended` | empty | null |
 
 The web app writes the sentence the player reads. The engine stores only what happened.
-
-For a blob that is away, the engine adds `rank_up`, `evolved_stat_gained` and `achievement` events only when the trip is over, because the player sees what happened on a trip only at its end. Achievements earned on a trip, and the deity points they pay, are added to the world at the same moment.
 
 **Indexes:** `world_id` with `at`.
 
@@ -349,13 +345,13 @@ The web app can read every collection, so it must leave these out of anything it
 - **`blobs.hidden`**. The spec says hidden stats are never shown.
 - **`worlds.seed`**. It would let a player predict results.
 - **`users.password_hash`**.
-- **The `log`, `health`, `fatigue` and `next_change_at` of a running expedition.** The player sees what happened only when the trip is over. Until then the page shows the blob's own document, which is frozen as it was when it left, and where the blob is now.
 - **`worlds.step`**, for the same reason as the seed.
 - **Hidden stat keys in `blobs.mutations`.**
 - **Anything from another user's world.**
 
 ## 6. What is not stored
 
+- **Where a blob is on the map.** The spec allows a map view of an expedition. How the blob wanders across it and the trail it leaves are for show, so the web app draws them itself from `location`, `checkpoint` and the times on the expedition.
 - **Activities at home and the activity lines.** They are for show and change no rule, so the web app picks and animates them itself. The lists of lines live with the web app's own files.
 - **A blob's size.** The web app draws it from `age`.
 - **Pairs.** Two blobs pair, breed and are done. Only `times_bred` and `last_bred_at` remember it.
