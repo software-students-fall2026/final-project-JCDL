@@ -72,4 +72,5 @@ gh project item-edit --project-id $PROJECT --id $ITEM --field-id $AREA --single-
 - The author requests a teammate as reviewer on GitHub. No reply in 24 hours means ask someone else.
 - The reviewer's agent may comment. Each comment says it is AI-generated and names the teammate supervising it.
 - The reviewing teammate decides which findings to pass on, and approves with a short note of what they checked themselves and links to the review transcripts.
-- `main` accepts only pull requests with one approval from someone other than the last pusher, every comment resolved, and a merge commit. Nobody approves or merges their own pull request.
+- The reviewing teammate may tell their agent to submit that approval and to merge, after checking the pull request themselves. An agent never approves or merges on its own judgement.
+- `main` accepts only pull requests with one approval from someone other than the last pusher, every comment resolved, and a merge commit. Nobody approves or merges their own pull request, and neither does their agent.
