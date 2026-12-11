@@ -15,7 +15,7 @@ The player does five things: gives love, names blobs, sends blobs on expeditions
 
 ## 2. The world
 
-**Accounts.** A player signs up with a username and password. Each account has one private world. Nobody else can see or change it.
+**Accounts.** A player signs up with a username and password. Each account has one private world. Nobody else can see or change it. A player can delete their account, which removes their world for good.
 
 **The Meadow.** The Meadow is home. It never moves and it is always safe. A new world starts there with four adult blobs, the founders.
 
@@ -29,20 +29,22 @@ Room opens up again when a blob dies or the Meadow is expanded.
 
 **Time.** The world moves forward on its own. Blobs age, make friends, pair up, have children, travel and return whether or not the player is there. Time away counts up to a cap: a player who returns after a long break finds the world has moved on by no more than the cap. The pace of everything is set in the config, so a demo can run fast.
 
+**The news.** When the player comes back, the game shows what happened since their last visit: births, deaths, new and ended friendships, blobs that left or came home, new ranks and evolved stats, and achievements.
+
 **The end of a world.** When every blob in a world is dead, the world ends and the player starts a new one from scratch.
 
 ## 3. A blob
 
 Every blob has:
 
-- **A name.** The player can name a blob. Until then it has an automatic name.
+- **A name.** Every blob starts with an automatic name. The player can name or rename a blob only while it is a child.
 - **A look**, drawn from its look genes: hue, eyes, pattern and sheen. Size is not a gene. A blob is born small and grows with age.
-- **Parents and a generation number.** Founders and wild blobs have no parents in the world.
+- **Parents and a generation number.** Founders and wild blobs have no parents in the world and are generation 0. A child is one generation above its higher parent.
 - **Stats** (section 4): what it is capable of.
 - **States** (section 5): how it is right now.
 - **Friends** (section 6).
 
-A blob's bio shows all of these except its hidden stats. The family tree page shows every blob ever born in or brought into the world, with dead blobs faded and the founders at the root.
+A blob's bio shows all of these except its hidden stats. It also marks any stat or look gene that came from a big mutation. The family tree page shows every blob ever born in or brought into the world, with dead blobs faded and the founders at the root.
 
 ## 4. Stats
 
@@ -111,7 +113,7 @@ A state describes a blob right now. It is not a stat. Every state is shown to th
 Blobs at home act on their own. The player does not control them.
 
 - **Activities.** A blob at home wanders, rests, plays, jumps and spends time with other blobs. Each activity has its own animation. Activities are for show: they do not change stats or love.
-- **Friends.** Blobs at home make friends with each other over time. Friendships are real: they are remembered, they are shown to the player, and friends are more likely to have children together (section 9). A friendship can also end.
+- **Friends.** Blobs at home make friends with each other over time. Friendships are real: they are remembered, they are shown to the player, and friends are more likely to have children together (section 9). A friendship can also end, and it ends when either blob dies.
 - **Recovery.** Home is where a blob recovers. Fatigue goes away quickly there, and health comes back.
 
 ## 7. Life and death
@@ -125,11 +127,12 @@ Blobs at home act on their own. The player does not control them.
 ## 8. Love
 
 - The player has a pool of love that refills over time, up to a cap. The cap can be raised with deity points (section 11).
-- The player spends love on a blob. A blob's love fades over time, so it has to be kept up.
+- The player spends love on a blob that is at home. A blob that is away cannot be given love. A blob's love fades over time, so it has to be kept up.
 - A blob's love level is one of five, from lowest to highest: **Stranger**, **Liked**, **Cared for**, **Loved**, **Beloved**.
 - Love alone moves a blob between the first four. Fresh love moves it up. Fading moves it back down.
 - The higher the level, the more love helps the blob: it lives longer, has children more readily, and gets a small boost to its luck. These effects fade with the love.
 - **Beloved** is the god's choice, not something love reaches on its own. Once a blob is Loved, the player may spend deity points to make it Beloved (section 11).
+- A blob that is made Beloved stays Beloved for the rest of its life.
 - A Beloved blob stops ageing while it is at home. It still ages on an expedition, and it can still die there.
 
 ## 9. Breeding
@@ -196,14 +199,14 @@ More may be added. Ideas for them are collected in [ideas/achievements.md](ideas
 **Spending.** The player spends them on five things:
 
 - **Opening the second biome.** A new world has only the Whispering Woods open.
-- **Matchmake.** The player picks two adult blobs at home to have children, instead of waiting for them to pair up on their own.
+- **Matchmake.** The player picks two adult blobs at home to have children, instead of waiting for them to pair up on their own. The rest between breedings does not apply, but both blobs must have breedings left.
 - **A bigger love pool.** Raises the cap on the player's love.
 - **Expanding the Meadow.** Makes room for more blobs. Each expansion adds more room than the last and costs more.
 - **Making a blob Beloved.** Only for a blob that is already Loved (section 8).
 
 ## 12. Expeditions
 
-**The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. The blob is away for a while, and the player does not watch the trip, only its location and what it is doing. Inside the biome the blob meets checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats, and then rests. Everything that happens to a blob on an expedition is decided at a checkpoint, one checkpoint at a time. The player sees what happened when the trip is over.
+**The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. The blob is away for a while, and the player does not watch the trip, only its location and what it is doing. Inside the biome the blob meets checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats, and then rests. Everything that happens to a blob on an expedition is decided at a checkpoint, one checkpoint at a time. The player sees what happened when the trip is over. Until then the blob's bio shows it as it was when it left: its stats, rank, health and fatigue do not update while it is away.
 
 **Biomes.** This version has two, with three checkpoints each. Any blob can reach the start of an open biome straight from home.
 
@@ -250,4 +253,3 @@ These are known gaps. Nothing here is to be built until it is settled and writte
 - **Expeditions:** how the ten rules combine, how far a blob goes, and what each checkpoint tests. See [ideas/expeditions.md](ideas/expeditions.md).
 - **Achievements:** whether to add more than the ones in section 11. Ideas are collected in [ideas/achievements.md](ideas/achievements.md).
 - **Friendships:** what makes one end, and how many friends a blob can have.
-- **Beloved:** whether a blob can stop being Beloved.
