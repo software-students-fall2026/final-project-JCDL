@@ -173,13 +173,26 @@ Rank is experience, separate from stats. From lowest to highest: Rookie, Experie
 
 Deity points are the god's own currency, and they are rare.
 
-**Earning.** A world earns deity points through achievements. The player can see which achievements the world has earned. These are settled:
+**Earning.** A world earns deity points through achievements. The player can see which achievements the world has earned.
+
+Achievements that can repeat:
+
+- **A new generation.** Each time the first blob of a new generation is born, starting with the first children of the founders. Every fifth generation is a bigger achievement.
+
+Achievements earned once per world, or once for each item named:
 
 - **A checkpoint cleared for the first time.** Once per checkpoint.
-- **A new generation.** Each time the first blob of a new generation is born, starting with the first children of the founders. Every fifth generation is a bigger achievement.
-- **A new evolved stat.** The first time any blob of the world gains each evolved stat.
+- **A biome fully cleared.** All three of its checkpoints. Once per biome.
+- **A new evolved stat.** The first time any blob of the world gains it. Once per evolved stat.
+- **A new rank.** The first time any blob of the world reaches it. Once per rank.
+- **The first wild mate** brought home.
+- **The first blob made Beloved.**
+- **The first big mutation** born.
+- **The first blob to die of old age.**
+- **The first blob to hold every evolved stat.**
+- **The Meadow full** for the first time.
 
-More will be added. Ideas for them are collected in [ideas/achievements.md](ideas/achievements.md).
+More may be added. Ideas for them are collected in [ideas/achievements.md](ideas/achievements.md).
 
 **Spending.** The player spends them on five things:
 
@@ -206,7 +219,7 @@ Health is never tested. It is what damage comes off.
 
 - **Dies.** The blob is gone for good.
 - **Grows.** Some of the blob's stats rise a little. This is the common result.
-- **Breakthrough.** A big jump in stats, and one rank higher. Uncommon, and rarer at each rank.
+- **Breakthrough.** A big jump in stats, and one rank higher. Uncommon, and rarer at each rank. The blob carries on afterwards.
 - **Wild mate.** The blob meets a wild blob, which comes home with it and joins the world, carrying new genes and perhaps evolved stats. The rarest. It cannot happen while the Meadow is full.
 
 **How a trip ends.** In one of four ways:
@@ -236,7 +249,7 @@ A blob that comes home keeps everything it gained on the way.
 These are known gaps. Nothing here is to be built until it is settled and written into the sections above.
 
 - **Expeditions:** how the ten rules combine, how far a blob goes, and what each checkpoint tests. See [ideas/expeditions.md](ideas/expeditions.md).
-- **Achievements:** which ones exist beyond the three in section 11. Ideas are collected in [ideas/achievements.md](ideas/achievements.md).
+- **Achievements:** whether to add more than the ones in section 11. Ideas are collected in [ideas/achievements.md](ideas/achievements.md).
 - **Friendships:** what makes one end, and how many friends a blob can have.
 - **Beloved:** whether a blob can stop being Beloved.
 

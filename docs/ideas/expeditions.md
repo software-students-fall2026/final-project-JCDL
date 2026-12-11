@@ -14,7 +14,6 @@ The concept of an expedition is settled in [../game-spec.md](../game-spec.md), s
 6. **How much does a stat grow,** and how much bigger is a breakthrough?
 7. **How is an evolved stat first gained?** Every time a blob survives the hazard, or only by chance? For Regen, how close to death counts? One idea from Julian: dropping to about 30% health.
 8. **When does the next checkpoint open?** One idea: when any blob of the world has cleared the one before it.
-9. **Does a blob keep going after a breakthrough?** The spec settles that death, growth, a breakthrough and a wild mate are each decided at a checkpoint, and that a wild mate ends the trip. It does not say whether a blob that breaks through carries on to the next checkpoint.
 
 ## Questions for the reviewer
 
