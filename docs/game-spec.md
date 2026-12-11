@@ -77,7 +77,11 @@ A state describes a blob right now. It is not a stat.
 - **Fatigue**: how tired the blob is. It builds on expeditions and goes away with rest: quickly at home, slowly at a checkpoint.
 - **Love level**: how loved the blob is right now (section 7).
 - **Rank**: the blob's experience (section 9).
-- **Location**: at home in the Meadow, or away on an expedition.
+- **Location**: at home in the Meadow, travelling between checkpoints, or resting at a checkpoint.
+
+**What a blob is doing.** Next to its location, the game shows a short line about what the blob is up to, picked at random from a list for that location. A travelling blob gets a funny line about its journey, a resting blob one about its camp, and a blob at home one about its activity. These lines are for colour only and change nothing in the rules.
+
+**Life at home.** Blobs at home act on their own. They wander, rest, play, jump and make friends, each with its own animation. This is also for show only: what a blob does at home does not change its stats, its love or who it breeds with.
 
 ## 6. Life and death
 
