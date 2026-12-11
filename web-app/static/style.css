@@ -108,6 +108,7 @@ body.fullscreen .card a { color: var(--logo-mint); }
   background: #ffe27a; animation: spark .38s ease-out forwards; }
 .impact::before { left: 0; --tilt: 24deg; --fly: -9px; }
 .impact::after { right: 0; --tilt: -24deg; --fly: 9px; }
+body.fullscreen .blob { width: calc(clamp(96px, 13vw, 190px) * var(--depth, 1)); }
 @media (prefers-reduced-motion: reduce) { .blob, .blob * { animation: none !important; transition: none !important; } }
 
 @keyframes idle { 0%, 100% { transform: scale(1.035, .965) skewX(-1.2deg); } 50% { transform: scale(.975, 1.03) skewX(1.2deg); } }

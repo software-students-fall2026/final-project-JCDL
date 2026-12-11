@@ -16,7 +16,7 @@
 'use strict';
 
 // Ranges for random decorative blobs. The real ranges are tuning, kept in `config` by the engine.
-const RANGES = { hue: [0, 359], eyes: [1, 5], legs: [0, 8], spikes: [0, 12] };
+const RANGES = { hue: [0, 359] };
 const ELEMENTS = ['classic', 'blossom', 'moon', 'forest', 'frost', 'light', 'galaxy', 'shadow', 'drippy', 'storm', 'cake'];
 const SHAPES = ['mound', 'dome'];
 const DEFAULTS = { hue: 125, eyes: 2, legs: 0, spikes: 0, shape: 'mound', element: 'classic' };
@@ -29,14 +29,17 @@ function whole(value, low, high, fallback) {
   return Number.isFinite(number) ? Math.min(high, Math.max(low, number)) : fallback;
 }
 
+// Decorative blobs are kept plain: a colour, a few eyes and a shape, with no legs, spikes or
+// element add-ons, so they don't show off looks a player has to breed for.
 function randomGenes() {
-  const genes = {};
-  for (const gene in RANGES) genes[gene] = randomInt(RANGES[gene][0], RANGES[gene][1]);
-  // Most decorative blobs stay plain, as in the prototype, so the extras stand out.
-  if (Math.random() < 0.6) { genes.legs = 0; genes.spikes = 0; }
-  genes.element = Math.random() < 0.4 ? 'classic' : pick(ELEMENTS.slice(1));
-  genes.shape = pick(SHAPES);
-  return genes;
+  return {
+    hue: randomInt(RANGES.hue[0], RANGES.hue[1]),
+    eyes: randomInt(1, 3),
+    legs: 0,
+    spikes: 0,
+    shape: pick(SHAPES),
+    element: 'classic',
+  };
 }
 
 // Fills any gene a record lacks (older blobs were stored with only hue and eyes) and keeps every
