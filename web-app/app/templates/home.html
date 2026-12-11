@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+{% if world %}
+<h1>Your Meadow</h1>
+<ul class="blobs">
+  {% for blob in blobs %}
+  <li class="card">
+    <strong>{{ blob.name }}</strong> · {{ blob.life_stage }} · {{ blob.location }}
+  </li>
+  {% else %}
+  <li>No living blobs.</li>
+  {% endfor %}
+</ul>
+{% elif waiting %}
+<h1>Your world is being made</h1>
+<p class="card">The founders will appear soon. Refresh the page in a moment.</p>
+{% else %}
+<h1>You have no world yet</h1>
+<form method="post" action="{{ url_for('world.new_world') }}">
+  <button type="submit">Start a world</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,35 @@
+"""The Blob god web app: accounts, and a player's view of their own world."""
+
+import os
+
+from dotenv import load_dotenv
+from flask import Flask
+from pymongo import ASCENDING, MongoClient
+
+from app import auth, world
+
+
+def create_app(test_config=None):
+    """Build the Flask app. Tests pass their own config, including a mongomock db."""
+    load_dotenv()
+    flask_app = Flask(__name__)
+    flask_app.config.from_mapping(
+        SECRET_KEY=os.environ.get("SECRET_KEY"),
+        MONGO_URI=os.environ.get("MONGO_URI", "mongodb://localhost:27017"),
+        MONGO_DBNAME=os.environ.get("MONGO_DBNAME", "blob_god"),
+    )
+    if test_config:
+        flask_app.config.update(test_config)
+    if not flask_app.config["SECRET_KEY"]:
+        raise RuntimeError("SECRET_KEY must be set to sign login sessions")
+
+    db = flask_app.config.get("DB")
+    if db is None:
+        client = MongoClient(flask_app.config["MONGO_URI"])
+        db = client[flask_app.config["MONGO_DBNAME"]]
+    flask_app.extensions["db"] = db
+    db.users.create_index([("username", ASCENDING)], unique=True)
+
+    flask_app.register_blueprint(auth.bp)
+    flask_app.register_blueprint(world.bp)
+    return flask_app
