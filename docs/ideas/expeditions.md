@@ -28,7 +28,16 @@ Open questions:
 - **How does the blob wander?** The path is for show, so the page can draw it. It still needs to look like exploring and not like a straight line.
 - **How long does it take to reach a checkpoint?** Julian's idea is that it is partly random. The spec only says that Speed shortens it. Does the page know the arrival time in advance, or does the pin wander until the engine says it has arrived?
 - **Does the trail stay** after the expedition is over, as a record of the trip?
+- **Known paths are faster.** An idea from Julian: the first time a blob heads for a checkpoint it wanders, and the trip takes longer. Once it has reached that checkpoint before, the squiggly trail becomes a direct line and it gets there much faster. Open: is this per blob, or does one blob's first visit open the direct path for the whole world?
 - **What does the map show at a checkpoint?** The result has to land with some weight: the blob died, grew, broke through or met a wild blob.
+
+## Carrying on or going home
+
+The spec says a blob that finds a wild mate brings it home, and that this ends the expedition. Julian has since said the blob could carry on to the next checkpoint or go home. This belongs with open question 2, how far a blob goes, and is not settled:
+
+- Who decides, the player or the blob?
+- Does the choice come at every checkpoint, or only after a wild mate?
+- If the blob carries on, where is the wild blob meanwhile?
 
 ## Questions for Leo
 

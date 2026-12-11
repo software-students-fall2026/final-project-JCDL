@@ -131,13 +131,13 @@ Blobs at home act on their own. The player does not control them.
 - A blob's love level is one of five, from lowest to highest: **Stranger**, **Liked**, **Cared for**, **Loved**, **Beloved**.
 - Love alone moves a blob between the first four. Fresh love moves it up. Fading moves it back down.
 - The higher the level, the more love helps the blob: it lives longer, has children more readily, and gets a small boost to its luck. These effects fade with the love.
-- **Beloved** is the god's choice, not something love reaches on its own. Once a blob is Loved, the player may spend deity points to make it Beloved (section 11).
+- **Beloved** is the god's choice, not something love reaches on its own. Once a blob is Loved, the player may spend deity points to make it Beloved (section 11). Like giving love, this can only be done while the blob is at home.
 - A blob that is made Beloved stays Beloved for the rest of its life.
 - A Beloved blob stops ageing while it is at home. It still ages on an expedition, and it can still die there.
 
 ## 9. Breeding
 
-**Pairing.** Blobs at home pair up on their own. Pairing is mostly chance, but friends are more likely to pair, and so are well-loved blobs. The player does not choose who pairs, except by Matchmake (section 11). A wild blob that comes home pairs with the blob that found it.
+**Pairing.** Blobs at home pair up on their own. Pairing is mostly chance, but friends are more likely to pair, and so are well-loved blobs. The player does not choose who pairs, except by Matchmake (section 11). A wild blob that comes home pairs with the blob that found it. They do not breed straight away: like any pair, they have children only once both are at home and able to.
 
 **Limits.**
 
