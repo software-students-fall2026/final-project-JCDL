@@ -23,7 +23,6 @@
 
 **Options considered:**
 - Build as many of the ideas as possible. Rejected: nothing would be finished or tested.
-- Home life only, with no expeditions. Rejected: expeditions are what give the game its risk.
 
 **Why this one:** The grade depends on the course requirements and on supervision, not on the size of the game. A small game leaves time for tests, pipelines and reviews.
 
@@ -40,7 +39,7 @@
 
 ## 2026-12-10: A project board and a claim rule (Julian)
 
-**Decided:** Tasks live as issues on the organisation's "Blob God" project board. A person claims a task by assigning the issue to themselves, moving it to In progress and opening a draft pull request early. Anyone may work in any folder. The full rules are in `docs/workflow.md`.
+**Decided:** Tasks live as issues on the organisation's "Blob God" project board. A person claims a task by assigning the issue to themselves and moving it to In progress. The assignee is the claim. Anyone may work in any folder. The full rules are in `docs/workflow.md`.
 
 **Problem:** Four people each run their own agents on one repository. Agents in different accounts cannot talk to each other, so two could build the same thing or edit the same files.
 
@@ -68,11 +67,7 @@
 
 **Problem:** Agents treat anything written down as true. A half-formed idea next to a settled rule gets built.
 
-**Options considered:**
-- One design document for everything. Rejected: settled and unsettled content would mix.
-- Keeping open ideas out of the repository. Rejected: the team needs a shared place to work them out.
-
-**Why this one:** A topic moves from ideas to the spec when the team settles it, and leaves an entry here. The spec stays at concept level, with no formulas or numbers, so tuning never needs a spec change.
+**Why this one:** Settled and unsettled content never mix, and the team still has a shared place to work ideas out. A topic moves from ideas to the spec when the team settles it, and leaves an entry here. The spec stays at concept level, with no formulas or numbers, so tuning never needs a spec change.
 
 ## 2026-12-10: Agent instructions live in CLAUDE.md only (Julian)
 
@@ -116,6 +111,18 @@
 
 **Options considered:**
 - Keep "hidden until first used". Rejected as harder to explain and to store.
-- Show everything. Rejected: luck should stay a mystery.
 
 **Why this one:** A blob either has an evolved stat or it does not, which is simple to store and gives expeditions a visible reward. Not yet discussed with the whole team.
+
+## 2026-12-11: The web app asks, the engine decides, and MongoDB enforces it (Julian)
+
+**Decided:** The web app writes only accounts and the player's requests. The engine is the only writer of game state, and handles requests in the order they were made. Each service connects to MongoDB with its own login, which can write only to the collections that service owns. The table is in `docs/data-contract.md`.
+
+**Problem:** Two services share one database, and four people's agents write code for both. A field with two writers can be corrupted by either, and a written rule alone does not stop an agent from breaking it.
+
+**Options considered:**
+- Keep the rule in the docs only. Rejected: web app code that edits a blob directly would work, and quietly break the game.
+
+**Why this one:** A mistake fails with a permission error the first time it runs, so it is caught in testing.
+
+**Known limits:** On a developer's machine and in tests a service may connect without these logins. Setting them up is part of deployment.

@@ -11,6 +11,7 @@ Something runs end to end.
 - Sign up, log in, log out.
 - Starting a world: four founders appear in the Meadow, drawn from their look genes.
 - The engine wakes up on its own, handles player requests and moves the world's clock forward.
+- Each service has its own database login, limited to what the data contract allows it.
 - Both services build, test and deploy through their own pipeline.
 
 ## 0.2 Life at home
@@ -24,6 +25,8 @@ A bloodline you can watch and care for.
 - Meadow capacity.
 - Naming blobs, the blob bio and the family tree page.
 - The end of a world, and starting again.
+- The news: what happened since the player's last visit.
+- Deleting an account.
 
 ## 0.3 Expeditions
 
@@ -50,7 +53,7 @@ The god's own choices.
 
 - Everything above, deployed and playable at a public address.
 - The README is complete, and a person has followed its setup steps from scratch.
-- The report in `ai/report.md` is written.
+- The team's report on working with agents is written.
 
 ## Later
 
