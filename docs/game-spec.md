@@ -37,7 +37,7 @@ Room opens up again when a blob dies or the Meadow is expanded.
 
 Every blob has:
 
-- **A name.** Every blob starts with an automatic name. The player can name or rename a blob only while it is a child.
+- **A name.** Every blob starts with an automatic name. The player can name or rename a blob only while it is a child. Founders and wild blobs arrive as adults, so they keep their automatic names.
 - **A look**, drawn from its look genes: hue, eyes, pattern and sheen. Size is not a gene. A blob is born small and grows with age.
 - **Parents and a generation number.** Founders and wild blobs have no parents in the world and are generation 0. A child is one generation above its higher parent.
 - **Stats** (section 4): what it is capable of.
