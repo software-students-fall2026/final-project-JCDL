@@ -251,7 +251,3 @@ These are known gaps. Nothing here is to be built until it is settled and writte
 - **Achievements:** whether to add more than the ones in section 11. Ideas are collected in [ideas/achievements.md](ideas/achievements.md).
 - **Friendships:** what makes one end, and how many friends a blob can have.
 - **Beloved:** whether a blob can stop being Beloved.
-
-## 14. Not in this version
-
-Goo and buildings, miracles other than Matchmake (Omen is the likely next one), parties, elements, merging, combat and items, traits, the branching world map and bosses, a live view of expeditions, the narrator, showing hidden stats, and the cut stats: Cunning, Leadership, Elemental affinity, Night sight, Cold resistance and Magical damage resistance.
