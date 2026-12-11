@@ -101,3 +101,9 @@ def test_connects_to_mongo_from_environment(monkeypatch):
     )
     flask_app = create_app({"SECRET_KEY": "test"})
     assert flask_app.extensions["db"].name == flask_app.config["MONGO_DBNAME"]
+
+
+def test_design_assets_are_served(client):
+    """The stylesheet, logo and painted meadow from web-app/static are served."""
+    for name in ["style.css", "blob-god-logo.svg", "meadow.jpg"]:
+        assert client.get(f"/static/{name}").status_code == 200

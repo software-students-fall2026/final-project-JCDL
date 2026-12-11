@@ -12,7 +12,7 @@ from app import auth, world
 def create_app(test_config=None):
     """Build the Flask app. Tests pass their own config, including a mongomock db."""
     load_dotenv()
-    flask_app = Flask(__name__)
+    flask_app = Flask(__name__, static_folder="../static")
     flask_app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY"),
         MONGO_URI=os.environ.get("MONGO_URI", "mongodb://localhost:27017"),

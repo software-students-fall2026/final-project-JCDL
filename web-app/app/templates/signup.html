@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Sign up · Blob god{% endblock %}
 {% block content %}
-<h1>Sign up</h1>
-<form method="post" class="card">
+<p class="eyebrow">A world of your own</p>
+<h2>Sign up</h2>
+<form method="post">
   <label>Username <input name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" autocomplete="username"></label>
   <label>Password <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
-  <button type="submit">Sign up</button>
+  <button class="btn primary" type="submit">Sign up</button>
 </form>
-<p>Already a god? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+<p class="muted">Already a god? <a href="{{ url_for('auth.login') }}">Log in</a></p>
 {% endblock %}

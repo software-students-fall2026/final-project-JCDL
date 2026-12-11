@@ -27,6 +27,7 @@ Run these from inside `web-app/`.
 
 - `app/__init__.py` holds `create_app()`. Tests pass `{"DB": <mongomock db>}` to it instead of connecting.
 - `app/db.py` holds every write the web app makes to `actions`. Game state is only ever asked for through an action.
+- Images, CSS and other files the pages use live in `static/` (served from `/static`). Pages follow the "12-painted-world" blob design: dark page, painted meadow stage, frosted cards.
 - Login sessions are signed cookies (`SECRET_KEY`). `g.user` never carries `password_hash`.
 
 ## This file is incomplete
