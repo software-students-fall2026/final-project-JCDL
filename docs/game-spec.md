@@ -95,7 +95,7 @@ Hidden stats are set at birth and never change, apart from Fertility switching o
 
 ## 5. States
 
-A state describes a blob right now. It is not a stat. Every state is shown to the player.
+A state describes a blob right now. It is not a stat. Every state is shown to the player, except that some stand still while a blob is away (section 12).
 
 | State | What it is |
 |---|---|
@@ -206,7 +206,7 @@ More may be added. Ideas for them are collected in [ideas/achievements.md](ideas
 
 ## 12. Expeditions
 
-**The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. The blob is away for a while, and the player does not watch the trip, only its location and what it is doing. Inside the biome the blob meets checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats, and then rests. Everything that happens to a blob on an expedition is decided at a checkpoint, one checkpoint at a time. The player sees what happened when the trip is over. Until then the blob's bio shows it as it was when it left: its stats, rank, health and fatigue do not update while it is away.
+**The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. The blob is away for a while, and the player does not watch the trip, only its location and what it is doing. Inside the biome the blob meets checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats, and then rests. Everything that happens to a blob on an expedition is decided at a checkpoint, one checkpoint at a time. The player sees what happened when the trip is over. Until then the blob's bio shows it as it was when it left: its stats, rank, health and fatigue do not update while it is away. Achievements earned on a trip, and their deity points, also arrive when it is over.
 
 **Biomes.** This version has two, with three checkpoints each. Any blob can reach the start of an open biome straight from home.
 
@@ -252,4 +252,4 @@ These are known gaps. Nothing here is to be built until it is settled and writte
 
 - **Expeditions:** how the ten rules combine, how far a blob goes, and what each checkpoint tests. See [ideas/expeditions.md](ideas/expeditions.md).
 - **Achievements:** whether to add more than the ones in section 11. Ideas are collected in [ideas/achievements.md](ideas/achievements.md).
-- **Friendships:** what makes one end, and how many friends a blob can have.
+- **Friendships:** what makes one end, other than a death, and how many friends a blob can have.

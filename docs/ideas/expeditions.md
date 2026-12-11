@@ -15,9 +15,9 @@ The concept of an expedition is settled in [../game-spec.md](../game-spec.md), s
 7. **How is an evolved stat first gained?** Every time a blob survives the hazard, or only by chance? For Regen, how close to death counts? One idea from Julian: dropping to about 30% health.
 8. **When does the next checkpoint open?** One idea: when any blob of the world has cleared the one before it.
 
-## Questions for the reviewer
+## Questions for Leo
 
-Leo, your review of this pull request is how the model gets settled. The most useful things to answer:
+The model gets settled when Leo answers these, here or in a pull request that edits this file:
 
 - Do the ten rules in the spec match what we discussed? Is any of them wrong or missing?
 - Question 3 above: is one roll per checkpoint enough for this version?
