@@ -38,7 +38,7 @@ Room opens up again when a blob dies or the Meadow is expanded.
 Every blob has:
 
 - **A name.** Every blob starts with an automatic name. The player can name or rename a blob only while it is a child. Founders and wild blobs arrive as adults, so they keep their automatic names.
-- **A look**, drawn from its look genes: hue, eyes, pattern and sheen. Size is not a gene. A blob is born small and grows with age.
+- **A look**, drawn from its look genes: hue, eyes, legs, spikes, shape, element, pattern and sheen. Shape is the outline of the body. Element is an add-on drawn on top of the basic blob. Shape and element are words, each one of a fixed set listed in [data-contract.md](data-contract.md). Size is not a gene. A blob is born small and grows with age.
 - **Parents and a generation number.** Founders and wild blobs have no parents in the world and are generation 0. A child is one generation above its higher parent.
 - **Stats** (section 4): what it is capable of.
 - **States** (section 5): how it is right now.
@@ -160,6 +160,12 @@ This holds for all three groups of stats, with these additions:
 - Luck comes from both parents plus chance.
 - Talent comes from both parents, and is higher when the parents had higher ranks.
 - Colours blend by shifting hue, never by mixing into brown.
+
+A look gene that is a word, such as shape or element, cannot be averaged or jump upward. It is decided in the same three ways, but each one works like this:
+
+- **Usual**: a copy of one parent's value.
+- **Throwback**: a copy of one ancestor's value, as for a number.
+- **Big mutation**: a different value, picked at random.
 
 **Rank at birth.** Every child is born a Rookie, whatever its parents' ranks.
 
