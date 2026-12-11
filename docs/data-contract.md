@@ -53,6 +53,8 @@ A user's world is found by `worlds.user_id`. Nothing about the game is stored he
 | `deity_points` | number | E | |
 | `capacity` | number | E | How many living blobs the Meadow has room for |
 | `open_biomes` | list of enum | E | Biomes |
+| `generation` | number | E | The highest generation born so far |
+| `achievements` | list of object | E | Each has a `key` and the time it was earned. The player can see them |
 
 ### `blobs`
 
@@ -73,7 +75,7 @@ A user's world is found by `worlds.user_id`. Nothing about the game is stored he
 | `health_now` | number | E | Health left, from 0 up to `base.health` |
 | `fatigue` | number | E | |
 | `love` | number | E | The blob's current, fading love |
-| `love_level` | enum | E | Love level |
+| `love_level` | enum | E | Love level. `beloved` is set only by a `make_beloved` action |
 | `rank` | enum | E | Rank |
 | `location` | enum | E | Location |
 | `expedition_id` | id or null | E | The running expedition, when the blob is away |
@@ -101,9 +103,10 @@ Stat values in `base` and `evolved` are the blob's values right now, with its ag
 | `checkpoint` | number | E | The last checkpoint reached. 0 means none yet |
 | `started_at` | time | E | |
 | `ended_at` | time or null | E | |
-| `outcome` | enum or null | E | Outcome. Null while running |
+| `outcome` | enum or null | E | How the trip ended. Null while running |
 | `gains` | object | E | Stat name to amount gained, for the report the player sees |
-| `wild_blob_id` | id or null | E | The blob that came home with it, for a `wild_mate` outcome |
+| `breakthroughs` | number | E | How many breakthroughs the blob had on this trip |
+| `wild_blob_id` | id or null | E | The wild blob that came home, for a `wild_mate` outcome |
 
 ### `actions`
 
@@ -131,6 +134,7 @@ The queue of player requests. The web app adds a document and never touches it a
 | `open_biome` | `biome` | Spend deity points to open a biome |
 | `expand_meadow` | none | Spend deity points on more room |
 | `raise_love_cap` | none | Spend deity points on a bigger love pool |
+| `make_beloved` | `blob_id` | Spend deity points to make a Loved blob Beloved |
 
 The web app checks that a request is well formed and belongs to the logged-in user. The engine checks the game rules (enough love, enough deity points, room in the Meadow, the blob is at home and alive) and is the only judge of them.
 
@@ -147,7 +151,7 @@ This file lists which groups of values exist. The values themselves are not part
 | `love` | The starting cap, how fast the pool refills, how fast love fades, where each love level starts |
 | `breeding` | How often blobs pair, the rest between, how many times in a life, how many children, and the odds of blend, throwback and big mutation |
 | `meadow` | The starting capacity, and the size and cost of each expansion |
-| `deity` | What earns deity points and what each purchase costs |
+| `deity` | What each achievement pays and what each purchase costs |
 | `expeditions` | **Provisional.** Everything about biomes, checkpoints and odds |
 
 The lists of activity lines shown next to a blob's location are not game state. They live with the web app's own files, not in the database.
@@ -167,8 +171,8 @@ Stored as lowercase strings, exactly as written here.
 | Death cause | `old_age`, `expedition` |
 | Biome | `whispering_woods`, `sunscorch_desert` |
 | Expedition status | `running`, `finished` |
-| Outcome | `died`, `grew`, `breakthrough`, `wild_mate`, `turned_back` |
-| Action type | the eight in the table above |
+| Outcome | `died`, `came_home`, `turned_back`, `wild_mate` |
+| Action type | the nine in the table above |
 | Action status | `pending`, `done`, `rejected` |
 
 ## Environment variables
