@@ -1,6 +1,6 @@
 # Workflow
 
-How work moves from an idea to a merged pull request. For people and for their agents. Agents do the issue and board steps themselves, with `gh`.
+How work moves from an idea to a merged pull request. For people and for their agents. Agents do the issue and board steps themselves, with `gh`. This repository is a fork, so every `gh` command needs `-R software-students-fall2026/final-project-JCDL`, or it may act on the upstream course repository.
 
 ## The board
 
@@ -31,7 +31,7 @@ Anyone can add ideas to the Backlog. An agent shows its teammate the issue text 
 
 Talking through ideas needs no issue. As soon as you decide to build something, do this before writing anything.
 
-1. **Read every open issue**, not just a keyword search: `gh issue list --state open --limit 100 --json number,title,assignees,body`. Compare the work and the "Files and folders it will touch" lists with yours.
+1. **Read every open issue**, not just a keyword search: `gh issue list -R software-students-fall2026/final-project-JCDL --state open --limit 100 --json number,title,assignees,body`. Compare the work and the "Files and folders it will touch" lists with yours.
 2. **If an assigned issue overlaps, stop.** Tell your teammate who has it and which issue, for example "Leo is working on this in #12". The two people talk before either continues. If it is assigned to your own teammate, ask whether another of their sessions is on it.
 3. **If an unassigned issue matches, take it.** Otherwise create a new one.
 4. **Claim it:** assign the issue to the teammate, move the card to In progress, and set its Area. The assignee is the claim.
@@ -64,7 +64,7 @@ gh project item-edit --project-id $PROJECT --id $ITEM --field-id $AREA --single-
 - An issue does not need a pull request yet, but every pull request names its issues: `Closes #12` for one it finishes, `Part of #12` for one it only advances. `Closes` is what moves the card. Before opening one, go through the open issues and name every issue the work solves, including Backlog ideas nobody claimed.
 - Prefer several small pull requests to one large one. A reviewer may ask for a split.
 - Keep a branch fresh with `git merge origin/main`. Never rebase and never force-push.
-- A change to `docs/data-contract.md` merges in its own pull request before any code that uses it.
+- A change to `docs/game-spec.md`, `docs/data-contract.md` or `docs/architecture.md` goes in its own pull request with no code, and merges before any code that uses it.
 - Commit your own transcript folder and link the transcripts in the pull request. The rules are in [instructions-agentic.md](../instructions-agentic.md).
 
 ## Reviews
