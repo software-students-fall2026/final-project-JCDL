@@ -112,7 +112,7 @@ A state describes a blob right now. It is not a stat. Every state is shown to th
 Blobs at home act on their own. The player does not control them.
 
 - **Activities.** A blob at home wanders, rests, plays, jumps and spends time with other blobs. Each activity has its own animation. Activities are for show: they do not change stats or love.
-- **Friends.** Blobs at home make friends with each other over time. Friendships are real: they are remembered, they are shown to the player, and friends are more likely to have children together (section 9).
+- **Friends.** Blobs at home make friends with each other over time. Friendships are real: they are remembered, they are shown to the player, and friends are more likely to have children together (section 9). A friendship can also end.
 - **Recovery.** Home is where a blob recovers. Fatigue goes away quickly there, and health comes back.
 
 ## 7. Life and death
@@ -127,18 +127,20 @@ Blobs at home act on their own. The player does not control them.
 
 - The player has a pool of love that refills over time, up to a cap. The cap can be raised with deity points (section 11).
 - The player spends love on a blob. A blob's love fades over time, so it has to be kept up.
-- A blob's love level is one of five, from lowest to highest: **Stranger**, **Liked**, **Cared for**, **Loved**, **Beloved**. Fresh love moves a blob up. Fading moves it back down.
+- A blob's love level is one of five, from lowest to highest: **Stranger**, **Liked**, **Cared for**, **Loved**, **Beloved**.
+- Love alone moves a blob between the first four. Fresh love moves it up. Fading moves it back down.
 - The higher the level, the more love helps the blob: it lives longer, has children more readily, and gets a small boost to its luck. These effects fade with the love.
-- A **Beloved** blob stops ageing while it is at home. It still ages on an expedition, and it can still die there.
+- **Beloved** is the god's choice, not something love reaches on its own. Once a blob is Loved, the player may spend deity points to make it Beloved (section 11).
+- A Beloved blob stops ageing while it is at home. It still ages on an expedition, and it can still die there.
 
 ## 9. Breeding
 
-**Pairing.** Blobs at home pair up on their own. Pairing is mostly chance, but friends are more likely to pair, and so are well-loved blobs. The player does not choose who pairs, except by Matchmake (section 11).
+**Pairing.** Blobs at home pair up on their own. Pairing is mostly chance, but friends are more likely to pair, and so are well-loved blobs. The player does not choose who pairs, except by Matchmake (section 11). A wild blob that comes home pairs with the blob that found it.
 
 **Limits.**
 
-- Only adults have children. A child's Fertility is zero.
-- A blob has children only a few times in its life, with a rest between.
+- Only adults have children. Children and elders do not.
+- A blob has children only a few times in its life, with a rest between. A Matchmake counts as one of those times.
 - No children are born while the Meadow is full.
 
 **Children.** One pairing can produce no child, one child or several. Higher Fertility makes more children likelier.
@@ -171,18 +173,25 @@ Rank is experience, separate from stats. From lowest to highest: Rookie, Experie
 
 Deity points are the god's own currency, and they are rare.
 
-**Earning.** A world earns deity points when it does something for the first time. The first time one of its blobs clears a checkpoint is one such moment. The full list of moments is not settled (section 13).
+**Earning.** A world earns deity points through achievements. The player can see which achievements the world has earned. These are settled:
 
-**Spending.** The player spends them on four things:
+- **A checkpoint cleared for the first time.** Once per checkpoint.
+- **A new generation.** Each time the first blob of a new generation is born, starting with the first children of the founders. Every fifth generation is a bigger achievement.
+- **A new evolved stat.** The first time any blob of the world gains each evolved stat.
+
+More achievements may be added (section 13).
+
+**Spending.** The player spends them on five things:
 
 - **Opening the second biome.** A new world has only the Whispering Woods open.
 - **Matchmake.** The player picks two adult blobs at home to have children, instead of waiting for them to pair up on their own.
 - **A bigger love pool.** Raises the cap on the player's love.
 - **Expanding the Meadow.** Makes room for more blobs. Each expansion adds more room than the last and costs more.
+- **Making a blob Beloved.** Only for a blob that is already Loved (section 8).
 
 ## 12. Expeditions
 
-**The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. The blob is away for a while, and the player does not watch the trip, only its location and what it is doing. Inside the biome the blob meets checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats, and then rests. The expedition ends in one of five ways, and the player sees what happened when it is over.
+**The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. The blob is away for a while, and the player does not watch the trip, only its location and what it is doing. Inside the biome the blob meets checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats, and then rests. Everything that happens to a blob on an expedition is decided at a checkpoint, one checkpoint at a time. The player sees what happened when the trip is over.
 
 **Biomes.** This version has two, with three checkpoints each. Any blob can reach the start of an open biome straight from home.
 
@@ -193,13 +202,21 @@ Deity points are the god's own currency, and they are rare.
 
 Health is never tested. It is what damage comes off.
 
-**How an expedition ends.** In exactly one of these ways:
+**What can happen at a checkpoint.** Exactly one of these:
 
 - **Dies.** The blob is gone for good.
-- **Grows.** The blob comes home with some stats a little higher. This is the common result.
-- **Breakthrough.** The blob comes home with a big jump in stats and one rank higher. Uncommon, and rarer at each rank.
-- **Wild mate.** The blob comes home with a wild blob that joins the world, carrying new genes and perhaps evolved stats. The rarest. It cannot happen while the Meadow is full.
-- **Turns back.** The blob became exhausted and came home early. It keeps what it gained on the way.
+- **Grows.** Some of the blob's stats rise a little. This is the common result.
+- **Breakthrough.** A big jump in stats, and one rank higher. Uncommon, and rarer at each rank.
+- **Wild mate.** The blob meets a wild blob, which comes home with it and joins the world, carrying new genes and perhaps evolved stats. The rarest. It cannot happen while the Meadow is full.
+
+**How a trip ends.** In one of four ways:
+
+- The blob **dies** at a checkpoint.
+- The blob **finds a wild mate** and brings it home.
+- The blob **turns back** exhausted and comes home early.
+- The blob **comes home** after its last checkpoint.
+
+A blob that comes home keeps everything it gained on the way.
 
 **What shapes the result.** Each checkpoint recommends a level for the stats it tests. These are recommendations, not requirements: any blob may try. The ten rules below say which way each thing pushes the result. How strongly, and how they combine, is not settled. That is discussed in [ideas/expeditions.md](ideas/expeditions.md).
 
@@ -219,11 +236,9 @@ Health is never tested. It is what damage comes off.
 These are known gaps. Nothing here is to be built until it is settled and written into the sections above.
 
 - **Expeditions:** how the ten rules combine, how far a blob goes, and what each checkpoint tests. See [ideas/expeditions.md](ideas/expeditions.md).
-- **Deity points:** which first-time moments earn them besides clearing a checkpoint.
-- **Friendships:** whether a friendship can end, and how many friends a blob can have.
-- **Elders:** whether they can still have children.
-- **Wild mates:** whether a wild blob pairs with the blob that found it, or joins the Meadow like any other.
-- **Matchmake:** whether it counts against the few times a blob can have children.
+- **Achievements:** which ones exist beyond the three in section 11.
+- **Friendships:** what makes one end, and how many friends a blob can have.
+- **Beloved:** whether a blob can stop being Beloved.
 
 ## 14. Not in this version
 

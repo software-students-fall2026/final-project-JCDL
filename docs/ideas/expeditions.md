@@ -2,7 +2,7 @@
 
 Status: Proposed
 
-The concept of an expedition is settled in [../game-spec.md](../game-spec.md), section 12: what an expedition is, the two biomes, the five ways it can end, and which way each of ten things pushes the result. This file holds what is not settled: how strongly each one pushes, and how they combine. Nothing here is built from.
+The concept of an expedition is settled in [../game-spec.md](../game-spec.md), section 12: what an expedition is, the two biomes, what can happen at a checkpoint and how a trip ends, and which way each of ten things pushes the result. This file holds what is not settled: how strongly each one pushes, and how they combine. Nothing here is built from.
 
 ## Open questions
 
@@ -14,7 +14,7 @@ The concept of an expedition is settled in [../game-spec.md](../game-spec.md), s
 6. **How much does a stat grow,** and how much bigger is a breakthrough?
 7. **How is an evolved stat first gained?** Every time a blob survives the hazard, or only by chance? For Regen, how close to death counts? One idea from Julian: dropping to about 30% health.
 8. **When does the next checkpoint open?** One idea: when any blob of the world has cleared the one before it.
-9. **Is the ending decided once per trip or built up checkpoint by checkpoint?** The spec says death, damage and growth happen at checkpoints, and that a trip ends in exactly one of five ways. A breakthrough or a wild mate could be rolled at any checkpoint, or only once at the end.
+9. **Does a blob keep going after a breakthrough?** The spec settles that death, growth, a breakthrough and a wild mate are each decided at a checkpoint, and that a wild mate ends the trip. It does not say whether a blob that breaks through carries on to the next checkpoint.
 
 ## Questions for the reviewer
 
