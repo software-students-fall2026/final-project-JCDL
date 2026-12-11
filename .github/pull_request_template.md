@@ -21,3 +21,6 @@ Anything else:
 
 ## Transcripts
 <!-- Links to the transcript files of the sessions that produced this work. -->
+
+## Other
+<!-- Optional. Anything else a reviewer should know, such as what the agent tested itself. -->

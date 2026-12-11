@@ -29,13 +29,15 @@ Anyone can add ideas to the Backlog. An agent shows its teammate the issue text 
 
 ## Starting work
 
-Do this before writing anything.
+Talking through ideas needs no issue. As soon as you decide to build something, do this before writing anything.
 
-1. **Search the open issues** for the same work or the same files: `gh issue list --state open --search "<words or a path>"`.
-2. **If a teammate's assigned issue overlaps, stop.** Tell your teammate who has it and which issue. The two people talk before either continues.
+1. **Read every open issue**, not just a keyword search: `gh issue list --state open --limit 100 --json number,title,assignees,body`. Compare the work and the "Files and folders it will touch" lists with yours.
+2. **If an assigned issue overlaps, stop.** Tell your teammate who has it and which issue, for example "Leo is working on this in #12". The two people talk before either continues. If it is assigned to your own teammate, ask whether another of their sessions is on it.
 3. **If an unassigned issue matches, take it.** Otherwise create a new one.
 4. **Claim it:** assign the issue to the teammate, move the card to In progress, and set its Area. The assignee is the claim.
 5. Open a draft pull request early if you can, so the team sees the work.
+
+If the work grows to files the issue does not list, add them to the issue and check the other open issues again. To give a task up, remove the assignee, move the card back to Ready, and comment with what was done.
 
 A claim with no pushed commit and no comment on the issue or its pull request for 24 hours is stale. To take it over, comment on the issue, tag the owner, and then assign yourself.
 
@@ -59,7 +61,7 @@ gh project item-edit --project-id $PROJECT --id $ITEM --field-id $AREA --single-
 ## Branches and pull requests
 
 - Any branch name is fine. Never commit to `main`.
-- An issue does not need a pull request yet, but every pull request names its issues: `Closes #12` for one it finishes, `Part of #12` for one it only advances. `Closes` is what moves the card.
+- An issue does not need a pull request yet, but every pull request names its issues: `Closes #12` for one it finishes, `Part of #12` for one it only advances. `Closes` is what moves the card. Before opening one, go through the open issues and name every issue the work solves, including Backlog ideas nobody claimed.
 - Prefer several small pull requests to one large one. A reviewer may ask for a split.
 - Keep a branch fresh with `git merge origin/main`. Never rebase and never force-push.
 - A change to `docs/data-contract.md` merges in its own pull request before any code that uses it.
