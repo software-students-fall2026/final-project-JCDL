@@ -4,7 +4,7 @@ Instructions for AI agents working in this repository. The full course rules are
 
 ## Project
 
-Blob God is a browser game built by four teammates, each supervising their own agents. It is a monorepo with three subsystems: a MongoDB database, `web-app/` and `evolution-engine/`. Each custom subsystem has its own `CLAUDE.md`, `Dockerfile`, CI/CD workflow and unit tests.
+Blob God is a browser game built by four teammates, each supervising their own agents. It is a monorepo with three subsystems: a MongoDB database, `web-app/` and `evolution-engine/`. Each custom subsystem has its own `CLAUDE.md` and needs its own `Dockerfile`, CI/CD workflow and unit tests.
 
 ## Start here
 
@@ -37,7 +37,7 @@ Three files say what the game is and how it is built. Read the relevant one befo
 
 These files are meant to be hard to change. Other people and agents build from every line.
 
-- A pull request that changes one of them changes nothing else, and merges before any code that relies on it.
+- A pull request that changes one of them contains no code and nothing unrelated, and merges before any code that relies on it.
 - Only add what the team has settled. No guesses, no placeholders, no numbers nobody agreed. Unsettled material goes in `docs/ideas/`.
 - Check the change against the other two files and against `ai/decisions.md`, so they still agree.
 - Never edit them as a side effect of a feature. If one looks wrong or incomplete, tell the teammate.
