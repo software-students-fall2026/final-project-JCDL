@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-11T05:39:25+00:00",
+  "branches": [
+    "claude/agent-instructions"
+  ],
+  "tool": "claude",
+  "session_id": "20a5baa1-5880-4254-9df1-53c7229a4d83",
+  "git_user_name": "Jrleitersdorf",
+  "git_user_email": "jrleitersdorf@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
+  "last_saved": "2026-12-11T05:39:25+00:00",
+  "last_event": "SessionEnd",
+  "source_file": "20a5baa1-5880-4254-9df1-53c7229a4d83.jsonl",
+  "source_sha256": "930e04033fce11d309ec906e0a9cb09c25684f4d50aa61fcfe1d43672bba40f9",
+  "copy": {
+    "records": 27,
+    "skipped": 9,
+    "shortened": 5,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 1
+}
