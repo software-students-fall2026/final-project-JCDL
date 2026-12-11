@@ -2,7 +2,7 @@
 
 What is stored in MongoDB, who may write it, and what the values may be. MongoDB is the only link between the web app and the evolution engine, so this file is the interface between them. Agents build from this file.
 
-It stores what [game-spec.md](game-spec.md) settles and nothing more. A change to this file merges in its own pull request before any code that depends on it.
+This file is the single source of truth for what is stored. The rules of the game are in [game-spec.md](game-spec.md), and this file holds what those rules need. It can change, but only on purpose: a change is made for a feature that needs it, in its own pull request, and merges before any code that depends on it.
 
 **Contents**
 
@@ -33,15 +33,15 @@ The rule above is enforced by MongoDB itself, not only by this file. Each servic
 
 | Collection | Web app | Engine |
 |---|---|---|
-| `users` | read, insert, update | read |
-| `worlds` | read | read, insert, update |
-| `blobs` | read | read, insert, update |
-| `expeditions` | read | read, insert, update |
-| `events` | read | read, insert |
-| `actions` | read, insert | read, update |
+| `users` | read, insert, update, delete | read |
+| `worlds` | read | read, insert, update, delete |
+| `blobs` | read | read, insert, update, delete |
+| `expeditions` | read | read, insert, update, delete |
+| `events` | read | read, insert, delete |
+| `actions` | read, insert | read, update, delete |
 | `config` | read | read, insert |
 
-- Nobody deletes. No service has delete rights on any collection (see [Conventions](#3-conventions)).
+- Delete rights exist for one purpose only: a player deleting their account (see [`actions`](#actions)). Nothing else is ever deleted.
 - The engine can only insert `config` and `events`, never update them. The config is seeded once and then left alone, and an event is a record of something that happened.
 - A third user, the database administrator, exists for setup and for people fixing things by hand. No service uses it.
 - On a developer's machine and in tests, a service may connect without these users. The rule still holds there, kept by the code and by this file.
@@ -52,7 +52,7 @@ The rule above is enforced by MongoDB itself, not only by this file. Each servic
 - **Times** are UTC datetimes.
 - **Enums** are lowercase strings, exactly as listed in [Enums](#7-enums).
 - **Null and missing.** A field in a table below is always present. When it has no value it is `null`. The one exception is `blobs.evolved`, where a missing key has a meaning.
-- **Nothing is deleted.** Dead blobs, ended worlds, finished expeditions, events and handled actions all stay. The family tree and the player's history need them.
+- **Nothing is deleted while an account exists.** Dead blobs, ended worlds, finished expeditions, events and handled actions all stay. The family tree and the player's history need them. When a player deletes their account, everything of theirs goes.
 - **Numbers are plain numbers.** How big a stat can be, how much love a blob can hold and every other limit is tuning, and lives in `config`.
 - **"By"** in the tables below says who writes the field: **W** for the web app, **E** for the engine.
 
@@ -162,7 +162,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 |---|---|---|---|
 | `_id` | id | E | |
 | `world_id` | id | E | |
-| `name` | string | E | An automatic name at first, replaced when the player names the blob |
+| `name` | string | E | An automatic name at first, replaced when the player names the blob. The player can name or rename a blob only while it is a child |
 | `named_by_player` | boolean | E | False while the blob still has its automatic name |
 | `origin` | enum | E | Blob origin |
 | `parents` | list of id | E | Two for a blob born in the world, empty for a founder or a wild blob |
@@ -183,6 +183,8 @@ One blob, from the moment it joins the world. It stays after it dies.
 
 `base` and `evolved` hold the stats at full strength, as an adult. Growth and inheritance work on these. `stats_now` is the same stats as they are today: lower for a child or an elder, equal for an adult. The engine keeps it up to date, so the web app never works out the age curve itself.
 
+**While a blob is away, what it gains is held back.** The player learns how a trip went only when the blob is home. So during a trip the engine records gains in the expedition's `log` and leaves `base`, `evolved` and `rank` on the blob as they were when it left. When the trip is over it applies them all at once. For the trip's own rolls, the engine counts the blob's stats and rank together with what the log holds so far.
+
 **States.** How it is right now.
 
 | Field | Type | By | Notes |
@@ -201,7 +203,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 
 | Field | Type | By | Notes |
 |---|---|---|---|
-| `friends` | list of id | E | Living blobs in the same world. Friendship goes both ways, so each blob lists the other. The engine removes the entry from both when a friendship ends or a friend dies |
+| `friends` | list of id | E | Living blobs in the same world. Friendship goes both ways, so each blob lists the other. The engine removes the entry from both when a friendship ends or a friend dies, so a dead blob has none |
 | `times_bred` | number | E | How many times it has had children. A Matchmake counts |
 | `last_bred_at` | time or null | E | For the rest between |
 
@@ -289,7 +291,7 @@ The queue of player requests. The web app adds a document and never touches it a
 |---|---|---|---|
 | `_id` | id | W | |
 | `user_id` | id | W | Who asked |
-| `world_id` | id or null | W | Null only for `create_world` |
+| `world_id` | id or null | W | Null for `create_world` and `delete_account` |
 | `type` | enum | W | Action type |
 | `payload` | object | W | Depends on the type, see below |
 | `created_at` | time | W | The engine handles actions in this order |
@@ -304,16 +306,19 @@ The queue of player requests. The web app adds a document and never touches it a
 | Action type | Payload | What the player is asking | The engine rejects it when |
 |---|---|---|---|
 | `create_world` | none | Start a world with four founders | The user already has an active world |
-| `give_love` | `blob_id`, `amount` | Spend love from the pool on a blob | The pool holds less than `amount`, or the blob is dead |
-| `name_blob` | `blob_id`, `name` | Name or rename a blob | Only for the general reasons below |
+| `give_love` | `blob_id`, `amount` | Spend love from the pool on a blob | The pool holds less than `amount`, or the blob is not at home |
+| `name_blob` | `blob_id`, `name` | Name or rename a blob | The blob is not a child |
 | `send_expedition` | `blob_id`, `biome` | Send a blob into a biome | The blob is not at home, or the biome is not open |
-| `matchmake` | `blob_a`, `blob_b` | Have two blobs breed | Either is not an adult at home, either has no breedings left, the Meadow is full, or there are too few deity points |
+| `matchmake` | `blob_a`, `blob_b` | Have two blobs breed | Either is not an adult at home, either has no breedings left, the Meadow is full, or there are too few deity points. The rest between breedings does not apply |
 | `open_biome` | `biome` | Open a biome | It is already open, or there are too few deity points |
 | `expand_meadow` | none | Make more room | There are too few deity points |
 | `raise_love_cap` | none | Raise the cap on the love pool | There are too few deity points |
-| `make_beloved` | `blob_id` | Make a blob Beloved | Its love level is not `loved`, or there are too few deity points |
+| `make_beloved` | `blob_id` | Make a blob Beloved, for good | Its love level is not `loved`, or there are too few deity points |
+| `delete_account` | none | Delete the account and everything in it | Never |
 
 Every action is also rejected when the blob or world it names does not exist, does not belong to the user, or the world has ended.
+
+**Deleting an account.** The web app adds a `delete_account` action and deletes the `users` document straight away, so the player is logged out and the username is free. The engine then deletes every world, blob, expedition, event and action that belonged to that user. This is the only time anything is deleted.
 
 **Indexes:** `status` with `created_at`.
 
@@ -342,7 +347,7 @@ The web app can read every collection, so it must leave these out of anything it
 - **`blobs.hidden`**. The spec says hidden stats are never shown.
 - **`worlds.seed`**. It would let a player predict results.
 - **`users.password_hash`**.
-- **The `log` and `next_change_at` of a running expedition.** The player sees what happened only when the trip is over. Until then, the page shows where the blob is and nothing more.
+- **The `log` and `next_change_at` of a running expedition, and the `health_now` and `fatigue` of a blob that is away.** The player sees what happened only when the trip is over. Until then, the page shows the blob as it was when it left, and where it is now.
 - **`worlds.step`**, for the same reason as the seed.
 - **Hidden stat keys in `blobs.mutations`.**
 - **Anything from another user's world.**
@@ -373,7 +378,7 @@ Stored as lowercase strings, exactly as written here.
 | Outcome | `died`, `came_home`, `turned_back`, `wild_mate` |
 | Checkpoint result | `died`, `grew`, `breakthrough`, `wild_mate` |
 | Event type | `born`, `grew_up`, `died`, `befriended`, `friendship_ended`, `love_level_changed`, `expedition_left`, `expedition_returned`, `rank_up`, `evolved_stat_gained`, `achievement`, `world_ended` |
-| Action type | `create_world`, `give_love`, `name_blob`, `send_expedition`, `matchmake`, `open_biome`, `expand_meadow`, `raise_love_cap`, `make_beloved` |
+| Action type | `create_world`, `give_love`, `name_blob`, `send_expedition`, `matchmake`, `open_biome`, `expand_meadow`, `raise_love_cap`, `make_beloved`, `delete_account` |
 | Action status | `pending`, `done`, `rejected` |
 | Achievement | `new_generation`, `checkpoint_cleared`, `biome_cleared`, `evolved_stat`, `rank_reached`, `first_wild_mate`, `first_beloved`, `first_big_mutation`, `first_old_age_death`, `all_evolved_stats`, `meadow_full` |
 
@@ -408,6 +413,8 @@ The expedition model is not settled (see [ideas/expeditions.md](ideas/expedition
 - The `expeditions` collection, apart from `world_id`, `blob_id`, `biome`, `status`, `started_at`, `ended_at` and `outcome`.
 - The payload of `send_expedition`. It may gain a target checkpoint, if the player chooses how far a blob goes.
 - The `expeditions` group in `config`.
+
+One more thing is not decided: whether starting a world should go through `actions` at all. As written, a new player waits for the engine's next wake-up before the founders appear.
 
 Everything else in this file is settled. Build against the provisional parts only as far as the game spec goes.
 
