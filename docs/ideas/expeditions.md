@@ -2,7 +2,7 @@
 
 Status: Proposed
 
-The concept of an expedition is settled in [../game-spec.md](../game-spec.md), section 12: what an expedition is, the two biomes, what can happen at a checkpoint and how a trip ends, and which way each of ten things pushes the result. This file holds what is not settled: how strongly each one pushes, and how they combine. Nothing here is built from.
+The concept of an expedition is settled in [../game-spec.md](../game-spec.md), section 12: what an expedition is, the two biomes, what can happen at a checkpoint and how a trip ends, and which way each of ten things pushes the result. The spec defines the simple version, built for class. This file holds what is not settled about it (how strongly each thing pushes, and how they combine), and the full version of expeditions, which the spec points to. Nothing here is built from.
 
 ## Open questions
 
@@ -28,21 +28,32 @@ Open questions:
 - **How does the blob wander?** The path is for show, so the page can draw it. It still needs to look like exploring and not like a straight line.
 - **How long does it take to reach a checkpoint?** Julian's idea is that it is partly random. The spec only says that Speed shortens it. Does the page know the arrival time in advance, or does the pin wander until the engine says it has arrived?
 - **Does the trail stay** after the expedition is over, as a record of the trip?
-- **Known paths are faster.** An idea from Julian: the first time a blob heads for a checkpoint it wanders, and the trip takes longer. Once it has reached that checkpoint before, the squiggly trail becomes a direct line and it gets there much faster. It is per blob: each blob has to find its own way the first time.
 - **What does the map show at a checkpoint?** The result has to land with some weight: the blob died, grew, broke through or met a wild blob.
 
-## Carrying on or going home
+## The full version
 
-The spec says a blob that finds a wild mate brings it home, and that this ends the expedition. Julian's idea replaces that, and would also answer open question 2, how far a blob goes. It is not settled:
+The spec's simple version runs an expedition on its own: the blob goes from checkpoint to checkpoint until it dies, finds a wild mate, turns back or finishes. The full version is Julian's idea of how expeditions should work in the end. It would also answer open question 2, how far a blob goes. It is not settled.
 
-- **The player decides.** When a blob arrives at a checkpoint it stays there. While it waits it slowly recovers fatigue, and recovers health if it has Regen. The player then chooses: come home, or keep going.
-- **A wild blob joins at the checkpoint where it is found.** From then on the player can see its stats. It follows the blob that found it, whatever that blob does: on to the next checkpoint, or home. The player cannot choose for the wild blob yet.
+**The player decides at each checkpoint.**
+
+- A blob that arrives at a checkpoint stays there. It can wait for as long as the player likes.
+- While it waits it slowly recovers fatigue, and recovers health if it has Regen.
+- The player then chooses: come home, or keep going.
+
+**A wild blob joins at the checkpoint where it is found.**
+
+- From then on the player can see its stats. It is not part of the world yet: it becomes the player's only when it reaches home.
+- It follows the blob that found it, on to the next checkpoint or home. The player cannot choose for it.
+- It can die on the way, like any blob.
+- If the blob that found it dies, the wild blob stays in the wild and is lost to the player.
+- It does not count towards the Meadow's capacity until it is home.
+
+**Known paths are faster.** The first time a blob heads for a checkpoint it wanders, and the trip takes longer. Once it has reached that checkpoint, its trail there becomes a direct line and it gets there much faster. This is per blob: each blob has to find its own way the first time.
 
 Still open:
 
-- How long can a blob wait at a checkpoint? The player may be away for days.
-- What happens to a wild blob that is following if its finder dies? Can the wild blob die on the way too?
-- Does a wild blob that is following count towards the Meadow's capacity before it is home?
+- **Should a checkpoint have a capacity,** a limit on how many blobs can be there at once? One idea from Julian: yes, and it rises in the harder biomes later in the game. To be decided later.
+- If a wild blob only joins the world at home, what happens when the Meadow is full by the time it arrives?
 
 ## Questions for Leo
 

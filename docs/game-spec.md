@@ -206,6 +206,8 @@ More may be added. Ideas for them are collected in [ideas/achievements.md](ideas
 
 ## 12. Expeditions
 
+**Two versions.** This section defines the simple version of expeditions, which is the one built for class. A fuller version, where the player chooses at each checkpoint whether a blob carries on or comes home, is described in [ideas/expeditions.md](ideas/expeditions.md). It is not settled and is not built.
+
 **The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. The blob is away for a while, and the player can follow it. Inside the biome the blob meets checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats, and then rests. Everything that happens to a blob on an expedition is decided at a checkpoint, one checkpoint at a time. Nothing is gained on the way between checkpoints. The player sees what happened at a checkpoint when the blob gets there, and its gains, a new rank and any achievements arrive at that moment.
 
 **Following an expedition.** While a blob is away, the player can see where it is, what it is doing, and its health and fatigue as they change. That is where the tension is: the player watches a blob wear down and does not know how the next checkpoint will go. There are two ways to show where the blob is:
