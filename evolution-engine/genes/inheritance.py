@@ -218,7 +218,8 @@ def _inherit_hidden(family, ranges, roll):
     """Decide the three hidden stats, each kept inside its range.
 
     Luck has more chance in it, so its blend has its own, wider spread. Talent
-    is higher when the parents had higher ranks.
+    is higher when the parents had higher ranks, except on a throwback, which
+    is an exact copy of an ancestor's value.
     """
     ranks = [table.RANKS.index(blob["rank"]) for blob in family.parents]
     rank_bonus = roll.settings["talent_rank_bonus"] * sum(ranks) / len(ranks)
@@ -226,10 +227,10 @@ def _inherit_hidden(family, ranges, roll):
     for key in table.HIDDEN_STATS:
         bounds = Bounds(*ranges[key])
         spread = roll.settings["luck_spread"] if key == "luck" else None
-        value, mutated = _number(
-            _values(family, "hidden", key), _way(roll), bounds, roll, spread
-        )
-        if key == "talent":
+        way = _way(roll)
+        values = _values(family, "hidden", key)
+        value, mutated = _number(values, way, bounds, roll, spread)
+        if key == "talent" and way != THROWBACK:
             value = _clamp(value + rank_bonus, bounds)
         hidden[key] = value
         if mutated:

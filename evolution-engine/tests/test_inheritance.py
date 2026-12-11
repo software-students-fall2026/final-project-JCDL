@@ -377,6 +377,31 @@ def test_talent_is_higher_when_the_parents_had_higher_ranks(make_blob, make_conf
     assert high - low == pytest.approx(0.5 * 4.5)
 
 
+def test_talent_throwback_is_an_exact_copy_whatever_the_ranks(make_blob, make_config):
+    """A throwback copies a parent's Talent exactly, with no rank bonus added."""
+    parents = (
+        make_blob(rank="grandmaster", hidden={"talent": 3}),
+        make_blob(rank="master", hidden={"talent": 6}),
+    )
+    config = make_config(way=THROWBACK, talent_rank_bonus=0.5)
+    talents = {
+        inherit(parents, [], config, random.Random(seed))["hidden"]["talent"]
+        for seed in SEEDS
+    }
+    assert talents == {3, 6}
+
+
+def test_talent_bonus_is_kept_on_a_big_mutation(make_blob, make_config):
+    """A mutated Talent still gets the bonus for the parents' ranks."""
+    config = make_config(way=MUTATION, mutation_jump=0.1, talent_rank_bonus=0.5)
+    rookies = (make_blob(rank="rookie"), make_blob(rank="rookie"))
+    masters = (make_blob(rank="master"), make_blob(rank="master"))
+    low = inherit(rookies, [], config, random.Random(1))["hidden"]["talent"]
+    high = inherit(masters, [], config, random.Random(1))["hidden"]["talent"]
+    assert low == 6
+    assert high == 8.5
+
+
 # The rest of the child
 
 
