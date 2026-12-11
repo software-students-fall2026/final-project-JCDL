@@ -277,6 +277,8 @@ The news of a world: one short entry each time something worth telling the playe
 
 The web app writes the sentence the player reads. The engine stores only what happened.
 
+For a blob that is away, the engine adds `rank_up` and `evolved_stat_gained` only when the trip is over, because the player sees what happened on a trip only at its end.
+
 **Indexes:** `world_id` with `at`.
 
 ### `actions`
