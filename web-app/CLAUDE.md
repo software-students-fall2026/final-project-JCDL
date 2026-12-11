@@ -13,7 +13,7 @@ Run these from inside `web-app/`.
 | Run one test | `pipenv run pytest tests/test_file.py::test_name` |
 | Format | `pipenv run black .` |
 | Lint | `pipenv run pylint $(git ls-files '*.py')` |
-| Run | Not available yet. See below. |
+| Run locally | Start MongoDB with `docker compose up -d mongodb` from the repository root, then `pipenv run flask --app app run`. Settings come from `.env`, see `../env.example` |
 
 `pipenv run pytest` fails under 80% coverage, so it fails until this subsystem has code and tests. Tests use `mongomock`, never a real database.
 
@@ -23,9 +23,16 @@ Run these from inside `web-app/`.
 - Never import from or call the other subsystem. MongoDB is the only link.
 - Read connection details from the environment, never hard-code them. The variable names are in `../env.example`.
 
+## Layout
+
+- `app/__init__.py` holds `create_app()`. Tests pass `{"DB": <mongomock db>}` to it instead of connecting.
+- `app/db.py` holds every write the web app makes to `actions`. Game state is only ever asked for through an action.
+- Images, CSS and other files the pages use live in `static/` (served from `/static`). Pages follow the "12-painted-world" blob design: dark page, painted meadow stage, frosted cards.
+- Login sessions are signed cookies (`SECRET_KEY`). `g.user` never carries `password_hash`.
+
 ## This file is incomplete
 
-The first version of this subsystem is not built yet, so there is no run command and no `Dockerfile`. If your task builds or changes how this subsystem runs, add the run command and anything the next agent needs to this file in the same pull request, and tell your teammate that you did.
+There is no `Dockerfile` yet. If your task builds or changes how this subsystem runs, update this file in the same pull request, and tell your teammate that you did.
 
 ## Updating this file
 
