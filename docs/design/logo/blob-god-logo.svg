@@ -2,7 +2,7 @@
 <title id="title">Blob god logo: a green slime in the painted-world style, with "Blob god" written underneath</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@700&amp;display=swap');
-.eyes-normal,.mouth-line,.eyes-hurt,.eyes-dead,.eyes-closed,.mouth-flat{display:none}
+.eyes-hurt,.eyes-dead,.eyes-closed,.eyes-happy,.mouth-open,.mouth-flat{display:none}
 .pool{display:none}
 .word text { font-family: "Fredoka", "Bricolage Grotesque", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif; font-weight: 700; font-size: 76px; text-anchor: middle; paint-order: stroke fill; stroke: #2a1840; stroke-width: 9px; stroke-linejoin: round; }
 </style>

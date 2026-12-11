@@ -10,8 +10,8 @@ Images and other files the running game uses do not belong here. They live with 
 
 The official name is **Blob god**, with a lower-case g. The logo mockups are in [`logo/`](logo/):
 
-- [`blob-god-logo.svg`](logo/blob-god-logo.svg): the main mockup. A green slime with the halo and wings of the "light" element and its happy face, with "Blob god" written underneath.
-- [`alternatives/`](logo/alternatives/): the dome-shaped body with its normal face, and the plain slime with no wings or halo.
+- [`blob-god-logo.svg`](logo/blob-god-logo.svg): the main mockup. A green slime with the halo and wings of the "light" element and its normal face (dot eyes and a small smile), with "Blob god" written underneath.
+- [`alternatives/`](logo/alternatives/): the dome-shaped body, and the plain slime with no wings or halo and a happy face.
 
 The slime is drawn by the blob code of the "12-painted-world" animation prototype (genes: hue 125, size 100, two eyes, no legs or spikes), with the dark daylight outline that prototype uses. That prototype is not in the repository yet.
 
