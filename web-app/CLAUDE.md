@@ -26,3 +26,7 @@ Run these from inside `web-app/`.
 ## This file is incomplete
 
 The first version of this subsystem is not built yet, so there is no run command and no `Dockerfile`. If your task builds or changes how this subsystem runs, add the run command and anything the next agent needs to this file in the same pull request, and tell your teammate that you did.
+
+## Updating this file
+
+Add folder-wide rules here as the team learns them, but only after asking your teammate. How to check and propose a rule is in "Updating the CLAUDE.md files" in [../CLAUDE.md](../CLAUDE.md).

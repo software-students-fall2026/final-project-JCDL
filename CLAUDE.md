@@ -52,7 +52,20 @@ These files are meant to be hard to change. Other people and agents build from e
 - Python code follows PEP 8. Run `black` and `pylint` on any Python you change.
 - Each custom subsystem needs unit tests with at least 80% coverage. Tests check real behaviour, not just reach the number.
 - Do not add a dependency without saying why it is needed and checking that it exists and is maintained.
-- If you change how a subsystem is run, linted or tested, update that subsystem's `CLAUDE.md` in the same pull request.
+
+## Updating the CLAUDE.md files
+
+`web-app/CLAUDE.md` and `evolution-engine/CLAUDE.md` are meant to grow as the team learns.
+
+- If you change how a subsystem is run, linted or tested, update its `CLAUDE.md` in the same pull request.
+- When your teammate gives the same correction more than once, or states a rule that should hold for everything in a folder, offer to record it. Ask "Should I add this to `web-app/CLAUDE.md`?" or "Should I change this line in it?", and show the exact wording. Never edit one of these files without a yes.
+- Check the rule before you ask, and say what you found:
+  - It does not contradict this file, the course rules, or the three single sources of truth.
+  - It applies to the whole folder, not just the current task.
+  - It does not break code, tests or another rule that already exists. Name anything it would break.
+- Keep each rule to a line or two, and each file under 200 lines. Record facts and conventions, not step-by-step routines.
+- A rule for the whole repository goes in this file the same way. The course rules in this file are never removed or weakened.
+- The edit travels in your pull request and is named in its description, so a teammate reviews it.
 
 ## Git rules
 
