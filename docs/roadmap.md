@@ -36,7 +36,7 @@ Risk, and a reason to take it. This version waits on the expedition model being 
 - Checkpoints, what can happen at each one, and how a trip ends.
 - Fatigue and health on a trip.
 - Stat growth, evolved stats and ranks.
-- Location and the activity lines for a blob that is away.
+- Following a blob that is away: where it is, its health and its fatigue, in the simple view. The map view if time allows.
 - Wild mates.
 
 ## 0.4 Deity points
