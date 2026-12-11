@@ -4,7 +4,6 @@ The settled rules of the class version of Blob God, at concept level: what each 
 
 - Every tuning number (how long, how many, how likely, how much) lives in the config document described in [data-contract.md](data-contract.md).
 - Details the team has not agreed on are listed in section 13 or discussed in [ideas/](ideas/). They are not to be built until they move into this file.
-- The full, long-term game design is in the [blob-god repository](https://github.com/Jrleitersdorf/blob-god). This file is the small slice of it that the class version builds.
 
 ## 1. The game
 
