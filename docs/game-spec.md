@@ -15,6 +15,7 @@ It is a check-in game. A visit takes a few minutes, and the world keeps living w
 - A player signs up with a username and password.
 - Each account has one private world. Nobody else can see or change it.
 - A new world starts with four adult blobs, the founders.
+- The Meadow has room for a limited number of living blobs, counting those away on expeditions. It starts small, with room for the founders and a few more, and the player can expand it (section 9).
 - When every blob in a world is dead, the world ends and the player starts a new one from scratch.
 
 ## 3. A blob
@@ -81,7 +82,7 @@ A state describes a blob right now. It is not a stat.
 
 **What a blob is doing.** Next to its location, the game shows a short line about what the blob is up to, picked at random from a list for that location. A travelling blob gets a funny line about its journey, a resting blob one about its camp, and a blob at home one about its activity. These lines are for colour only and change nothing in the rules.
 
-**Life at home.** Blobs at home act on their own. They wander, rest, play, jump and make friends, each with its own animation. This is also for show only: what a blob does at home does not change its stats, its love or who it breeds with.
+**Life at home.** Blobs at home act on their own. They wander, rest, play, jump and make friends, each with its own animation. Most of this is for show only and does not change a blob's stats or love. Making friends is the exception: friendships are real and affect breeding (section 8).
 
 ## 6. Life and death
 
@@ -101,7 +102,9 @@ A state describes a blob right now. It is not a stat.
 
 ## 8. Breeding
 
-- Blobs at home pair up on their own, mostly at random. The player does not choose, except by Matchmake (section 9).
+- Blobs at home make friends with each other over time.
+- Blobs at home pair up on their own. Pairing is mostly chance, but friends are more likely to pair. The player does not choose, except by Matchmake (section 9).
+- While the Meadow is full, no children are born.
 - A blob breeds only a few times in its life, with a rest between.
 - A breeding can produce no child, one child or several.
 - Each of the child's stats is decided separately, in one of three ways:
@@ -116,10 +119,12 @@ A state describes a blob right now. It is not a stat.
 
 **Ranks.** Rank is experience, separate from stats. From lowest to highest: Rookie, Experienced, Professional, Hardened, Veteran, Master, Grandmaster. A blob moves up one rank each time it has a breakthrough on an expedition.
 
-**Deity points.** Deity points are rare. A world earns them the first time one of its blobs clears a checkpoint. The player spends them on two things:
+**Deity points.** Deity points are rare. A world earns them the first time one of its blobs clears a checkpoint. The player spends them on four things:
 
 - **Opening the second biome.** A new world has one biome open.
 - **Matchmake.** The player picks two blobs at home to breed, instead of waiting for them to pair up on their own.
+- **A bigger love pool.** Raises the cap on the player's love.
+- **Expanding the Meadow.** Makes room for more blobs. Each expansion adds more room than the last and costs more.
 
 ## 10. Expeditions
 
@@ -139,7 +144,7 @@ Health is never tested. It is what damage comes off.
 - **Dies.** The blob is gone for good.
 - **Grows.** The blob comes home with some stats a little higher. This is the common result.
 - **Breakthrough.** The blob comes home with a big jump in stats and one rank higher. Uncommon, and rarer at each rank.
-- **Wild mate.** The blob comes home with a wild blob that joins the world, carrying new genes. The rarest.
+- **Wild mate.** The blob comes home with a wild blob that joins the world, carrying new genes. The rarest. It cannot happen while the Meadow is full.
 - **Turns back.** The blob became exhausted and came home early. It keeps what it gained on the way.
 
 **What shapes the result.** Each checkpoint recommends a level for the stats it tests. These are recommendations, not requirements: any blob may try. The rules below say which way each thing pushes the result. How strongly is not settled yet, and is discussed in [ideas/expeditions.md](ideas/expeditions.md).
