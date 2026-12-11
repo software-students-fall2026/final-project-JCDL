@@ -169,7 +169,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `found_by` | id or null | E | For a wild blob, the blob that found it. The two are a pair, and breed later under the usual limits |
 | `generation` | number | E | 0 for a founder or a wild blob. For a blob born in the world, one more than its higher parent |
 | `born_at` | time | E | For a founder or a wild blob, when it joined the world |
-| `genes` | object | E | `hue`, `eyes`, `pattern`, `sheen` |
+| `genes` | object | E | `hue`, `eyes`, `legs`, `spikes`, `shape`, `element`, `pattern`, `sheen`. `hue` is a number, an angle in degrees on the colour wheel. `eyes`, `legs` and `spikes` are whole numbers. `shape` is a Shape and `element` is an Element, see [Enums](#7-enums) |
 | `mutations` | list of string | E | The stat keys and gene keys that came from a big mutation at birth. Empty for most blobs. Hidden stats are left out when sent to the browser |
 
 **Stats.** What it is capable of.
@@ -329,7 +329,7 @@ This file lists which groups of values exist. The values themselves are not part
 | Group | What it tunes |
 |---|---|
 | `time` | How fast the world moves, and the cap on time away |
-| `blobs` | The founders' starting stats, the range of each hidden stat, and how stats rise and fall with age |
+| `blobs` | The founders' starting stats, the range of each hidden stat, the range of each look gene that is a number, and how stats rise and fall with age |
 | `life` | How long a blob lives and how long each life stage lasts |
 | `love` | The starting cap, how fast the pool refills, how fast a blob's love fades, where each love level starts, and how much each level helps |
 | `friends` | How readily blobs make friends, and how much friendship helps pairing |
@@ -366,6 +366,8 @@ Stored as lowercase strings, exactly as written here.
 |---|---|
 | World status | `active`, `ended` |
 | Blob origin | `founder`, `born`, `wild` |
+| Shape | `mound`, `dome` |
+| Element | `classic`, `blossom`, `moon`, `forest`, `frost`, `light`, `galaxy`, `shadow`, `drippy`, `storm`, `cake` |
 | Life stage | `child`, `adult`, `elder` |
 | Love level | `stranger`, `liked`, `cared_for`, `loved`, `beloved` |
 | Rank | `rookie`, `experienced`, `professional`, `hardened`, `veteran`, `master`, `grandmaster` |
