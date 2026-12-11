@@ -15,7 +15,7 @@ Run these from inside `evolution-engine/`.
 | Lint | `pipenv run pylint $(git ls-files '*.py')` |
 | Run | Not available yet. See below. |
 
-`pipenv run pytest` fails under 80% coverage, so it fails until this subsystem has code and tests. Tests use `mongomock`, never a real database.
+`pipenv run pytest` fails under 80% coverage. Tests use `mongomock`, never a real database.
 
 ## MongoDB
 
