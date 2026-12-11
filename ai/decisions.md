@@ -17,12 +17,12 @@
 
 ## 2026-12-10: Scope of the class version (Julian)
 
-**Decided:** The class version is a small slice of the full Blob God design: accounts, one world per player, life at home, breeding, love, two biomes with three checkpoints each, and deity points. The rules are in `docs/game-spec.md`.
+**Decided:** The class version is a small game: accounts, one world per player, life at home, breeding, love, two biomes with three checkpoints each, and deity points. The rules are in `docs/game-spec.md`.
 
-**Problem:** The full design is far larger than the days left before the presentation on Dec 16.
+**Problem:** We have far more ideas for the game than the days left before the presentation on Dec 16 allow.
 
 **Options considered:**
-- Build as much of the full design as possible. Rejected: nothing would be finished or tested.
+- Build as many of the ideas as possible. Rejected: nothing would be finished or tested.
 - Home life only, with no expeditions. Rejected: expeditions are what give the game its risk.
 
 **Why this one:** The grade depends on the course requirements and on supervision, not on the size of the game. A small game leaves time for tests, pipelines and reviews.
@@ -112,7 +112,7 @@
 
 **Decided:** Stats are base (every blob, always shown), evolved (gained during life or by breeding, shown once a blob has one) or hidden (every blob, fixed, never shown). The lists are in `docs/game-spec.md`.
 
-**Problem:** The full design had hidden stats that every blob carried from birth and that were revealed the first time they were used. That needs a revealed flag per blob per stat, and it was unclear what a reveal should show.
+**Problem:** An earlier idea was hidden stats that every blob carried from birth and that were revealed the first time they were used. That needs a revealed flag per blob per stat, and it was unclear what a reveal should show.
 
 **Options considered:**
 - Keep "hidden until first used". Rejected as harder to explain and to store.
