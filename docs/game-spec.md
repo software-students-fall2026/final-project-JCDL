@@ -179,7 +179,7 @@ Deity points are the god's own currency, and they are rare.
 - **A new generation.** Each time the first blob of a new generation is born, starting with the first children of the founders. Every fifth generation is a bigger achievement.
 - **A new evolved stat.** The first time any blob of the world gains each evolved stat.
 
-More achievements may be added (section 13).
+More will be added. Ideas for them are collected in [ideas/achievements.md](ideas/achievements.md).
 
 **Spending.** The player spends them on five things:
 
@@ -236,7 +236,7 @@ A blob that comes home keeps everything it gained on the way.
 These are known gaps. Nothing here is to be built until it is settled and written into the sections above.
 
 - **Expeditions:** how the ten rules combine, how far a blob goes, and what each checkpoint tests. See [ideas/expeditions.md](ideas/expeditions.md).
-- **Achievements:** which ones exist beyond the three in section 11.
+- **Achievements:** which ones exist beyond the three in section 11. Ideas are collected in [ideas/achievements.md](ideas/achievements.md).
 - **Friendships:** what makes one end, and how many friends a blob can have.
 - **Beloved:** whether a blob can stop being Beloved.
 
