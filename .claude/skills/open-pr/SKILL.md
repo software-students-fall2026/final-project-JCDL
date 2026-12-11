@@ -5,7 +5,7 @@ description: Run when work on a branch is ready to be opened as a pull request i
 
 Do these in order. The rules are in `docs/workflow.md` under "Branches and pull requests".
 
-1. **Check the branch.** You are not on `main`. `git log -1 --format=%b` prints nothing, because commit messages are a single line. In the folder you changed, `pipenv run black .`, `pipenv run pylint *.py` and `pipenv run pytest` pass.
+1. **Check the branch.** You are not on `main`. `git log -1 --format=%b` prints nothing, because commit messages are a single line. In the folder you changed, the format, lint and test commands from that folder's `CLAUDE.md` pass.
 2. **Bring in main** with `git merge origin/main`. Never rebase.
 3. **Find the issues this work touches** with `gh issue list --state open --assignee @me`. Use `Closes #12` for each one it finishes and `Part of #12` for each one it only advances. If no issue covers the work, run the `start-task` skill first.
 4. **If it changes a single source of truth** (`docs/game-spec.md`, `docs/data-contract.md`, `docs/architecture.md`), it must change nothing else. Split it if it does.

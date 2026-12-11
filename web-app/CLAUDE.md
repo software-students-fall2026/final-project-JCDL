@@ -12,10 +12,10 @@ Run these from inside `web-app/`.
 | Test with coverage | `pipenv run pytest` |
 | Run one test | `pipenv run pytest tests/test_file.py::test_name` |
 | Format | `pipenv run black .` |
-| Lint | `pipenv run pylint *.py` |
+| Lint | `pipenv run pylint $(git ls-files '*.py')` |
 | Run | Not available yet. See below. |
 
-`pipenv run pytest` fails under 80% coverage. Tests use `mongomock`, never a real database.
+`pipenv run pytest` fails under 80% coverage, so it fails until this subsystem has code and tests. Tests use `mongomock`, never a real database.
 
 ## MongoDB
 
