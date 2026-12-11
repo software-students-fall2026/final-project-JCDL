@@ -1,5 +1,62 @@
 # Roadmap
 
-Status: placeholder. To be written.
-
 What each version of the game adds. Ordered by version, with no dates and no names, so anyone can pick up work whenever they can.
+
+Each version is playable on its own, so work can stop after any of them and still leave a working game. A version is done when its features work as [game-spec.md](game-spec.md) describes, its tests pass with at least 80% coverage, and it is deployed. Tasks for the current version are on the [project board](https://github.com/orgs/software-students-fall2026/projects/140).
+
+## 0.1 Skeleton
+
+Something runs end to end.
+
+- Sign up, log in, log out.
+- Starting a world: four founders appear in the Meadow, drawn from their look genes.
+- The engine wakes up on its own, handles player requests and moves the world's clock forward.
+- Both services build, test and deploy through their own pipeline.
+
+## 0.2 Life at home
+
+A bloodline you can watch and care for.
+
+- Ageing through the three life stages, and death of old age.
+- The love pool, giving love, and the love levels up to Loved.
+- Blobs acting on their own at home: activities, and making friends.
+- Breeding: pairing, children, and inheritance by blend, throwback and big mutation.
+- Meadow capacity.
+- Naming blobs, the blob bio and the family tree page.
+- The end of a world, and starting again.
+
+## 0.3 Expeditions
+
+Risk, and a reason to take it. This version waits on the expedition model being settled (see [ideas/expeditions.md](ideas/expeditions.md)).
+
+- Sending a blob into the Whispering Woods and getting it back, or not.
+- Checkpoints, what can happen at each one, and how a trip ends.
+- Fatigue and health on a trip.
+- Stat growth, evolved stats and ranks.
+- Location and the activity lines for a blob that is away.
+- Wild mates.
+
+## 0.4 Deity points
+
+The god's own choices.
+
+- Achievements, and the deity points they earn.
+- Opening the Sunscorch Desert.
+- Matchmake.
+- A bigger love pool, and expanding the Meadow.
+- Making a blob Beloved.
+
+## 1.0 Class release
+
+- Everything above, deployed and playable at a public address.
+- The README is complete, and a person has followed its setup steps from scratch.
+- The report in `ai/report.md` is written.
+
+## Later
+
+Not planned for the class version. Listed so good ideas are not lost.
+
+- The expedition simulator described in [ideas/expeditions.md](ideas/expeditions.md).
+- Omen, and the other miracles.
+- More achievements (see [ideas/](ideas/)).
+- Everything under "Not in this version" in the game spec.

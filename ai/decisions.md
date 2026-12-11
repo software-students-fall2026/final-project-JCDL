@@ -14,3 +14,108 @@
 **Why this one:** It keeps the instructor's settings untouched while the team decides on permission rules. The `commit-msg` hook still checks commit messages.
 
 **Known limits:** Written instructions alone can be ignored, or an agent can be tricked out of them. Until permission rules or branch protection are added, we must watch what agents do closely, not just what they report.
+
+## 2026-12-10: Scope of the class version (Julian)
+
+**Decided:** The class version is a small slice of the full Blob God design: accounts, one world per player, life at home, breeding, love, two biomes with three checkpoints each, and deity points. The rules are in `docs/game-spec.md`.
+
+**Problem:** The full design is far larger than the days left before the presentation on Dec 16.
+
+**Options considered:**
+- Build as much of the full design as possible. Rejected: nothing would be finished or tested.
+- Home life only, with no expeditions. Rejected: expeditions are what give the game its risk.
+
+**Why this one:** The grade depends on the course requirements and on supervision, not on the size of the game. A small game leaves time for tests, pipelines and reviews.
+
+## 2026-12-10: Feature branches merge straight into main (Julian)
+
+**Decided:** There is no `dev` branch. Every feature branch opens a pull request against `main`.
+
+**Problem:** The team had considered a `dev` branch to collect work before it reached `main`.
+
+**Options considered:**
+- A `dev` branch. Rejected: the instructor's event logger only records pull requests into `main`, so work merged into `dev` would not count for anyone.
+
+**Why this one:** It matches how contributions are counted and keeps one place to look for the current state.
+
+## 2026-12-10: A project board and a claim rule (Julian)
+
+**Decided:** Tasks live as issues on the organisation's "Blob God" project board. A person claims a task by assigning the issue to themselves, moving it to In progress and opening a draft pull request early. Anyone may work in any folder. The full rules are in `docs/workflow.md`.
+
+**Problem:** Four people each run their own agents on one repository. Agents in different accounts cannot talk to each other, so two could build the same thing or edit the same files.
+
+**Options considered:**
+- One owner per folder. Rejected: it blocks people from picking up whatever needs doing.
+- Coordinating through one tool's features, such as worktrees. Rejected: teammates work in different ways.
+
+**Why this one:** The shared state is on GitHub, where every person and every agent can see it whatever tool they use.
+
+## 2026-12-10: Two rulesets protect the branches (Julian)
+
+**Decided:** `protect-main` requires a pull request with one approval from someone other than the last pusher, all review comments resolved, and merge commits only. `no-force-push-anywhere` blocks force pushes on every branch. Nobody can bypass either.
+
+**Problem:** The earlier rulesets required a pull request but no approval, and every admin could bypass them. All four of us are admins, so they stopped no one.
+
+**Options considered:**
+- Keep the old rulesets and rely on written rules. Rejected: an agent can ignore or be talked out of a written rule.
+- Allow squash or rebase merges. Rejected: squash merges write multi-line commit messages and rebase merges rewrite history, and the course forbids both.
+
+**Why this one:** GitHub enforces the course rules on every push and merge, for every tool and every agent. Required CI checks will be added once the workflows exist.
+
+## 2026-12-10: Documentation layout, with settled and unsettled kept apart (Julian)
+
+**Decided:** Each fact lives in one place, and the kind of document says how far to trust it. `docs/game-spec.md`, `docs/data-contract.md` and `docs/architecture.md` hold only what is settled, and agents build from them. `docs/ideas/` holds unsettled thinking and is never built from. The map is in `docs/README.md`.
+
+**Problem:** Agents treat anything written down as true. A half-formed idea next to a settled rule gets built.
+
+**Options considered:**
+- One design document for everything. Rejected: settled and unsettled content would mix.
+- Keeping open ideas out of the repository. Rejected: the team needs a shared place to work them out.
+
+**Why this one:** A topic moves from ideas to the spec when the team settles it, and leaves an entry here. The spec stays at concept level, with no formulas or numbers, so tuning never needs a spec change.
+
+## 2026-12-10: Agent instructions live in CLAUDE.md only (Julian)
+
+**Decided:** `CLAUDE.md` stays the one instruction file for agents, with a short `CLAUDE.md` in each service folder. There is no `AGENTS.md`.
+
+**Problem:** `AGENTS.md` is the shared format for other coding tools, and we considered moving the rules there.
+
+**Options considered:**
+- `AGENTS.md` as the source, imported by `CLAUDE.md`. Rejected: all four of us use Claude, so it would be a second file with the same rules. An imported file is also loaded in full every session, so it saves nothing.
+
+**Why this one:** One file to keep correct. If a teammate changes tools, the rules can move to `AGENTS.md` later with a one-line import.
+
+## 2026-12-10: One DigitalOcean Droplet runs all three containers (Julian)
+
+**Decided:** The web app, the engine and MongoDB run on a single Droplet with docker compose. GitHub Actions updates it over SSH after a merge to `main`. See `docs/architecture.md`.
+
+**Problem:** The course requires deployment to DigitalOcean, and we keep MongoDB as our own container.
+
+**Options considered:**
+- DigitalOcean App Platform. Rejected: it gives containers no permanent disk, so a MongoDB container would lose its data on every restart.
+- A managed database or Atlas. Rejected: we chose to keep MongoDB as a container.
+
+**Why this one:** The same compose setup runs on a laptop and in production, so what we test is what we deploy.
+
+## 2026-12-10: The first prototype was removed (Julian)
+
+**Decided:** The tap-to-favor prototype from Dec 4 (the engine, its gene code, the Flask app and their tests) was deleted, and the README was rewritten for Blob God. The test and lint setup in each service folder was kept.
+
+**Problem:** The repository still held a different, older game, and its data shapes were described in the README.
+
+**Options considered:**
+- Adapt the prototype. Rejected: its loop of removing the least-loved blob shares nothing with the new game.
+
+**Why this one:** Starting clean avoids agents building on the wrong model. Until version 0.1 is built, nothing runs.
+
+## 2026-12-10: Three groups of stats (Julian)
+
+**Decided:** Stats are base (every blob, always shown), evolved (gained during life or by breeding, shown once a blob has one) or hidden (every blob, fixed, never shown). The lists are in `docs/game-spec.md`.
+
+**Problem:** The full design had hidden stats that every blob carried from birth and that were revealed the first time they were used. That needs a revealed flag per blob per stat, and it was unclear what a reveal should show.
+
+**Options considered:**
+- Keep "hidden until first used". Rejected as harder to explain and to store.
+- Show everything. Rejected: luck should stay a mystery.
+
+**Why this one:** A blob either has an evolved stat or it does not, which is simple to store and gives expeditions a visible reward. Not yet discussed with the whole team.
