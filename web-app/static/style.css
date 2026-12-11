@@ -57,20 +57,14 @@ a { color: var(--accent); }
   background: rgba(255, 255, 255, .05); border-radius: 10px; }
 .blobs li span { color: var(--muted); font-size: .85rem; }
 
-/* Login and signup: the painted meadow fills the whole window, and the card's text
-   takes the green of the "Blob" lettering in the logo. The heading uses the logo's own
-   gradient and the rest of the text its deeper green. */
-:root { --logo-green: hsl(125 80% 55%); --logo-mint: hsl(185 95% 83%); --logo-text: var(--logo-green); }
+/* Login and signup: the painted meadow fills the whole window. The card keeps the
+   design's own colours: pink eyebrow and links, white heading, muted labels. */
 body.fullscreen { min-height: 100vh; background: #cfdbe6 url("meadow.jpg") center 70% / cover no-repeat fixed; }
 body.fullscreen .page { max-width: none; min-height: 100vh; padding: 0; }
 body.fullscreen header { position: absolute; z-index: 50; top: 16px; left: clamp(16px, 4vw, 48px); }
 body.fullscreen .logo { height: 170px; filter: drop-shadow(0 2px 6px rgba(20, 14, 40, .35)); }
 body.fullscreen .stage { flex: 1; aspect-ratio: auto; min-height: 100vh; background: none; border: 0; border-radius: 0; overflow: visible; }
-body.fullscreen .card { left: 11%; transform: translateY(-50%); color: var(--logo-text); }
-body.fullscreen .card h2 { background: linear-gradient(var(--logo-mint), var(--logo-green));
-  -webkit-background-clip: text; background-clip: text; color: transparent; }
-body.fullscreen .card .eyebrow, body.fullscreen .card label, body.fullscreen .card .muted { color: var(--logo-text); }
-body.fullscreen .card a { color: var(--logo-mint); }
+body.fullscreen .card { left: 11%; transform: translateY(-50%); }
 @media (max-width: 720px) {
   body.fullscreen .logo { height: 110px; }
   body.fullscreen .card { left: 50%; top: 60%; transform: translate(-50%, -50%); }
