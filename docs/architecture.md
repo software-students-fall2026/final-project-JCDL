@@ -21,6 +21,8 @@ The web app and the engine never call each other. Everything one needs to tell t
 - The web app adds player requests to the `actions` collection and reads game state to draw the screen.
 - The engine reads those requests, decides what happens, and is the only writer of game state.
 
+MongoDB enforces this split. Each service connects with its own database login, and each login can write only to the collections that service owns. The web app's login can read game state but cannot change it. The full table is in the data contract.
+
 The exact shape of every collection is in [data-contract.md](data-contract.md). That file is the interface between the two services, so a change to it merges before any code that depends on it.
 
 This keeps the two services independent. Each can be built, tested and deployed without the other running, and each has its own Dockerfile, its own tests and its own pipeline.
