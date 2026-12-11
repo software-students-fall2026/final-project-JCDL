@@ -57,6 +57,5 @@ The god's own choices.
 Not planned for the class version. Listed so good ideas are not lost.
 
 - The expedition simulator described in [ideas/expeditions.md](ideas/expeditions.md).
-- Omen, and the other miracles.
+- Omen.
 - More achievements (see [ideas/](ideas/)).
-- Everything under "Not in this version" in the game spec.
