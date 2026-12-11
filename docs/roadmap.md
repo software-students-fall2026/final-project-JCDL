@@ -60,5 +60,5 @@ The god's own choices.
 Not planned for the class version. Listed so good ideas are not lost.
 
 - The expedition simulator described in [ideas/expeditions.md](ideas/expeditions.md).
-- Omen.
+- More miracles besides Matchmake. Omen is the likely next one.
 - More achievements (see [ideas/](ideas/)).
