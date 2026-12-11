@@ -13,4 +13,4 @@ Do these in order. The rules are in `docs/workflow.md` under "Branches and pull 
 6. **Write the body** from `.github/pull_request_template.md`. Fill in Goal, Agents used and Transcripts. Draft Supervision and Problems found only from what really happened in this session. Write Human verification as a checklist of concrete things for the teammate to check, all unticked.
 7. **Open it as a draft** against the team repository with a body file. Never use `--fill`:
    `gh pr create -R software-students-fall2026/final-project-JCDL --draft --base main --title "<short title>" --body-file <file>`
-8. **Tell your teammate** the link and which sections they need to confirm. Never approve or merge it.
+8. **Tell your teammate** the link and which sections they need to confirm. Never approve or merge it yourself. A different teammate, or their agent, does that.
