@@ -166,7 +166,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `named_by_player` | boolean | E | False while the blob still has its automatic name |
 | `origin` | enum | E | Blob origin |
 | `parents` | list of id | E | Two for a blob born in the world, empty for a founder or a wild blob |
-| `found_by` | id or null | E | For a wild blob, the blob that found it. The two pair up at home |
+| `found_by` | id or null | E | For a wild blob, the blob that found it. The two are a pair, and breed later under the usual limits |
 | `generation` | number | E | 0 for a founder or a wild blob. For a blob born in the world, one more than its higher parent |
 | `born_at` | time | E | For a founder or a wild blob, when it joined the world |
 | `genes` | object | E | `hue`, `eyes`, `pattern`, `sheen` |
@@ -311,7 +311,7 @@ The queue of player requests. The web app adds a document and never touches it a
 | `open_biome` | `biome` | Open a biome | It is already open, or there are too few deity points |
 | `expand_meadow` | none | Make more room | There are too few deity points |
 | `raise_love_cap` | none | Raise the cap on the love pool | There are too few deity points |
-| `make_beloved` | `blob_id` | Make a blob Beloved, for good | Its love level is not `loved`, or there are too few deity points |
+| `make_beloved` | `blob_id` | Make a blob Beloved, for good | Its love level is not `loved`, it is not at home, or there are too few deity points |
 | `delete_account` | none | Delete the account and everything in it | Never |
 
 Every action is also rejected when the blob or world it names does not exist, does not belong to the user, or the world has ended.
