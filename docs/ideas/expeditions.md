@@ -15,6 +15,21 @@ The concept of an expedition is settled in [../game-spec.md](../game-spec.md), s
 7. **How is an evolved stat first gained?** Every time a blob survives the hazard, or only by chance? For Regen, how close to death counts? One idea from Julian: dropping to about 30% health.
 8. **When does the next checkpoint open?** One idea: when any blob of the world has cleared the one before it.
 
+## Showing an expedition
+
+The spec settles that the player can follow a blob that is away, and names two ways to show it. This is the thinking behind the second one.
+
+**The map view.** The player sees a map of the biome from above, with its three checkpoints marked. The blob is a pin on the map. It wanders as if exploring, and leaves a dotted, squiggly trail behind it, so the player can see where it has been. Then it reaches a checkpoint, and the player sees what happened there.
+
+**The simple view.** No map. The page says which checkpoint the blob last reached and whether it is travelling or resting, with its health and fatigue.
+
+Open questions:
+
+- **How does the blob wander?** The path is for show, so the page can draw it. It still needs to look like exploring and not like a straight line.
+- **How long does it take to reach a checkpoint?** Julian's idea is that it is partly random. The spec only says that Speed shortens it. Does the page know the arrival time in advance, or does the pin wander until the engine says it has arrived?
+- **Does the trail stay** after the expedition is over, as a record of the trip?
+- **What does the map show at a checkpoint?** The result has to land with some weight: the blob died, grew, broke through or met a wild blob.
+
 ## Questions for Leo
 
 The model gets settled when Leo answers these, here or in a pull request that edits this file:

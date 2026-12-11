@@ -95,7 +95,7 @@ Hidden stats are set at birth and never change, apart from Fertility switching o
 
 ## 5. States
 
-A state describes a blob right now. It is not a stat. Every state is shown to the player, except that some stand still while a blob is away (section 12).
+A state describes a blob right now. It is not a stat. Every state is shown to the player, at home and away.
 
 | State | What it is |
 |---|---|
@@ -206,7 +206,14 @@ More may be added. Ideas for them are collected in [ideas/achievements.md](ideas
 
 ## 12. Expeditions
 
-**The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. The blob is away for a while, and the player does not watch the trip, only its location and what it is doing. Inside the biome the blob meets checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats, and then rests. Everything that happens to a blob on an expedition is decided at a checkpoint, one checkpoint at a time. The player sees what happened when the trip is over. Until then the blob's bio shows it as it was when it left: its stats, rank, health and fatigue do not update while it is away. Achievements earned on a trip, and their deity points, also arrive when it is over.
+**The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. The blob is away for a while, and the player can follow it. Inside the biome the blob meets checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats, and then rests. Everything that happens to a blob on an expedition is decided at a checkpoint, one checkpoint at a time. Nothing is gained on the way between checkpoints. The player sees what happened at a checkpoint when the blob gets there, and its gains, a new rank and any achievements arrive at that moment.
+
+**Following an expedition.** While a blob is away, the player can see where it is, what it is doing, and its health and fatigue as they change. That is where the tension is: the player watches a blob wear down and does not know how the next checkpoint will go. There are two ways to show where the blob is:
+
+- **The simple view:** which checkpoint the blob last reached, and whether it is travelling or resting.
+- **The map view:** a map of the biome with its three checkpoints, and the blob moving across it and leaving a trail.
+
+The simple view is the minimum. The map view is built if time allows. Either way, how the blob moves on screen is for show and changes nothing in the rules. The map is described in [ideas/expeditions.md](ideas/expeditions.md).
 
 **Biomes.** This version has two, with three checkpoints each. Any blob can reach the start of an open biome straight from home.
 
