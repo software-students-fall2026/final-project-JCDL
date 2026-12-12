@@ -1,4 +1,6 @@
-# Sandbox
+# Sandbox (dev only)
+
+For optimization and fine-tuning. The plan and architecture are in [PLAN.md](PLAN.md).
 
 A design lab for the engine's rules, for developers only. It is not part of the game and is not in any Docker image.
 
