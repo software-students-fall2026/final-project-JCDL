@@ -94,6 +94,26 @@ There are 50 tests, with 100% coverage of `lab/`.
 - **Shifts on a chance.** Extra inputs that move a chance up or down after the curve, each with its own small curve, so rank, luck and fatigue can each push the death chance as spec rules 2 to 5 say. The page will show each push as its own line: "base 12% → rank −3% → luck −1% → fatigue +5% = 13%".
 - **State changes.** A step that changes an input for the next checkpoint, for example health after damage or fatigue after travel. This is what lets a trip carry state from one checkpoint to the next (spec rules 5 and 7).
 
+### Biomes and expeditions as data
+
+Each biome is its own file in `sandbox/biomes/`, so every biome's difficulty can be tested and compared. A biome file holds:
+
+- its checkpoints, in order, each with the **recommended stats** it tests and any hazard it has;
+- **travel time** to each checkpoint: a base time, how much Speed shortens it, and how random it is (a distribution, so arrival times spread out);
+- how fast **fatigue** builds on each stretch, since a harsher biome wears a blob out faster;
+- which expedition model (section 5) decides each checkpoint, so two biomes can share rules and differ only in numbers.
+
+For a biome, the page shows:
+
+- **difficulty per checkpoint:** recommended stats, death rate and outcome mix for a blob you choose, or for a spread of blobs;
+- **time:** the average and spread of time to reach each checkpoint, and the total trip time, as a histogram;
+- **how far blobs get:** the share that reaches each checkpoint, and where they die or turn back;
+- **biome against biome:** the same blobs sent into two biomes, side by side, with the same Compare view as models.
+
+Blobs for these runs come from a **blob generator**: a few sliders for typical stats and their spread, or a preset such as "fresh founder" or "rank 3 veteran".
+
+The simple version (the blob carries on until it dies, turns back or finishes) is built first. The biome and trip code keeps "carry on?" as its own step, so the full version (phase 4) only swaps that step for a player strategy.
+
 ## 6. Phases
 
 Each phase is its own PR. Phases 1 to 3 wait until Julian says go, because the engine comes first.
@@ -107,12 +127,14 @@ Formulas, design models, roll recorder, Run and Compare tabs, saved models.
 Builds on what #54 settles. If the sandbox starts before #54 merges, it uses placeholder names and the made-up numbers are marked as such.
 
 - A model for one checkpoint, in the order the outcomes are decided: inputs → death chance with its shifts → one roll → if alive, softmax over grew, breakthrough and wild mate → one roll → growth drawn from a distribution, largest where the blob fell furthest short (spec rule 9).
-- **A trip view** that runs three checkpoints in a row, carrying health and fatigue forward and turning back at the Stamina limit.
+- **Biome files** for the Whispering Woods (and the Sunscorch Desert later), with recommended stats, travel times and fatigue rates, as described in section 5.
+- **A trip view** that runs a biome's three checkpoints in a row, carrying health and fatigue forward and turning back at the Stamina limit.
 - **Charts for a trip:**
   - a funnel of how many blobs reach each checkpoint and how many die at each;
   - the outcome mix per checkpoint;
   - health and fatigue across the trip, as an average with a band;
-  - the stat gained per trip, as a histogram.
+  - the stat gained per trip, as a histogram;
+  - time to reach each checkpoint and total trip time, as histograms with the average marked.
 - **A decision diagram** at the top of each model, drawn with Streamlit's built-in Graphviz chart (no new dependency): `death? → yes: died / no: grew | breakthrough | wild mate → how much?`
 - Compare works on trips as well: "deaths at checkpoint 2: 14% → 19%".
 
@@ -151,7 +173,7 @@ Starts only after the engine loop (#35, #37) exists, because this is where time 
 - **2 · Run:** one run written out step by step with every roll, then the chosen number of runs as charts.
 - **3 · Compare:** what changed, what it does (one sentence per outcome, biggest first), before/after bars, a table, amount averages.
 - **Formula library:** try any formula on its own.
-- Later tabs: Trip (phase 1), Engine switch (phase 2), Breeding (phase 3), Full version (phase 4), World over time (phase 5).
+- Later tabs: Biomes and Trip (phase 1), Engine switch (phase 2), Breeding (phase 3), Full version (phase 4), World over time (phase 5).
 
 ## 8. Open questions for Julian
 
