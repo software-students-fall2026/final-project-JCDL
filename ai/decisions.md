@@ -155,3 +155,115 @@
 **Why this one:** It reports only real mismatches and tests that prove nothing, and leaves style to `black` and `pylint`, so the report stays short: the five most serious in full and one line for each of the rest. The owner's name in the file name shows whose strictness it has and keeps teammates' subagents from colliding.
 
 **Known limits:** Its tool list includes Bash, so "never edits" is a written instruction, not something the tool list enforces. `.claude/settings.json` is unchanged. It does not replace the teammate review that `main` requires. The naming pattern is a suggestion until the team agrees to it.
+
+## 2026-12-12: The simple expedition model (Julian)
+
+**Decided:** In the simple version a blob runs its trip on its own. The player picks the blob and the biome and nothing else. At each checkpoint one roll decides whether the blob dies, grows, breaks through or finds a wild mate. The odds come from one measure of how ready the blob is, which is its stats set against the checkpoint's recommended levels, shifted by rank, luck, love and fatigue. A blob that lives takes damage, rests, and then carries on unless the next stretch would bring its fatigue to its Stamina limit. The first checkpoint of a biome tests base stats only, and deeper ones add hazards. When a trip ends the blob is at home at once. The rules are in `docs/game-spec.md` section 12, and the stored fields and config keys are in `docs/data-contract.md`. Every number is in `config.expeditions`, and so is the shape of every curve. The rule functions are pure and split between `expeditions/rules.py`, `expeditions/rewards.py` and `expeditions/curves.py`. Their names are listed at the end of this entry.
+
+**Problem:** The spec said which way each of ten things pushes a checkpoint's result, but not how they combine, how far a blob goes, or what each checkpoint tests. The contract's expedition parts were provisional. No expedition code could be built, and two people needed to build the rule functions and the engine wiring at the same time.
+
+**Options considered:**
+- A target checkpoint in `send_expedition`, chosen by the player. Rejected: the full version will let the player choose at each checkpoint, so a target would be a third way of doing the same thing, and a payload field to remove later.
+- A separate roll for each rule, such as one for the fight and one for the hazard. Rejected: harder to tune, and harder to explain to the player. One roll with a table of four chances can be shown and tested as it is.
+- Fixed formulas in the code, with only their numbers in config. Rejected: the tuning sandbox needs to try a different shape of curve, not only a different number, and it should tune the real engine.
+- A blob that also turns back when the next checkpoint looks too dangerous. Not taken for now: the spec gives a blob one reason to turn back, exhaustion. The choice sits in one function, `carry_on`, so this can be added without touching the rest.
+- A way home that takes time. Not taken for now: it needs a way to say that a running trip is heading home, and nothing can happen on it in this version.
+
+**Why this one:** It is the least that makes all ten rules true. Readiness is one number, so every rule is a visible push on it or on the four chances. Health and fatigue are the two things the player watches, and each has one job: health is what damage comes off, and fatigue decides how deep a blob can go. Because `carry_on` is its own function, the full version can replace it with the player's choice.
+
+**Known limits:**
+- The numbers below are starting points to tune in the sandbox. Leo has not agreed them, and they are not the config defaults until he has.
+- They assume a founder has about 10 in each base stat and hidden stats from 0 to 10, as the engine's tests do. If `config.blobs` settles on another scale, the recommended levels, `damage`, `fatigue`, `start_value` and the weights change with it.
+- Only tiredness turns a blob back, so a blob with plenty of Stamina walks into a checkpoint it is too weak for. Whether tuning alone keeps that fair is the first thing to check in the sandbox.
+- Health does not grow on expeditions, because no checkpoint tests it. Not discussed with the team.
+- The order of hazards in the Whispering Woods, Physical damage resistance at checkpoint 2 and Evasion at checkpoint 3, is a first choice. It is one line of config.
+- The Sunscorch Desert has the same shape of config and placeholder values only.
+- How a wild blob is made is not settled. Until it is, the wild mate curve can be set to 0.
+- The love bonus to luck is the `luck` of the blob's level in `config.love.level_effects`.
+
+**Suggested starting values for `config.expeditions`.** A curve is written the way it is stored.
+
+Biomes:
+
+| Key | Whispering Woods | Sunscorch Desert (placeholder) |
+|---|---|---|
+| `fatigue_rate` | 1.0 | 1.5 |
+| Checkpoint 1 `recommended` | strength 10, speed 10 | strength 18 |
+| Checkpoint 1 `damage`, `travel_seconds`, `fatigue` | 3, 10800, 3 | 5, 14400, 3 |
+| Checkpoint 2 `recommended` | strength 13, speed 13, physical_resistance 5 | strength 24, heat_resistance 8 |
+| Checkpoint 2 `damage`, `travel_seconds`, `fatigue` | 4, 14400, 4 | 7, 21600, 4 |
+| Checkpoint 3 `recommended` | strength 18, speed 18, physical_resistance 9, evasion 6 | strength 32, heat_resistance 14, poison_resistance 10 |
+| Checkpoint 3 `damage`, `travel_seconds`, `fatigue` | 5, 21600, 6 | 9, 28800, 6 |
+
+Everything else:
+
+| Key | Starting value | What it gives |
+|---|---|---|
+| `rest_seconds` | 7200 | Two game hours at each checkpoint |
+| `readiness.ratio_cap` | 2.0 | A stat counts for at most twice its recommended level |
+| `readiness.hazard_weight` | 0.5 | A hazard counts half as much as a base stat |
+| `odds.death_curve` | `{"shape": "logistic", "y0": 0.6, "y1": 0.01, "midpoint": 0.6, "steepness": 10}` | About 2% for a blob that exactly meets the checkpoint, 8% at four fifths of it, 30% at three fifths |
+| `odds.rank_death_curve` | `{"shape": "linear", "x0": 0, "y0": 1.0, "x1": 6, "y1": 0.4}` | A Grandmaster dies 40% as often as a Rookie |
+| `odds.rank_relief_curve` | `{"shape": "linear", "x0": 0, "y0": 0.0, "x1": 6, "y1": 0.5}` | A Grandmaster makes up for half of a shortfall |
+| `odds.wild_mate_curve` | `{"shape": "logistic", "y0": 0.01, "y1": 0.08, "midpoint": 1.5, "steepness": 6}` | 1% for most blobs, up to 8% far above the checkpoint |
+| `odds.luck_weight` | 0.02 | The luckiest blob has a fifth less chance of dying and a fifth more of the two rare results |
+| `fatigue.hurt_curve` | `{"shape": "linear", "x0": 0.7, "y0": 0.0, "x1": 1.0, "y1": 0.4}` | Fatigue starts to hurt at 70% of the limit, Julian's idea. At the limit a blob is 40% worse |
+| `fatigue.rest_recovery_per_second` | 0.000014 | A tenth of the limit over one rest |
+| `fatigue.home_recovery_per_second` | 0.00005 | From the limit to fresh in under six game hours |
+| `damage.curve` | `{"shape": "logistic", "y0": 1.8, "y1": 0.2, "midpoint": 1.0, "steepness": 5}` | The checkpoint's `damage` for a blob that exactly meets it, nearly twice that far below, a fifth far above |
+| `damage.spread` | 0.25 | A quarter more or less |
+| `damage.evasion_curve` | `{"shape": "linear", "x0": 0.0, "y0": 0.0, "x1": 2.0, "y1": 0.6}` | A 30% chance to avoid the hit at the recommended Evasion |
+| `healing.per_second` | 0.0000116 | From nothing to full health in one game day |
+| `healing.regen_bonus` | 0.1 | Regen of 5 heals half as fast again |
+| `travel.speed_curve` | `{"shape": "exponential", "y0": 1.3, "y1": 0.5, "rate": 0.05}` | About the listed time at Speed 10, two thirds of it at Speed 30, never less than half |
+| `travel.spread` | 0.15 | |
+| `growth.curve` | `{"shape": "logistic", "y0": 0.08, "y1": 0.005, "midpoint": 1.0, "steepness": 6}` | About 4% of the recommended level for a stat that exactly meets it, 7% for one at three fifths, under 1% for one at one and a half times |
+| `growth.spread` | 0.3 | |
+| `growth.child_factor` | 1.5 | |
+| `breakthrough.curve` | `{"shape": "logistic", "y0": 0.12, "y1": 0.01, "midpoint": 1.3, "steepness": 8}` | About 11% for a Rookie that exactly meets the checkpoint, before Talent. 1% far above it |
+| `breakthrough.rank_curve` | `{"shape": "exponential", "y0": 1.0, "y1": 0.1, "rate": 0.5}` | Under a third as likely for a Hardened blob as for a Rookie |
+| `breakthrough.talent_weight` | 0.1 | Talent of 5 makes a breakthrough half as likely again |
+| `breakthrough.jump_factor` | 4 | |
+| `evolved.gain_chance` | 0.5 | |
+| `evolved.start_value` | 3 | |
+| `evolved.regen_health_share` | 0.3 | Julian's idea: down to about 30% of its Health |
+| `evolved.regen_gain_chance` | 1.0 | Coming that close to death always gives Regen |
+| `stamina.per_checkpoint` | 0.4 | 1.2 for a full trip |
+| `stamina.exhausted_factor` | 0.25 | |
+
+With these values a founder with Stamina 10 reaches checkpoint 2 of the Whispering Woods and turns back there: 3 fatigue on the first stretch, 1 recovered at rest, 4 on the second, 1 recovered, and the third stretch would add 6 and take it past 10. A blob needs Stamina above 11 to try checkpoint 3.
+
+**The rule functions.** Every one is pure: blobs shaped as `blobs` stores them, the checkpoint from config, the config and a seeded `random.Random` in, plain values out. A function that takes `rng` makes the same number of draws whatever the blob. Durations are game seconds.
+
+`expeditions/curves.py`: `evaluate(curve, x)` reads `curve["shape"]` and returns the value at `x`.
+
+`expeditions/rules.py` (#55):
+
+| Function | Returns | Spec rule |
+|---|---|---|
+| `checkpoint_at(biome, number, config)` | the checkpoint definition for checkpoint `number` (1 to 3) | Section 12, checkpoints |
+| `readiness(blob, checkpoint, config)` | number. 1.0 means the blob exactly meets the recommended stats | 1, 2, 6, 8 |
+| `tiredness(blob, config)` | number from 0 to 1. 0 until fatigue starts to hurt | 5 |
+| `luck_push(blob, config)` | number. The blob's luck plus what its love level adds, times `luck_weight` | 4 |
+| `checkpoint_odds(blob, checkpoint, room, config)` | dict with the four Checkpoint result values as keys and their chances as values. The chances add up to 1 | 1 to 6 |
+| `roll_result(odds, rng)` | one Checkpoint result. One draw | 10 |
+| `checkpoint_damage(blob, checkpoint, config, rng)` | number, 0 or more. Two draws | 6, 7 |
+| `face_checkpoint(blob, checkpoint, room, config, rng)` | `{"result": ..., "damage": ...}`. Three draws | 1 to 7, 10 |
+| `stretch_fatigue(biome, number, config)` | number. The fatigue the stretch to checkpoint `number` adds | 5 |
+| `travel_seconds(blob, checkpoint, config, rng)` | number of game seconds. One draw | Section 4, Speed |
+| `heal(blob, seconds, config)` | the blob's new `health_now` | 7 |
+| `recover(blob, seconds, config)` | the blob's new `fatigue` | 5, and sections 5 and 6 |
+| `carry_on(blob, expedition, config)` | `True` to set off for the next checkpoint, `False` to turn back | 5 |
+
+`carry_on` is the one place that decides whether a blob goes on. The full version replaces this call with the player's choice. `rules.checkpoint_odds` calls `rewards.breakthrough_chance`, the only call between the two files.
+
+`expeditions/rewards.py` (#56):
+
+| Function | Returns | Spec rule |
+|---|---|---|
+| `breakthrough_chance(blob, ready, config)` | number from 0 to 1. The chance of a breakthrough for a blob that lives, before luck and fatigue | 2, 6, and section 10 |
+| `stat_growth(blob, checkpoint, config, rng, breakthrough=False)` | dict of stat key to amount gained | 1, 2, 8, 9 |
+| `next_rank(rank)` | the rank one above, or the same rank for a Grandmaster | Section 10 |
+| `new_evolved_stats(blob, checkpoint, damage, config, rng)` | dict of evolved stat key to the value it starts at. Empty for most checkpoints | 6, and section 4 for Regen |
+| `checkpoint_gains(blob, checkpoint, outcome, config, rng)` | `{"gains": {...}, "rank": ...}` | 1, 2, 6, 8, 9 |
+| `stamina_growth(blob, checkpoints_cleared, outcome, config)` | number | 5 |
