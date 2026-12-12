@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 import pytest
 from bson import ObjectId
 
-from engine import ageing, loop
+from engine import ageing, friends, loop
 from engine.actions import ActionContext
 from engine.clock import StepContext, advance_world
 from engine.config import DEFAULT_CONFIG
@@ -431,7 +431,7 @@ def test_a_crash_after_the_death_is_written_never_repeats_the_news(db, monkeypat
     def crash(*_args):
         raise RuntimeError("the engine stopped")
 
-    monkeypatch.setattr(ageing, "add_event", crash)
+    monkeypatch.setattr(friends, "add_event", crash)
     with pytest.raises(RuntimeError):
         ageing.age_blobs(_step(db, game_seconds=10))
     monkeypatch.undo()
@@ -570,7 +570,13 @@ def test_founders_live_their_whole_lives_and_the_world_ends(db):
     load_features()
     user_id = ObjectId()
     db.users.insert_one({"_id": user_id, "last_seen_at": NOW})
-    db.config.insert_one({"_id": "config", "time": {"speed": 3600}})
+    db.config.insert_one(
+        {
+            "_id": "config",
+            "time": {"speed": 3600},
+            "friends": {"befriend_chance_per_hour": 0},
+        }
+    )
     action = {"_id": ObjectId(), "user_id": user_id, "type": "create_world"}
     world_id = create_world(ActionContext(db, action, None, NOW, DEFAULT_CONFIG), 5)
 
