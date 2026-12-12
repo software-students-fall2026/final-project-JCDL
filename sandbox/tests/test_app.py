@@ -11,7 +11,7 @@ def test_the_page_runs_with_the_engine_tab():
     assert not page.exception
     labels = [tab.label for tab in page.tabs]
     assert "Expeditions (engine)" in labels
-    assert any("Readiness" in metric.label for metric in page.metric)
+    assert any("Readiness" in item.value for item in page.markdown)
 
 
 def _page():
@@ -66,3 +66,31 @@ def test_json_the_rules_cannot_run_is_refused():
     page.run()
     assert not page.exception
     assert any("cannot run" in item.value for item in page.error)
+
+
+def test_a_renamed_biome_does_not_break_compare():
+    import json  # pylint: disable=import-outside-toplevel
+
+    from adapters import expeditions  # pylint: disable=import-outside-toplevel
+
+    config = expeditions.default_config()["expeditions"]
+    config["biomes"] = {"renamed": config["biomes"]["whispering_woods"]}
+    page = _page()
+    _json_box(page).set_value(json.dumps(config))
+    page.button(key="engine-json-apply").click()
+    page.run()
+    assert not page.exception
+    assert any("nothing to compare" in item.value for item in page.info)
+
+
+def test_pinning_makes_the_change_the_new_baseline():
+    page = _page()
+    page.number_input(key="engine-v0-Death-logistic-y1").set_value(0.3)
+    page.run()
+    page.button(key="engine-pin").click()
+    page.run()
+    assert any("Nothing changed yet" in item.value for item in page.info)
+    page.button(key="engine-unpin").click()
+    page.run()
+    assert not page.exception
+    assert any("Biggest change" in item.value for item in page.markdown)

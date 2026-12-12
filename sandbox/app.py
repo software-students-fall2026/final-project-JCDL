@@ -364,21 +364,21 @@ def main():
     times = int(
         st.sidebar.number_input("How many runs", min_value=1, value=1000, step=100)
     )
-    st.sidebar.markdown("**Inputs**")
+    design_box = st.sidebar.expander("Design model inputs (tabs 1 to 3)")
     values = {}
     for name, spec in model["inputs"].items():
-        values[name] = st.sidebar.slider(
+        values[name] = design_box.slider(
             spec["label"],
             float(spec["min"]),
             float(spec["max"]),
             float(spec["value"]),
             key=f"{model['name']}-input-{name}",
         )
-    if st.sidebar.button("Save model"):
+    if design_box.button("Save model"):
         for name in model["inputs"]:
             model["inputs"][name]["value"] = values[name]
         path = models.save(model)
-        st.sidebar.success(f"Saved to {path.name}")
+        design_box.success(f"Saved to {path.name}")
 
     design, run, versus, engine, library = st.tabs(
         [

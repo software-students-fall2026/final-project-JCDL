@@ -9,9 +9,16 @@ Simplifications, because the sandbox has no world clock:
 - A stretch's fatigue is added in one go on arrival, not bit by bit. The
   total is the same, and `carry_on` only looks at it after a rest.
 - Gains go straight onto `stats_now`, as if the blob were a full-grown adult.
+  For a child the engine adds them to `base` and scales by age, so a child's
+  later checkpoints here are only approximate.
+
+Each checkpoint of each trip gets its own random generator, seeded from the
+seed, the trip number and the checkpoint. So a config change that adds a
+draw at one checkpoint never shifts the rolls at the others.
 """
 
 import copy
+import math
 import random
 from collections import Counter
 
@@ -20,10 +27,10 @@ from collections import Counter
 from engine.config import DEFAULT_CONFIG
 from expeditions import rewards, rules
 from expeditions.curves import SHAPES, evaluate
-from genes.table import RANKS
+from genes.table import BASE_STATS, EVOLVED_STATS, RANKS
 from lab.recorder import RecordingRandom
 
-__all__ = ["DEFAULT_CONFIG", "RANKS", "SHAPES", "evaluate"]
+__all__ = ["DEFAULT_CONFIG", "EVOLVED_STATS", "RANKS", "SHAPES", "evaluate"]
 
 DIED, WILD_MATE = rules.DIED, rules.WILD_MATE
 CAME_HOME, TURNED_BACK = "came_home", rewards.TURNED_BACK
@@ -44,7 +51,12 @@ PRESETS = {
         "rank": "hardened",
         "evolved": {"physical_resistance": 7, "evasion": 5},
     },
-    "Weak child": {"strength": 6, "speed": 6, "stamina": 7, "life_stage": "child"},
+    "Weak child (approximate)": {
+        "strength": 6,
+        "speed": 6,
+        "stamina": 7,
+        "life_stage": "child",
+    },
 }
 
 
@@ -104,15 +116,49 @@ def explain_checkpoint(blob, biome, number, config, seed):
     gains = rewards.checkpoint_gains(blob, checkpoint, outcome, config, rng)
     return {
         "checkpoint": checkpoint,
-        "readiness": rules.readiness(blob, checkpoint, config),
-        "tiredness": rules.tiredness(blob, config),
-        "luck_push": rules.luck_push(blob, config),
+        **_measures(blob, checkpoint, config),
         "odds": rules.checkpoint_odds(blob, checkpoint, MEADOW_ROOM, config),
         "result": outcome["result"],
         "damage": outcome["damage"],
         "gains": gains["gains"],
         "rank": gains["rank"],
         "rolls": list(rng.rolls),
+    }
+
+
+def growth_draws(checkpoint):
+    """The stats a checkpoint's growth rolls are for, in the order they are made."""
+    return [s for s in BASE_STATS + EVOLVED_STATS if s in checkpoint["recommended"]]
+
+
+def _measures(blob, checkpoint, config):
+    """The steps of checkpoint_odds, worked out the same way, for showing.
+
+    The order is the decision entry's: readiness, rank relief, fatigue, then
+    death. A test checks that the death chance matches the engine's.
+    """
+    odds = config["expeditions"]["odds"]
+    position = RANKS.index(blob["rank"])
+    ready = rules.readiness(blob, checkpoint, config)
+    relief = max(0.0, min(1.0, evaluate(odds["rank_relief_curve"], position)))
+    after_rank = ready + relief * (1 - ready) if ready < 1 else ready
+    tired = rules.tiredness(blob, config)
+    effective = after_rank * (1 - tired)
+    return {
+        "readiness": ready,
+        "rank_position": position,
+        "rank_relief": relief if ready < 1 else 0.0,
+        "after_rank": after_rank,
+        "fatigue_share": (
+            blob["fatigue"] / blob["stats_now"]["stamina"]
+            if blob["stats_now"]["stamina"] > 0
+            else 1.0
+        ),
+        "tiredness": tired,
+        "effective": effective,
+        "death_base": evaluate(odds["death_curve"], effective),
+        "rank_death": evaluate(odds["rank_death_curve"], position),
+        "luck_push": rules.luck_push(blob, config),
     }
 
 
@@ -155,14 +201,18 @@ def _arrive(blob, biome, number, config, rng):
     arrived = {"health": blob["health_now"], "fatigue": blob["fatigue"]}
     faced = rules.face_checkpoint(blob, checkpoint, MEADOW_ROOM, config, rng)
     gains = rewards.checkpoint_gains(blob, checkpoint, faced, config, rng)
+    new = sorted(set(gains["gains"]) - set(blob["stats_now"]))
     if faced["result"] != DIED:
         blob["health_now"] -= faced["damage"]
         _apply_gains(blob, gains)
-    return {"number": number, **faced, **arrived, "gains": gains["gains"]}, seconds
+    line = {"number": number, **faced, **arrived, "gains": gains["gains"]}
+    return {**line, "new_stats": new}, seconds
 
 
-def run_trip(blob, biome, config, rng):
+def run_trip(blob, biome, config, seed):
     """One whole trip with the real rules. The blob given is not changed.
+
+    Checkpoint n's stretch and arrival use `random.Random(f"{seed}:{n}")`.
 
     Returns the trip's outcome, how many checkpoints it cleared, a line per
     checkpoint it reached, its total game seconds and its Stamina gain.
@@ -170,6 +220,7 @@ def run_trip(blob, biome, config, rng):
     blob = copy.deepcopy(blob)
     seconds, log, outcome, cleared = 0.0, [], CAME_HOME, 0
     for number in range(1, CHECKPOINTS + 1):
+        rng = random.Random(f"{seed}:{number}")
         line, travel = _arrive(blob, biome, number, config, rng)
         seconds += travel
         log.append(line)
@@ -216,11 +267,31 @@ def _missing(defaults, edited, path="expeditions"):
     return found
 
 
+def _curves(group, path="expeditions"):
+    """Every curve in a config group, as (where, curve)."""
+    if isinstance(group, dict):
+        if "shape" in group:
+            return [(path, group)]
+        return [
+            found
+            for key, value in group.items()
+            for found in _curves(value, f"{path}.{key}")
+        ]
+    if isinstance(group, list):
+        return [
+            found
+            for index, value in enumerate(group)
+            for found in _curves(value, f"{path}.{index}")
+        ]
+    return []
+
+
 def check_config(config):
     """Why the rules cannot run with a config, or None if they can.
 
-    Runs one trip for a fresh founder in every biome and reports the first
-    error, so a typo in edited JSON is caught before it breaks the page.
+    Checks the groups are all there, evaluates every curve, then runs a few
+    trips for every ready-made blob in every biome. A dev tool, so any error
+    counts: a typo in edited JSON is caught before it breaks the page.
     """
     missing = _missing(DEFAULT_CONFIG["expeditions"], config["expeditions"])
     if missing:
@@ -228,9 +299,16 @@ def check_config(config):
     if not biomes(config):
         return "no biomes"
     try:
+        for where, curve in _curves(config["expeditions"]):
+            for x in (0.0, 0.5, 1.0, 2.0):
+                value = evaluate(curve, x)
+                if math.isnan(value):
+                    return f"{where} gives NaN"
         for biome in biomes(config):
-            run_trip(make_blob(), biome, config, random.Random(0))
-    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError) as error:
+            for settings in PRESETS.values():
+                for seed in range(3):
+                    run_trip(make_blob(**settings), biome, config, seed)
+    except Exception as error:  # pylint: disable=broad-exception-caught
         return f"{type(error).__name__}: {error}"
     return None
 
@@ -244,8 +322,7 @@ def run_trips(blob, biome, config, seed, times):
     if times < 1:
         raise ValueError("times must be at least 1")
     return [
-        run_trip(blob, biome, config, random.Random(f"{seed}:{number}"))
-        for number in range(times)
+        run_trip(blob, biome, config, f"{seed}:{number}") for number in range(times)
     ]
 
 
@@ -274,17 +351,39 @@ def _checkpoint_summary(trips, number):
             result: average([line["result"] == result for line in lines])
             for result in rules.RESULTS
         },
+        "next": _what_next(trips, number),
     }
+
+
+def _what_next(trips, number):
+    """What the trips that reach checkpoint `number` do next, as shares of all
+    trips: die there, turn back, come home with a wild mate, finish, or go on.
+    """
+    counts = Counter()
+    for trip in trips:
+        if len(trip["checkpoints"]) < number:
+            continue
+        if len(trip["checkpoints"]) > number:
+            counts["went_on"] += 1
+        else:
+            counts[trip["outcome"]] += 1
+    names = (DIED, TURNED_BACK, WILD_MATE, CAME_HOME, "went_on")
+    return {name: counts[name] / len(trips) for name in names}
 
 
 def summarize(trips):
     """What many trips add up to: outcome shares, the funnel and averages."""
     total = len(trips)
     outcomes = Counter(trip["outcome"] for trip in trips)
-    gains = Counter()
+    gains, new_stats = Counter(), Counter()
     for trip in trips:
         for line in trip["checkpoints"]:
-            gains.update(line["gains"])
+            if line["result"] == DIED:
+                continue
+            new_stats.update(line["new_stats"])
+            gains.update(
+                {k: v for k, v in line["gains"].items() if k not in line["new_stats"]}
+            )
     return {
         "trips": total,
         "outcomes": {name: outcomes[name] / total for name in TRIP_OUTCOMES},
@@ -294,6 +393,7 @@ def summarize(trips):
         "average_hours": sum(trip["seconds"] for trip in trips) / total / 3600,
         "average_stamina_gain": sum(trip["stamina_gain"] for trip in trips) / total,
         "average_gains": {stat: amount / total for stat, amount in gains.items()},
+        "new_stat_share": {stat: count / total for stat, count in new_stats.items()},
     }
 
 

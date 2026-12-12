@@ -1,8 +1,6 @@
 """Tests for the adapter that runs the engine's real expedition rules."""
 
 import copy
-import random
-
 import pytest
 
 from adapters import expeditions as trips
@@ -27,6 +25,23 @@ def test_check_config_catches_a_broken_config(config):
     assert "KeyError" in trips.check_config(config)
 
 
+def test_check_config_evaluates_curves_a_founder_never_reaches(config):
+    config["expeditions"]["damage"]["evasion_curve"] = {"shape": "linear"}
+    assert "KeyError" in trips.check_config(config)
+
+
+def test_check_config_refuses_nan_and_wrong_types(config):
+    broken = copy.deepcopy(config)
+    broken["expeditions"]["odds"]["death_curve"]["y1"] = float("nan")
+    assert "NaN" in trips.check_config(broken)
+    broken = copy.deepcopy(config)
+    broken["expeditions"]["odds"]["death_curve"] = [1, 2]
+    assert trips.check_config(broken)
+    broken = copy.deepcopy(config)
+    broken["expeditions"]["biomes"][WOODS]["checkpoints"][0]["recommended"] = "x"
+    assert "AttributeError" in trips.check_config(broken)
+
+
 def test_biomes_and_love_levels_come_from_the_config(config):
     assert WOODS in trips.biomes(config)
     assert trips.love_levels(config)[0] == "stranger"
@@ -43,9 +58,7 @@ def test_make_blob_builds_what_the_rules_read():
 
 def test_every_preset_makes_a_blob_that_can_travel(config):
     for settings in trips.PRESETS.values():
-        trip = trips.run_trip(
-            trips.make_blob(**settings), WOODS, config, random.Random(1)
-        )
+        trip = trips.run_trip(trips.make_blob(**settings), WOODS, config, 1)
         assert trip["outcome"] in trips.TRIP_OUTCOMES
 
 
@@ -76,14 +89,14 @@ def test_a_strong_blob_with_stamina_finishes_the_woods(config):
 def test_a_trip_never_changes_the_blob_it_was_given(config):
     blob = trips.make_blob()
     before = copy.deepcopy(blob)
-    trips.run_trip(blob, WOODS, config, random.Random(3))
+    trips.run_trip(blob, WOODS, config, 3)
     assert blob == before
 
 
 def test_a_dead_blob_gains_no_stamina(config):
     weak = trips.make_blob(strength=1, speed=1, stamina=30)
     for number in range(50):
-        trip = trips.run_trip(weak, WOODS, config, random.Random(number))
+        trip = trips.run_trip(weak, WOODS, config, number)
         if trip["outcome"] == trips.DIED:
             assert trip["stamina_gain"] == 0
             assert trip["checkpoints"][-1]["result"] == trips.DIED
@@ -99,7 +112,7 @@ def test_a_wild_mate_ends_the_trip(config):
         "x1": 1,
         "y1": 1.0,
     }
-    trip = trips.run_trip(trips.make_blob(), WOODS, config, random.Random(2))
+    trip = trips.run_trip(trips.make_blob(), WOODS, config, 2)
     assert trip["outcome"] == trips.WILD_MATE
     assert trip["cleared"] == trip["checkpoints"][-1]["number"]
 
@@ -148,3 +161,64 @@ def test_check_config_names_missing_groups_and_empty_biomes(config):
     broken = copy.deepcopy(config)
     broken["expeditions"]["biomes"] = {}
     assert trips.check_config(broken) == "no biomes"
+
+
+def test_the_shown_steps_give_the_engines_death_chance(config):
+    for blob in (
+        trips.make_blob(),
+        trips.make_blob(strength=5, rank="master", luck=7),
+        trips.make_blob(strength=20, speed=20),
+    ):
+        blob["fatigue"] = 8
+        shown = trips.explain_checkpoint(blob, WOODS, 2, config, seed=1)
+        death = shown["death_base"] * shown["rank_death"] * (1 - shown["luck_push"])
+        assert death == pytest.approx(shown["odds"]["died"])
+
+
+def test_a_change_at_one_checkpoint_never_shifts_the_rolls_at_another(config):
+    """Adding a stat to checkpoint 1 adds a draw there, but checkpoint 2 still
+    gets the same rolls, so its damage roll lands in the same place."""
+    blob = trips.make_blob(strength=25, speed=25, stamina=20)
+    changed = copy.deepcopy(config)
+    first = changed["expeditions"]["biomes"][WOODS]["checkpoints"][0]
+    first["recommended"]["health"] = 10
+    for seed in range(20):
+        before = trips.run_trip(blob, WOODS, config, seed)
+        after = trips.run_trip(blob, WOODS, changed, seed)
+        assert before["checkpoints"][0]["result"] == after["checkpoints"][0]["result"]
+        if len(before["checkpoints"]) > 1 and len(after["checkpoints"]) > 1:
+            assert (
+                before["checkpoints"][1]["result"] == after["checkpoints"][1]["result"]
+            )
+
+
+def test_fatigue_never_passes_stamina(config):
+    blob = trips.make_blob(strength=40, speed=40, stamina=2)
+    blob["fatigue"] = 1.5
+    trip = trips.run_trip(blob, WOODS, config, 1)
+    assert all(line["fatigue"] <= 2 for line in trip["checkpoints"])
+
+
+def test_no_rest_after_the_last_checkpoint(config):
+    blob = trips.make_blob(strength=40, speed=40, stamina=30)
+    trip = trips.run_trip(blob, WOODS, config, 2)
+    assert trip["outcome"] == trips.CAME_HOME
+    rests = config["expeditions"]["rest_seconds"] * 2
+    travel = trip["seconds"] - rests
+    longest = sum(
+        point["travel_seconds"] * 1.3 * 1.15
+        for point in config["expeditions"]["biomes"][WOODS]["checkpoints"]
+    )
+    assert 0 < travel <= longest
+
+
+def test_what_happens_next_adds_up_to_who_arrived(config):
+    summary = trips.summarize(trips.run_trips(trips.make_blob(), WOODS, config, 1, 200))
+    for line in summary["checkpoints"]:
+        assert sum(line["next"].values()) == pytest.approx(line["reached"])
+
+
+def test_new_evolved_stats_are_counted_apart_from_growth(config):
+    summary = trips.summarize(trips.run_trips(trips.make_blob(), WOODS, config, 1, 200))
+    assert 0 < summary["new_stat_share"]["physical_resistance"] <= 1
+    assert summary["average_gains"].get("physical_resistance", 0) == 0
