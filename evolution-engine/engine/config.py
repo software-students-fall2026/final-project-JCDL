@@ -54,12 +54,12 @@ DEFAULT_CONFIG = {
             "pattern": [0, 10],
             "eyes": [1, 5],
             "sheen": [0, 10],
-            "legs": [0, 8],
             "spikes": [0, 12],
+            "legs": [0, 8],
         },
         "hidden_ranges": {
-            "luck": [0, 10],
             "talent": [0, 10],
+            "luck": [0, 10],
             "fertility": [0, 10],
         },
         # Stats as a share of the full-grown value: at birth (rising through
