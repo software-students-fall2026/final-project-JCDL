@@ -26,7 +26,8 @@ def can_breed(blob, now, config, matchmake=False):
         return False
     if matchmake or blob["last_bred_at"] is None:
         return True
-    rest = timedelta(seconds=settings["rest_seconds"])
+    # rest_seconds is game time; `now` and last_bred_at are real times.
+    rest = timedelta(seconds=settings["rest_seconds"] / config["time"]["speed"])
     return now - blob["last_bred_at"] >= rest
 
 

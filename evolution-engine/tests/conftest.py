@@ -35,6 +35,7 @@ def make_config():
 
     def build(way=None, **breeding):
         config = {
+            "time": {"speed": 1},
             "breeding": {
                 "max_times_bred": 3,
                 "rest_seconds": 3600,

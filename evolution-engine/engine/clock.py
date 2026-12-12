@@ -47,6 +47,7 @@ LOG = logging.getLogger(__name__)
 # and which documents of the world to shift. Add a row for a new timer.
 TIMERS = (
     ("blobs", "last_bred_at", {"alive": True}),
+    ("expeditions", "stretch_started_at", {"status": "running"}),
     ("expeditions", "next_change_at", {"status": "running"}),
 )
 
@@ -101,8 +102,12 @@ def plan_advance(last_tick_at, last_seen_at, now, time_config):
 def split(start, end, time_config):
     """Split real time into steps of at most max_step_seconds of game time.
 
-    Returns the end time of each step, at most max_steps_per_tick of them.
+    Returns the end time of each step, at most max_steps_per_tick of them,
+    and none when there is no time to cover (so a speed of 0 divides by
+    nothing).
     """
+    if start >= end:
+        return []
     longest = timedelta(seconds=time_config["max_step_seconds"] / time_config["speed"])
     ends = []
     while start < end and len(ends) < time_config["max_steps_per_tick"]:
@@ -124,11 +129,14 @@ def shift_timers(db, world_id, paused):
 def _run_steps(db, world_id, timing, config, steps):
     """Run every tick step for one step of one world. A failing step is skipped.
 
-    timing is the step number and the real times it starts and ends.
+    timing is the step number and the real times it starts and ends. Returns
+    False once the world has ended, and runs no further step for it.
     """
     step, started, ended = timing
     for registered in steps:
         world = db.worlds.find_one({"_id": world_id})
+        if world is None or world["status"] != "active":
+            return False
         ctx = StepContext(
             db,
             world,
@@ -142,10 +150,18 @@ def _run_steps(db, world_id, timing, config, steps):
             registered.run(ctx)
         except Exception:  # pylint: disable=broad-exception-caught
             LOG.exception("Step %s failed for world %s", registered.name, world_id)
+    world = db.worlds.find_one({"_id": world_id}, {"status": 1})
+    return world is not None and world["status"] == "active"
 
 
-def advance_world(db, world, now, config, registry):
-    """Move one world's clock forward and run the tick steps. Returns the steps run."""
+def resume_world(db, world, now, config):
+    """Skip a paused world's paused time and shift its timers. Returns the plan.
+
+    The loop calls this for every world before it handles the actions, so a
+    timer a handler sets from `now` is never shifted by a pause that ended
+    before it was set. advance_world calls it again, which then finds no
+    pause.
+    """
     user = db.users.find_one({"_id": world["user_id"]}, {"last_seen_at": 1})
     last_seen_at = None if user is None else user.get("last_seen_at")
     plan = plan_advance(world["last_tick_at"], last_seen_at, now, config["time"])
@@ -155,6 +171,12 @@ def advance_world(db, world, now, config, registry):
         )
     if plan.paused:
         shift_timers(db, world["_id"], plan.paused)
+    return plan
+
+
+def advance_world(db, world, now, config, registry):
+    """Move one world's clock forward and run the tick steps. Returns the steps run."""
+    plan = resume_world(db, world, now, config)
     steps = registry.steps()
     step = world["step"]
     previous = plan.start
@@ -163,6 +185,7 @@ def advance_world(db, world, now, config, registry):
         db.worlds.update_one(
             {"_id": world["_id"]}, {"$set": {"last_tick_at": ends, "step": step}}
         )
-        _run_steps(db, world["_id"], (step, previous, ends), config, steps)
+        if not _run_steps(db, world["_id"], (step, previous, ends), config, steps):
+            break
         previous = ends
     return step - world["step"]

@@ -123,8 +123,9 @@ def test_a_second_world_is_rejected_while_one_is_active(db):
     """A player with an active world cannot start another."""
     ctx, seed = _context(db)
     module.create_world(ctx, seed=seed)
+    second, _ = _context(db)
     with pytest.raises(Rejected) as rejection:
-        module.create_world(ctx, seed=seed)
+        module.create_world(second, seed=seed)
     assert rejection.value.reason == module.HAS_WORLD
     assert db.worlds.count_documents({}) == 1
 
@@ -228,3 +229,57 @@ def test_a_second_create_world_in_the_queue_is_rejected_with_the_reason(db):
     first, second = db.actions.find().sort("created_at", 1)
     assert first["status"] == "done"
     assert (second["status"], second["reason"]) == ("rejected", module.HAS_WORLD)
+
+
+def test_the_world_takes_the_actions_id(db):
+    """The world's id is the action's, so a retry can find what it made."""
+    ctx, seed = _context(db)
+    assert module.create_world(ctx, seed=seed) == ctx.action["_id"]
+
+
+def test_a_retried_create_world_is_done_not_rejected(db):
+    """If the world was written but the action was not marked, the retry passes."""
+    ctx, seed = _context(db)
+    module.create_world(ctx, seed=seed)
+    founders = list(db.blobs.find({}, {"_id": 0}))
+    assert module.create_world(ctx, seed=seed) == ctx.action["_id"]
+    assert db.worlds.count_documents({}) == 1
+    assert list(db.blobs.find({}, {"_id": 0})) == founders
+
+
+def test_a_retry_adds_founders_a_failed_cleanup_left_out(db):
+    """A world left without founders gets the same founders on the retry."""
+    ctx, seed = _context(db)
+    module.create_world(ctx, seed=seed)
+    founders = list(db.blobs.find({}, {"_id": 0}))
+    db.blobs.delete_many({})
+    module.create_world(ctx, seed=seed)
+    assert list(db.blobs.find({}, {"_id": 0})) == founders
+
+
+def test_a_queue_retry_after_a_failed_mark_ends_done(db, monkeypatch):
+    """The action stays pending when marking it fails, then ends done."""
+    registry = Registry()
+    registry.action_handler("create_world")(module.create_world)
+    db.actions.insert_one(
+        {
+            "user_id": USER,
+            "world_id": None,
+            "type": "create_world",
+            "payload": {},
+            "created_at": NOW,
+            "status": "pending",
+        }
+    )
+    real = db.actions.update_one
+
+    def fail(*_args, **_kwargs):
+        raise mongomock.OperationFailure("connection lost")
+
+    monkeypatch.setattr(db.actions, "update_one", fail)
+    with pytest.raises(mongomock.OperationFailure):
+        handle_pending(db, NOW, DEFAULT_CONFIG, registry)
+    monkeypatch.setattr(db.actions, "update_one", real)
+    handle_pending(db, NOW, DEFAULT_CONFIG, registry)
+    assert db.actions.find_one()["status"] == "done"
+    assert db.worlds.count_documents({}) == 1

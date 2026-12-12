@@ -7,14 +7,16 @@ raises Rejected with a reason the player can read. Either way the action is
 marked `done` or `rejected` with `handled_at`.
 
 One engine runs at a time. An action is marked only after its handler has
-run, so if the database fails in between, the action is tried again on the
-next wake-up. Handlers therefore check everything first and write last.
+run, so if the connection to the database is lost in between, the action is
+tried again on the next wake-up. Handlers therefore check everything first
+and write last. Any other database error rejects only that action, so one
+action the database always refuses never holds up the queue.
 """
 
 import logging
 from typing import NamedTuple
 
-from pymongo.errors import PyMongoError
+from pymongo.errors import ConnectionFailure
 
 LOG = logging.getLogger(__name__)
 
@@ -114,15 +116,15 @@ def _decide(db, action, now, config, registry):
 def handle_action(db, action, now, config, registry):
     """Handle one action and record the result. Returns its new status.
 
-    A database error is raised, so the action stays pending and is tried
-    again on the next wake-up. Any other error rejects only this action, so
-    one broken action never blocks the queue.
+    A lost connection is raised, so the action stays pending and is tried
+    again on the next wake-up. Any other error, a database one included,
+    rejects only this action, so one broken action never blocks the queue.
     """
     try:
         reason = _decide(db, action, now, config, registry)
     except Rejected as rejection:
         reason = rejection.reason
-    except PyMongoError:
+    except ConnectionFailure:
         raise
     except Exception:  # pylint: disable=broad-exception-caught
         LOG.exception("Action %s failed", action.get("_id"))
