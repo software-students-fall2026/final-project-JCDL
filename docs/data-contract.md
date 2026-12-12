@@ -219,7 +219,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 
 ### `expeditions`
 
-**Provisional.** One trip by one blob. The fields that record who went, where and how it ended are settled. The rest may change with the expedition model (see [Provisional parts](#9-provisional-parts)).
+One trip by one blob. The player chooses the blob and the biome. The engine runs the rest.
 
 | Field | Type | By | Notes |
 |---|---|---|---|
@@ -231,9 +231,11 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `started_at` | time | E | |
 | `ended_at` | time or null | E | |
 | `checkpoint` | number | E | The last checkpoint reached, from 1 to 3. 0 before the first |
-| `next_change_at` | time or null | E | When the blob next arrives at a checkpoint or sets off from one. Null once the trip is over. The engine needs it to carry a trip across wake-ups |
+| `stretch_started_at` | time or null | E | When the blob set off on the stretch it is travelling, or began the rest it is taking. Null once the trip is over |
+| `next_change_at` | time or null | E | When the blob next arrives at a checkpoint or finishes its rest. Null once the trip is over. The engine needs it to carry a trip across wake-ups |
 | `outcome` | enum or null | E | How the trip ended. Null while running |
 | `wild_blob_id` | id or null | E | The wild blob that came home, for a `wild_mate` outcome |
+| `stamina_gain` | number or null | E | The Stamina the trip as a whole taught the blob, set when the blob comes home. Null while running, and null if the blob died |
 | `log` | list of object | E | One entry per checkpoint reached, in order, added when the blob gets there. The player can read each one as soon as it exists |
 
 **Each entry in `log`:**
@@ -241,11 +243,22 @@ One blob, from the moment it joins the world. It stays after it dies.
 | Field | Type | Notes |
 |---|---|---|
 | `checkpoint` | number | 1 to 3 |
-| `result` | enum | Checkpoint result |
-| `gains` | object | Stat key to amount gained. Includes a newly gained evolved stat |
+| `result` | enum | Checkpoint result. `died` also when the roll spared the blob and the damage then took the last of its health |
+| `damage` | number | The health the blob lost at this checkpoint. 0 if it avoided the hit |
+| `gains` | object | Stat key to amount gained. Includes a newly gained evolved stat, with the value it starts at. Empty when nothing was gained |
 | `at` | time | |
 
 A blob that has a breakthrough carries on, so one log can hold several results. Whether the blob is travelling or resting right now is on the blob, in `location`.
+
+**How the fields move during a trip.**
+
+- **Setting off.** The engine creates the document with `checkpoint` 0, sets the blob's `location` to `travelling`, and sets `stretch_started_at` and `next_change_at` to the start and end of the first stretch.
+- **Travelling.** On each wake-up the engine adds the share of the stretch's fatigue that has passed, and heals the blob. Nothing else changes.
+- **Arriving.** At `next_change_at` the engine raises `checkpoint` by one, decides the result, changes the blob, and adds the `log` entry. If the trip goes on, the blob's `location` becomes `resting` and the two times become the start and end of the rest.
+- **Rest over.** At `next_change_at` the blob either sets off on the next stretch, as above, or turns back.
+- **The end.** The engine sets `status`, `ended_at`, `outcome` and, for a living blob, `stamina_gain`. It sets the two times to null. A living blob's `location` becomes `home` and its `expedition_id` null at the same moment. The way home takes no time in this version.
+
+`stretch_started_at` and `next_change_at` are real times, like every time in this file. Durations in `config` are in game seconds, so the engine turns them into real time with the speed in the `time` group before it stores them.
 
 **Indexes:** `world_id` with `status`; `blob_id`.
 
@@ -306,7 +319,7 @@ The queue of player requests. The web app adds a document and never touches it a
 | `create_world` | none | Start a world with four founders | The user already has an active world |
 | `give_love` | `blob_id`, `amount` | Spend love from the pool on a blob | The pool holds less than `amount`, or the blob is not at home |
 | `name_blob` | `blob_id`, `name` | Name or rename a blob | The blob is not a child |
-| `send_expedition` | `blob_id`, `biome` | Send a blob into a biome | The blob is not at home, or the biome is not open |
+| `send_expedition` | `blob_id`, `biome` | Send a blob into a biome. The blob decides for itself how far it goes | The blob is not at home, or the biome is not open |
 | `matchmake` | `blob_a`, `blob_b` | Have two blobs breed | Either is not an adult at home, either has no breedings left, the Meadow is full, or there are too few deity points. The rest between breedings does not apply |
 | `open_biome` | `biome` | Open a biome | It is already open, or there are too few deity points |
 | `expand_meadow` | none | Make more room | There are too few deity points |
@@ -324,7 +337,7 @@ Every action is also rejected when the blob or world it names does not exist, do
 
 A single document with `_id: "config"`. It holds every tuning number in the game, so the pace and balance can change without changing code. The engine creates it with default values if it is missing. After that, both services only read it.
 
-This file lists which groups of values exist. The values themselves are not part of the contract.
+This file lists which groups of values exist. For `expeditions` it also lists the keys. The values themselves are not part of the contract.
 
 | Group | What it tunes |
 |---|---|
@@ -336,7 +349,75 @@ This file lists which groups of values exist. The values themselves are not part
 | `breeding` | How often blobs pair, the rest between, how many times in a life, how many children, and the odds of blend, throwback and big mutation |
 | `meadow` | The starting capacity, and the size and cost of each expansion |
 | `deity` | What each achievement pays and what each purchase costs |
-| `expeditions` | **Provisional.** Everything about biomes, checkpoints, fatigue, healing and odds |
+| `expeditions` | The biomes and their checkpoints, and every number an expedition uses: odds, damage, fatigue, healing, travel and growth. Its keys are listed below, because the web app reads some of them to show a checkpoint's recommended stats |
+
+#### The `expeditions` group
+
+Every duration is in game seconds and its key ends in `_seconds`. A rate ends in `_per_second` and is also per game second. The world's clock runs at the speed set in the `time` group, so one setting speeds up a whole trip for a demo.
+
+**Biomes and checkpoints.** `biomes` has one entry per Biome, keyed by the enum value.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `biomes.<biome>.fatigue_rate` | number | Multiplies the fatigue of every stretch in this biome. Higher in a harsher biome |
+| `biomes.<biome>.checkpoints` | list of 3 objects | The checkpoints in order. The first entry is checkpoint 1 |
+
+Each checkpoint:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `recommended` | object | Stat key to recommended level, for every stat this checkpoint tests. An evolved stat listed here is one of the checkpoint's hazards. `health` and `stamina` are never listed |
+| `damage` | number | The health a blob loses here if it exactly meets the recommended stats |
+| `travel_seconds` | number | How long the stretch that leads to this checkpoint takes, before Speed shortens it |
+| `fatigue` | number | The fatigue that stretch adds, before the biome's `fatigue_rate` |
+
+**Everything else.**
+
+| Key | Type | Meaning |
+|---|---|---|
+| `rest_seconds` | number | How long a blob rests at a checkpoint before it carries on or turns back |
+| `readiness.ratio_cap` | number | The most one stat can count for when stats are compared with the recommended levels, so one very high stat cannot make up for the rest |
+| `readiness.hazard_weight` | number | How much a hazard counts next to a base stat in that comparison |
+| `odds.death_curve` | curve | From how ready the blob is to its chance of dying |
+| `odds.rank_death_curve` | curve | From rank to a multiplier on the chance of dying. Rank is counted from 0 for `rookie` to 6 for `grandmaster` |
+| `odds.rank_relief_curve` | curve | From rank to the share of a shortfall that rank makes up for |
+| `odds.wild_mate_curve` | curve | From how ready the blob is to its chance of a wild mate, if it lives |
+| `odds.luck_weight` | number | How far one point of luck pushes the odds |
+| `fatigue.hurt_curve` | curve | From fatigue, as a share of the blob's limit, to how tired the blob is: 0 for not at all, 1 for helpless. The point where it leaves 0 is where fatigue starts to hurt |
+| `fatigue.rest_recovery_per_second` | number | The share of its limit a blob recovers while resting at a checkpoint |
+| `fatigue.home_recovery_per_second` | number | The same at home. Much larger |
+| `damage.curve` | curve | From how ready the blob is to a multiplier on the checkpoint's `damage` |
+| `damage.spread` | number | How far chance can move the damage up or down, as a share |
+| `damage.evasion_curve` | curve | From a blob's Evasion, as a share of the recommended Evasion, to its chance of avoiding the damage completely |
+| `healing.per_second` | number | The share of its Health every blob heals, at home and away |
+| `healing.regen_bonus` | number | How much faster each point of Regen makes that |
+| `travel.speed_curve` | curve | From a blob's Speed to a multiplier on `travel_seconds` |
+| `travel.spread` | number | How far chance can move the travel time up or down, as a share |
+| `growth.curve` | curve | From one stat, as a share of its recommended level, to how much that stat grows, as a share of the recommended level |
+| `growth.spread` | number | How far chance can move each gain up or down, as a share |
+| `growth.child_factor` | number | Multiplies a child's gains |
+| `breakthrough.curve` | curve | From how ready the blob is to its chance of a breakthrough, if it lives |
+| `breakthrough.rank_curve` | curve | From rank to a multiplier on that chance. It falls as rank rises |
+| `breakthrough.talent_weight` | number | How much each point of Talent raises that chance |
+| `breakthrough.jump_factor` | number | How many times larger the gains of a breakthrough are |
+| `evolved.gain_chance` | number | The chance of gaining a hazard's evolved stat after living through that hazard without it |
+| `evolved.start_value` | number | The value a newly gained evolved stat starts at |
+| `evolved.regen_health_share` | number | A blob left with this share of its Health or less, and alive, was close to death |
+| `evolved.regen_gain_chance` | number | The chance that coming close to death gives Regen |
+| `stamina.per_checkpoint` | number | The Stamina a trip teaches for each checkpoint cleared |
+| `stamina.exhausted_factor` | number | Multiplies that when the trip ended with the blob turning back |
+
+How much love adds to luck is the `luck` of the blob's love level in the `love` group (`love.level_effects`), with the rest of what each level does.
+
+**Curves.** A curve turns one number into another. It is stored as an object, and its `shape` says how to read the rest. Storing the shape lets the balance change from one kind of curve to another without changing code.
+
+| `shape` | Other keys | What it does |
+|---|---|---|
+| `linear` | `x0`, `y0`, `x1`, `y1` | A straight line from `y0` at `x0` to `y1` at `x1`. Flat outside those two points |
+| `logistic` | `y0`, `y1`, `midpoint`, `steepness` | An S-shaped step from `y0` far below `midpoint` to `y1` far above it. A higher `steepness` makes the step sharper |
+| `exponential` | `y0`, `y1`, `rate` | Starts at `y0` at zero and closes in on `y1`, quickly at first and then ever more slowly. A higher `rate` closes in faster |
+
+In every shape `y0` is the value at the low end and `y1` the value at the high end. A curve falls when `y0` is the larger.
 
 ## 5. What the browser must never receive
 
@@ -351,8 +432,9 @@ The web app can read every collection, so it must leave these out of anything it
 
 ## 6. What is not stored
 
-- **Where a blob is on the map.** The spec allows a map view of an expedition. How the blob wanders across it and the trail it leaves are for show, so the web app draws them itself from `location`, `checkpoint` and the times on the expedition.
+- **Where a blob is on the map.** The spec allows a map view of an expedition. How the blob wanders across it and the trail it leaves are for show, so the web app draws them itself from `location`, `checkpoint`, `stretch_started_at` and `next_change_at`.
 - **Activities at home and the activity lines.** They are for show and change no rule, so the web app picks and animates them itself. The lists of lines live with the web app's own files.
+- **The way home.** In this version a trip ends at a checkpoint and the blob is at home at once.
 - **A blob's size.** The web app draws it from `age`.
 - **Pairs.** Two blobs pair, breed and are done. Only `times_bred` and `last_bred_at` remember it.
 - **Login sessions.** They are kept in signed cookies, not in the database.
@@ -380,6 +462,7 @@ Stored as lowercase strings, exactly as written here.
 | Event type | `born`, `grew_up`, `died`, `befriended`, `friendship_ended`, `love_level_changed`, `expedition_left`, `expedition_returned`, `rank_up`, `evolved_stat_gained`, `achievement`, `world_ended` |
 | Action type | `create_world`, `give_love`, `name_blob`, `send_expedition`, `matchmake`, `open_biome`, `expand_meadow`, `raise_love_cap`, `make_beloved`, `delete_account` |
 | Action status | `pending`, `done`, `rejected` |
+| Curve shape | `linear`, `logistic`, `exponential` |
 | Achievement | `new_generation`, `checkpoint_cleared`, `biome_cleared`, `evolved_stat`, `rank_reached`, `first_wild_mate`, `first_beloved`, `first_big_mutation`, `first_old_age_death`, `all_evolved_stats`, `meadow_full` |
 
 Stat keys, used in `base`, `evolved`, `stats_now`, `hidden` and `gains`:
@@ -404,19 +487,20 @@ Stat keys, used in `base`, `evolved`, `stats_now`, `hidden` and `gains`:
 | 9. Breeding | `blobs.parents`, `found_by`, `mutations`, `times_bred`, `last_bred_at` |
 | 10. Ranks | `blobs.rank` |
 | 11. Deity points | `worlds.deity_points`, `achievements`, `open_biomes`, `love_cap_raises`, `meadow_expansions` |
-| 12. Expeditions | `expeditions`; `blobs.location`, `expedition_id`; `worlds.seed`, `step` for repeatable results |
+| 12. Expeditions | `expeditions`; `blobs.location`, `expedition_id`, `health_now`, `fatigue`; `worlds.seed`, `step` for repeatable results; the `expeditions` group in `config` for the biomes and checkpoints |
 
 ## 9. Provisional parts
 
-The expedition model is not settled (see [ideas/expeditions.md](ideas/expeditions.md)). These parts of the contract may change when it is:
+The simple version of expeditions is settled (game spec, section 12), and so are the `expeditions` collection, the `send_expedition` payload and the `expeditions` group in `config`.
 
-- The `expeditions` collection, apart from `world_id`, `blob_id`, `biome`, `status`, `started_at`, `ended_at` and `outcome`.
-- The payload of `send_expedition`. It may gain a target checkpoint, if the player chooses how far a blob goes.
-- The `expeditions` group in `config`.
+Two things about expeditions may still add to this file. Neither changes what is here:
+
+- **The full version**, where the player chooses at each checkpoint whether a blob carries on (see [ideas/expeditions.md](ideas/expeditions.md)). It would add an action type, and a wild blob would be stored before it reaches home.
+- **Wild blobs.** How a wild blob's genes and stats are made is not settled, so `expeditions` in `config` may gain keys for it.
 
 One more thing is not decided: whether starting a world should go through `actions` at all. As written, a new player waits for the engine's next wake-up before the founders appear.
 
-Everything else in this file is settled. Build against the provisional parts only as far as the game spec goes.
+Everything else in this file is settled.
 
 ## 10. Environment variables
 
