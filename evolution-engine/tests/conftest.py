@@ -14,6 +14,16 @@ NOW = datetime(2026, 12, 12, 12, 0, 0)
 USER = ObjectId()
 
 
+def _apply(blob, changes):
+    """Apply changes to a test blob. A dictionary changes only the keys it names."""
+    for key, value in changes.items():
+        if isinstance(value, dict):
+            blob[key].update(value)
+        else:
+            blob[key] = value
+    return blob
+
+
 @pytest.fixture
 def make_config():
     """Build a config document with example numbers.
@@ -95,12 +105,7 @@ def make_blob():
             "last_bred_at": None,
             "alive": True,
         }
-        for key, value in changes.items():
-            if isinstance(value, dict):
-                blob[key].update(value)
-            else:
-                blob[key] = value
-        return blob
+        return _apply(blob, changes)
 
     return build
 
@@ -178,3 +183,28 @@ def add_world(db):
         return db.worlds.find_one({"_id": world_id})
 
     return add
+
+
+@pytest.fixture
+def make_explorer():
+    """Build a blob on an expedition, with stats_now as the rules read it."""
+
+    def build(stats=10, **changes):
+        blob = {
+            "stats_now": {
+                "strength": stats,
+                "speed": stats,
+                "health": 10,
+                "stamina": 10,
+            },
+            "health_now": 10,
+            "fatigue": 0,
+            "rank": "rookie",
+            "hidden": {"luck": 0, "talent": 0, "fertility": 5},
+            "love_level": "stranger",
+            "life_stage": "adult",
+            "location": "travelling",
+        }
+        return _apply(blob, changes)
+
+    return build
