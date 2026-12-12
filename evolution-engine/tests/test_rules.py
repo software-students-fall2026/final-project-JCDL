@@ -333,3 +333,154 @@ def test_the_default_config_has_no_wild_mates_yet(make_explorer):
     checkpoint = rules.checkpoint_at(WOODS, 1, DEFAULT_CONFIG)
     odds = rules.checkpoint_odds(make_explorer(30), checkpoint, 4, DEFAULT_CONFIG)
     assert odds[WILD_MATE] == 0
+
+
+class FixedDraws(random.Random):
+    """A generator that hands out the given draws in order."""
+
+    def __init__(self, *draws):
+        super().__init__(0)
+        self.draws = list(draws)
+
+    def random(self):
+        """The next given draw."""
+        return self.draws.pop(0)
+
+
+def test_checkpoint_numbers_outside_the_biome_are_refused():
+    """Checkpoint 0 must not quietly mean the last one."""
+    for number in (0, -1, 4):
+        with pytest.raises(ValueError):
+            rules.checkpoint_at(WOODS, number, CONFIG)
+
+
+def test_the_default_numbers_give_the_documented_odds(make_explorer):
+    """The worked numbers in ai/decisions.md: about 2% and 28% death for a founder."""
+    assert _odds(make_explorer(10), 1)[DIED] == pytest.approx(0.0206, abs=5e-4)
+    assert _odds(make_explorer(10), 2)[DIED] == pytest.approx(0.283, abs=5e-3)
+
+
+def test_a_hazard_counts_half_as_much_as_a_base_stat(make_explorer):
+    """Meeting both base stats but lacking the hazard gives (1 + 1 + 0) / 2.5."""
+    blob = make_explorer(13)
+    checkpoint = rules.checkpoint_at(WOODS, 2, CONFIG)
+    assert rules.readiness(blob, checkpoint, CONFIG) == pytest.approx(0.8)
+
+
+def test_the_default_healing_and_recovery_rates(make_explorer):
+    """One game hour heals 0.0828 of Health 10, half as fast again with Regen 5."""
+    hurt = make_explorer(10, health_now=1)
+    assert rules.heal(hurt, 3600, CONFIG) == pytest.approx(1.0828)
+    regen = make_explorer(10, health_now=1, stats_now={"regen": 5})
+    assert rules.heal(regen, 3600, CONFIG) == pytest.approx(1 + 0.0828 * 1.5)
+    home = make_explorer(10, fatigue=5, location="home")
+    assert rules.recover(home, 3600, CONFIG) == pytest.approx(3.2)
+    resting = make_explorer(10, fatigue=5, location="resting")
+    assert rules.recover(resting, 3600, CONFIG) == pytest.approx(4.496)
+
+
+def test_a_stamina_10_founder_turns_back_at_checkpoint_2(make_explorer):
+    """The worked example: on to checkpoint 2, then home."""
+    rest = CONFIG["expeditions"]["rest_seconds"]
+    fatigue = rules.stretch_fatigue(WOODS, 1, CONFIG)
+    blob = make_explorer(10, fatigue=fatigue, location="resting")
+    blob["fatigue"] = rules.recover(blob, rest, CONFIG)
+    assert rules.carry_on(blob, {"biome": WOODS, "checkpoint": 1}, CONFIG)
+    blob["fatigue"] += rules.stretch_fatigue(WOODS, 2, CONFIG)
+    blob["fatigue"] = rules.recover(blob, rest, CONFIG)
+    assert not rules.carry_on(blob, {"biome": WOODS, "checkpoint": 2}, CONFIG)
+
+
+def test_reaching_the_limit_exactly_turns_back(make_explorer):
+    """Fatigue 6 plus the next stretch's 4 is exactly Stamina 10: turn back."""
+    blob = make_explorer(10, fatigue=6)
+    assert not rules.carry_on(blob, {"biome": WOODS, "checkpoint": 1}, CONFIG)
+
+
+def test_rank_relief_alone_softens_only_a_shortfall(make_explorer):
+    """Rule 3 without the rank death curve: rank helps a weak blob only."""
+    config = copy.deepcopy(CONFIG)
+    config["expeditions"]["odds"]["rank_death_curve"] = {
+        "shape": "linear",
+        "x0": 0,
+        "y0": 1.0,
+        "x1": 1,
+        "y1": 1.0,
+    }
+    checkpoint = rules.checkpoint_at(WOODS, 1, config)
+
+    def died(blob):
+        return rules.checkpoint_odds(blob, checkpoint, 4, config)[DIED]
+
+    assert died(make_explorer(6, rank="master")) < died(make_explorer(6))
+    assert died(make_explorer(20, rank="master")) == died(make_explorer(20))
+
+
+def test_tiredness_scales_rare_results_but_not_their_readiness(make_explorer):
+    """Rule 5: a tired blob's breakthrough is the fresh one's times (1 - tiredness)."""
+    fresh = _odds(make_explorer(10))
+    tired_blob = make_explorer(10, fatigue=10)
+    tired = _odds(tired_blob)
+    alive_ratio = (1 - tired[DIED]) / (1 - fresh[DIED])
+    expected = (1 - rules.tiredness(tired_blob, CONFIG)) * alive_ratio
+    assert tired[BREAKTHROUGH] / fresh[BREAKTHROUGH] == pytest.approx(expected)
+
+
+def test_a_death_roll_takes_all_the_health(make_explorer):
+    """A blob the roll kills loses exactly its health_now."""
+    checkpoint = rules.checkpoint_at(WOODS, 1, CONFIG)
+    outcome = rules.face_checkpoint(
+        make_explorer(10), checkpoint, 4, CONFIG, FixedDraws(0.0, 0.5, 0.5)
+    )
+    assert outcome == {"result": DIED, "damage": 10}
+
+
+def test_a_spared_healthy_blob_takes_some_damage(make_explorer):
+    """A spared blob keeps its result and loses some, not all, health."""
+    checkpoint = rules.checkpoint_at(WOODS, 1, CONFIG)
+    outcome = rules.face_checkpoint(
+        make_explorer(10), checkpoint, 4, CONFIG, FixedDraws(0.999, 0.5, 0.5)
+    )
+    assert outcome["result"] == GREW
+    assert 0 < outcome["damage"] < 10
+
+
+def test_a_dodge_saves_a_blob_on_its_last_health(make_explorer):
+    """Avoiding all damage lets a nearly dead blob live (rule 7)."""
+    checkpoint = rules.checkpoint_at(WOODS, 3, CONFIG)
+    blob = make_explorer(10, health_now=0.01, stats_now={"evasion": 30})
+    outcome = rules.face_checkpoint(
+        blob, checkpoint, 4, CONFIG, FixedDraws(0.999, 0.0, 0.5)
+    )
+    assert outcome == {"result": GREW, "damage": 0.0}
+
+
+def test_each_rolling_function_makes_its_documented_draws(make_explorer):
+    """face_checkpoint 3 draws, checkpoint_damage 2, travel_seconds 1."""
+    checkpoint = rules.checkpoint_at(WOODS, 3, CONFIG)
+    calls = (
+        (
+            lambda rng: rules.face_checkpoint(
+                make_explorer(10), checkpoint, 4, CONFIG, rng
+            ),
+            3,
+        ),
+        (
+            lambda rng: rules.checkpoint_damage(
+                make_explorer(10), checkpoint, CONFIG, rng
+            ),
+            2,
+        ),
+        (
+            lambda rng: rules.travel_seconds(
+                make_explorer(10), checkpoint, CONFIG, rng
+            ),
+            1,
+        ),
+    )
+    for call, draws in calls:
+        rng, reference = random.Random(5), random.Random(5)
+        call(rng)
+        for _ in range(draws):
+            reference.random()
+        assert rng.random() == reference.random()
