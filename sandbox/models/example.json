@@ -1,0 +1,42 @@
+{
+  "name": "example",
+  "title": "Example: a three-step decision",
+  "description": "A made-up model that shows how the sandbox works. Its numbers mean nothing. Death is decided first; if the blob lives, softmax picks one of three outcomes; then, if it grew or broke through, a Gaussian draws how much.",
+  "inputs": {
+    "gap": {"label": "Stat gap (blob minus recommended)", "value": 0.0, "min": -10.0, "max": 10.0},
+    "luck": {"label": "Luck", "value": 5.0, "min": 0.0, "max": 10.0}
+  },
+  "steps": [
+    {
+      "id": "death",
+      "title": "Does it die?",
+      "kind": "chance",
+      "outcome": "died",
+      "input": "gap",
+      "formula": "logistic",
+      "params": {"midpoint": -3.0, "steepness": -0.8, "low": 0.02, "high": 0.6},
+      "notes": ""
+    },
+    {
+      "id": "result",
+      "title": "If it lives, what happens?",
+      "kind": "choice",
+      "temperature": 1.0,
+      "outcomes": {
+        "grew": {"input": "gap", "formula": "linear", "params": {"slope": 0.0, "intercept": 2.0}},
+        "breakthrough": {"input": "luck", "formula": "linear", "params": {"slope": 0.2, "intercept": -1.0}},
+        "wild_mate": {"input": "luck", "formula": "linear", "params": {"slope": 0.1, "intercept": -1.5}}
+      },
+      "notes": ""
+    },
+    {
+      "id": "growth",
+      "title": "How much does it grow?",
+      "kind": "amount",
+      "when": ["grew", "breakthrough"],
+      "formula": "gaussian",
+      "params": {"mean": 1.0, "spread": 0.3},
+      "notes": ""
+    }
+  ]
+}
