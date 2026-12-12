@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from bson import ObjectId
-from pymongo.errors import PyMongoError
+from pymongo.errors import AutoReconnect, OperationFailure
 
 from engine import actions
 from engine.actions import handle_pending
@@ -181,14 +181,38 @@ def test_delete_account_skips_the_world_check(db, add_action):
 
 
 def test_a_database_error_leaves_the_action_pending(db, world, add_action):
-    """A database failure is raised, so the action is tried again next tick."""
+    """A lost connection is raised, so the action is tried again next tick."""
     recorder = Registry()
 
     @recorder.action_handler("name_blob")
     def lose_the_database(_ctx):
-        raise PyMongoError("connection lost")
+        raise AutoReconnect("connection lost")
 
     action_id = add_action(world_id=world["_id"])
-    with pytest.raises(PyMongoError):
+    with pytest.raises(AutoReconnect):
         handle_pending(db, NOW, {}, recorder)
     assert db.actions.find_one({"_id": action_id})["status"] == "pending"
+
+
+def test_a_database_refusal_rejects_only_that_action(db, world, add_action):
+    """An error the database will always give rejects the action, not the queue."""
+    recorder = Registry()
+    seen = []
+
+    @recorder.action_handler("name_blob")
+    def refused(_ctx):
+        raise OperationFailure("not authorized")
+
+    @recorder.action_handler("give_love")
+    def fine(ctx):
+        seen.append(ctx.action["_id"])
+
+    refused_id = add_action(world_id=world["_id"])
+    later_id = add_action("give_love", world_id=world["_id"])
+    handle_pending(db, NOW, {}, recorder)
+    refused_action = db.actions.find_one({"_id": refused_id})
+    assert (refused_action["status"], refused_action["reason"]) == (
+        "rejected",
+        actions.SOMETHING_WRONG,
+    )
+    assert seen == [later_id]

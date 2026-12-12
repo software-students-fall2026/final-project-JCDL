@@ -16,7 +16,9 @@ change it.
 
 Conventions:
 - A duration is in game seconds and its key ends in `_seconds`. The world
-  clock turns real time into game time with time.speed.
+  clock turns real time into game time with time.speed. The `time` group is
+  the exception: its durations are real seconds, because they set how the
+  clock itself runs.
 - A chance is a number from 0 to 1.
 - The values are starting points to tune in the sandbox (#70), not final
   balance. The ones in ai/decisions.md ("Starting values for the world's

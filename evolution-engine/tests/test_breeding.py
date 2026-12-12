@@ -149,3 +149,13 @@ def test_room_does_not_change_the_rolls_that_follow(make_blob, make_config):
     count_children(pair, 0, config, full)
     count_children(pair, 10, config, roomy)
     assert full.random() == roomy.random()
+
+
+def test_the_rest_is_game_time(make_blob, make_config):
+    """At a faster game speed the rest takes that many times less real time."""
+    config = make_config(rest_seconds=3600)
+    config["time"]["speed"] = 60
+    resting = make_blob(times_bred=1, last_bred_at=NOW - timedelta(seconds=59))
+    rested = make_blob(times_bred=1, last_bred_at=NOW - timedelta(seconds=60))
+    assert not can_breed(resting, NOW, config)
+    assert can_breed(rested, NOW, config)

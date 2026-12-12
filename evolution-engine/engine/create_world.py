@@ -7,8 +7,6 @@ function, so tests and the sandbox can call it without a database.
 
 import math
 
-from bson import ObjectId
-
 from engine.actions import Rejected
 from engine.names import auto_name
 from engine.registry import action_handler
@@ -124,21 +122,39 @@ def create_world(ctx, seed=None):
 
     Everything is built before anything is written, so a bad config never
     leaves a world without founders. `seed` is for tests only.
+
+    The world takes the action's `_id` as its own. So if the world was
+    written but the action was not marked (the queue then tries it again),
+    the retry finds its own world, adds any founders that are missing, and
+    the action is marked done instead of rejected.
     """
     user_id = ctx.action["user_id"]
-    if ctx.db.worlds.find_one({"user_id": user_id, "status": "active"}) is not None:
-        raise Rejected(HAS_WORLD)
-    seed = new_seed() if seed is None else seed
-    world = new_world(user_id, ctx.now, ctx.config, seed)
-    world["_id"] = ObjectId()
-    founders = make_founders(
-        world["_id"], ctx.now, ctx.config, rng_for(seed, 0, "founders")
-    )
-    ctx.db.worlds.insert_one(world)
+    world_id = ctx.action["_id"]
+    world = ctx.db.worlds.find_one({"_id": world_id})
+    if world is None:
+        if ctx.db.worlds.find_one({"user_id": user_id, "status": "active"}):
+            raise Rejected(HAS_WORLD)
+        world = new_world(
+            user_id, ctx.now, ctx.config, new_seed() if seed is None else seed
+        )
+        world["_id"] = world_id
+        founders = _founders_of(world, ctx.config)
+        ctx.db.worlds.insert_one(world)
+    elif ctx.db.blobs.find_one({"world_id": world_id}, {"_id": 1}) is None:
+        founders = _founders_of(world, ctx.config)
+    else:
+        return world_id
     try:
         ctx.db.blobs.insert_many(founders)
     except Exception:
-        ctx.db.blobs.delete_many({"world_id": world["_id"]})
-        ctx.db.worlds.delete_one({"_id": world["_id"]})
+        ctx.db.blobs.delete_many({"world_id": world_id})
+        ctx.db.worlds.delete_one({"_id": world_id})
         raise
-    return world["_id"]
+    return world_id
+
+
+def _founders_of(world, config):
+    """The founders of a world, from its seed, so a retry makes the same ones."""
+    return make_founders(
+        world["_id"], world["created_at"], config, rng_for(world["seed"], 0, "founders")
+    )
