@@ -11,6 +11,7 @@ out. Only the two tick steps at the bottom touch MongoDB.
 """
 
 from engine.events import add_event
+from engine.friends import add_friendships_ended, leave_friends
 from engine.registry import tick_step
 
 CHILD, ADULT, ELDER = "child", "adult", "elder"
@@ -124,7 +125,7 @@ def _die_of_old_age(ctx, blob, changes):
 
     The order of the writes is what makes a crash between them safe:
 
-    1. The blob's id is pulled from its friends' lists.
+    1. The blob's id is pulled from its friends' lists (engine/friends.py).
     2. The blob is marked dead and its own list is cleared.
     3. The news is added: the ended friendships, then the death.
 
@@ -134,13 +135,9 @@ def _die_of_old_age(ctx, blob, changes):
     one twice, because the next step finds the blob already dead and skips
     it. That is the crash-safety rule engine/clock.py states.
     """
-    db, blob_id, world_id = ctx.db, blob["_id"], ctx.world["_id"]
-    # Read again: a friend that died earlier in this step is already gone.
-    friends = db.blobs.find_one({"_id": blob_id}, {"friends": 1})["friends"]
-    db.blobs.update_many(
-        {"world_id": world_id, "friends": blob_id}, {"$pull": {"friends": blob_id}}
-    )
-    db.blobs.update_one(
+    blob_id = blob["_id"]
+    friends = leave_friends(ctx, blob_id)
+    ctx.db.blobs.update_one(
         {"_id": blob_id},
         {
             "$set": {
@@ -154,8 +151,7 @@ def _die_of_old_age(ctx, blob, changes):
             }
         },
     )
-    for friend_id in friends:
-        add_event(ctx, "friendship_ended", [blob_id, friend_id])
+    add_friendships_ended(ctx, blob_id, friends)
     add_event(ctx, "died", [blob_id], OLD_AGE)
 
 
