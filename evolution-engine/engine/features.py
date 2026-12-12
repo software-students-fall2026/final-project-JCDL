@@ -6,7 +6,7 @@ engine needs to change for a new action handler or tick step.
 
 import importlib
 
-FEATURES = ()
+FEATURES = ("engine.create_world",)
 
 
 def load_features(names=FEATURES):

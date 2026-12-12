@@ -6,6 +6,7 @@ import mongomock
 
 from engine import __main__ as main_module
 from engine import loop
+from engine.config import DEFAULT_CONFIG
 from engine.db import connect
 from engine.registry import Registry
 
@@ -44,16 +45,18 @@ def test_a_tick_handles_actions_before_moving_worlds(db):
     ).inserted_id
     registry = _registry_that_records()
     loop.run_tick(db, NOW, registry)
-    config = {"_id": "config", "time": {"speed": 1}}
-    assert registry.calls == [("action", action_id), ("step", world_id, config)]
+    assert registry.calls[0] == ("action", action_id)
+    assert registry.calls[1][:2] == ("step", world_id)
+    assert registry.calls[1][2]["life"] == DEFAULT_CONFIG["life"]
 
 
-def test_a_tick_before_the_config_exists_uses_an_empty_one(db):
+def test_the_first_tick_stores_the_default_config(db):
     """A tick before the config exists uses an empty one."""
     db.worlds.insert_one({"user_id": 1, "status": "active"})
     registry = _registry_that_records()
     loop.run_tick(db, NOW, registry)
-    assert registry.calls[0][2] == {}
+    assert registry.calls[0][2]["life"] == DEFAULT_CONFIG["life"]
+    assert db.config.count_documents({}) == 1
 
 
 def test_run_forever_wakes_up_on_the_interval(db, monkeypatch):

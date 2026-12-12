@@ -1,6 +1,7 @@
 """The engine's wake-up loop.
 
-Each wake-up is one tick: read the config, handle the waiting player
+Each wake-up is one tick: read the config (storing the defaults the first
+time), handle the waiting player
 requests, then move every active world forward. The loop never stops because
 one tick failed. It logs the error and tries again on the next wake-up.
 """
@@ -10,6 +11,7 @@ import time
 from typing import NamedTuple
 
 from engine.actions import handle_pending
+from engine.config import load_config
 from engine.registry import REGISTRY
 from engine.timeutil import utc_now
 
@@ -25,11 +27,6 @@ class StepContext(NamedTuple):
     config: dict
 
 
-def read_config(db):
-    """The stored config document, or an empty one before it exists."""
-    return db.config.find_one({"_id": "config"}) or {}
-
-
 def advance_worlds(db, now, config, registry):
     """Run every tick step once for every active world. Returns how many worlds."""
     steps = registry.steps()
@@ -43,7 +40,7 @@ def advance_worlds(db, now, config, registry):
 
 def run_tick(db, now, registry=REGISTRY):
     """One wake-up: handle the pending actions, then move the worlds forward."""
-    config = read_config(db)
+    config = load_config(db)
     handle_pending(db, now, config, registry)
     advance_worlds(db, now, config, registry)
 
