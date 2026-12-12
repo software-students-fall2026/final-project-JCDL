@@ -408,3 +408,29 @@ It makes every draw of `stat_growth` and `new_evolved_stats` whatever the result
 **Why this one:** No game time passes in a frozen world, so a rest never ends. That agrees with `engine/clock.py`. Nothing changes at any speed above 0.
 
 **Known limits:** A speed of 0 or less is not in the spec or the data contract. It is listed as an assumption in #99. A pair that never bred can still breed in a frozen world if something pairs them. `can_breed` had no caller outside the tests when this was written. `config` is not checked for a speed of 0 or less.
+
+## 2026-12-12: Ageing and death of old age: what #43 builds and leaves out (Leo)
+
+**Decided:** Five rules for `evolution-engine/engine/ageing.py`, settled while building #43.
+
+- **Love does not lengthen a life yet.** Every blob lives for the three stage lengths in `config.life`. The length of a life is in one function, `lifespan_seconds`, which takes the blob, so love can be added there later (#104).
+- **The `first_old_age_death` achievement is not awarded yet.** It is its own issue (#105).
+- **A death adds one `friendship_ended` event for each friend,** with the dead blob and the friend in `blob_ids`, next to the `died` event. Two friends that die in the same step add one event, not two.
+- **Health and fatigue keep their share as a blob ages.** When age changes `stats_now.health` or `stats_now.stamina`, `health_now` and `fatigue` keep their share of it. A blob at full health stays at full health as it grows, and a blob at half stays at half. The old limit is worked out from the blob's age before the step, not read from the stored `stats_now`.
+- **The death writes happen in this order:** read the blob's friends, pull its id from the other blobs' `friends`, mark the blob dead and clear its own list, then add the `friendship_ended` events and the `died` event.
+
+**Problem:** Issue #43 left three things open. The spec says love makes a blob live longer, and `config.love.level_effects` has the numbers, but #44 lists that as a question still to settle. The data contract has a `first_old_age_death` achievement, but the engine has no achievement code. The issue says a death ends friendships but names only `grew_up`, `died` and `world_ended` as events. Two more came up while building. A child's Health rises from 0.3 to 1.0 of its full value in the one-day childhood, a factor of 3.33, and the default heal rate is about 20% of Health per game day, so a child born at full health would reach adulthood at about 30% of its Health. And the engine can stop between any two writes of a death, while the data contract says `friends` holds only living blobs.
+
+**Options considered:**
+- Read the love level in `lifespan_seconds` now. Rejected: how much love helps is an open question in #44, and until #44 is built every blob is a Stranger.
+- Award `first_old_age_death` in #43. Rejected: it would mean writing the first achievement code inside an ageing change. Achievements and deity points are roadmap 0.4.
+- No `friendship_ended` event on a death, only the `died` event. This was my first answer. Rejected: the contract has the event for a friendship that ends, and the news should show each friendship that was lost.
+- Leave the friends lists to #45. Rejected: until #45 is built a dead blob would stay in a friend's list, which the contract forbids.
+- Only cap `health_now` at `stats_now.health` and `fatigue` at `stats_now.stamina`. This was the first version built. Rejected: it keeps an elder inside the contract's ranges but leaves every growing child looking badly hurt.
+- Take the old limit from the stored `stats_now`. Rejected: a stat gained on a trip since `stats_now` was last written would also raise `health_now`, which is a free heal.
+- Add the events before the state is written. Rejected: a crash would add the same event twice on the next step.
+- Mark the blob dead first, then pull its id from the others. This was the order first built. Rejected after `leo-checker` found that a crash between the two writes leaves a dead blob in its friends' lists for good, because later steps only read living blobs.
+
+**Why this one:** #43 stays one piece of work: ageing, stages, death and the world ending. What it leaves out has its own issue, and `lifespan_seconds` is the one place to change when love is added. Age changes how much health and stamina a blob has, not how hurt or how tired it is. For the death, a crash after the pull leaves the blob alive with its own list intact, so the next step does the death again and repairs it. A crash after the blob is marked dead can lose an event but never add one twice, which is the crash-safety rule `engine/clock.py` states.
+
+**Known limits:** The share rule and the `friendship_ended` event on a death are not in the spec, the data contract or the text of #43. Both are listed as assumptions in the pull request for #43. A crash can still lose a `friendship_ended` or `died` event. Which stage the extra life from love lengthens is not settled (#104). Healing and fatigue recovery at home are not built (#106). A blob that dies of old age on a trip gets `location` and `expedition_id` set to null, but its `expeditions` document is left running, because no trip code exists yet (#58).
