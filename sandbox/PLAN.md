@@ -46,7 +46,7 @@ There are two ways to run a decision:
 The hand-off works like this:
 
 1. Try an idea as a design model.
-2. When it's right, save it. The JSON file is the spec.
+2. When it's right, save it. The JSON file is a proposal for the spec.
 3. A developer builds it into the engine in a normal PR.
 4. A **parity test** in the sandbox runs the design model and the engine function on the same seeds and checks that they agree. After that, the engine adapter is the source of truth and the design model is a playground.
 
