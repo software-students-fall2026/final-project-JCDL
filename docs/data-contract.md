@@ -169,7 +169,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `found_by` | id or null | E | For a wild blob, the blob that found it. The two are a pair, and breed later under the usual limits |
 | `generation` | number | E | 0 for a founder or a wild blob. For a blob born in the world, one more than its higher parent |
 | `born_at` | time | E | For a founder or a wild blob, when it joined the world |
-| `genes` | object | E | `hue`, `eyes`, `legs`, `spikes`, `shape`, `element`, `pattern`, `sheen`. `hue` is a number, an angle in degrees on the colour wheel. `eyes`, `legs` and `spikes` are whole numbers. `shape` is a Shape and `element` is an Element, see [Enums](#7-enums) |
+| `genes` | object | E | `hue`, `eyes`, `legs`, `spikes`, `shape`, `element`, `pattern`, `sheen`. `hue` is a number, an angle in degrees on the colour wheel. `eyes`, `legs` and `spikes` are whole numbers. `pattern` and `sheen` are plain numbers. They are not drawn yet: the agreed design does not use them, and they are kept so later designs can. `shape` is a Shape and `element` is an Element, see [Enums](#7-enums). `element` is purely cosmetic and has no effect on stats, expeditions or anything else in play |
 | `mutations` | list of string | E | The stat keys and gene keys that came from a big mutation at birth. Empty for most blobs. Hidden stats are left out when sent to the browser |
 
 **Stats.** What it is capable of.

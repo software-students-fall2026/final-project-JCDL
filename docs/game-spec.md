@@ -38,7 +38,7 @@ Room opens up again when a blob dies or the Meadow is expanded.
 Every blob has:
 
 - **A name.** Every blob starts with an automatic name. The player can name or rename a blob only while it is a child. Founders and wild blobs arrive as adults, so they keep their automatic names.
-- **A look**, drawn from its look genes: hue, eyes, legs, spikes, shape, element, pattern and sheen. Shape is the outline of the body. Element is an add-on drawn on top of the basic blob. Shape and element are words, each one of a fixed set listed in [data-contract.md](data-contract.md). Size is not a gene. A blob is born small and grows with age.
+- **A look**, drawn from its look genes: hue, eyes, legs, spikes, shape, element, pattern and sheen. Shape is the outline of the body. Element is an add-on drawn on top of the basic blob. It is purely cosmetic and has no effect on stats, expeditions or anything else in play. Shape and element are words, each one of a fixed set listed in [data-contract.md](data-contract.md). Pattern and sheen are stored and inherited but not drawn yet: the agreed design does not use them, and they are kept so later designs can. Size is not a gene. A blob is born small and grows with age.
 - **Parents and a generation number.** Founders and wild blobs have no parents in the world and are generation 0. A child is one generation above its higher parent.
 - **Stats** (section 4): what it is capable of.
 - **States** (section 5): how it is right now.
