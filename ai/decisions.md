@@ -482,3 +482,90 @@ The friendship part of a death moved out of `ageing.py` into two functions in `f
 - The repair cannot tell a half-made friendship from a half-done death. After a death whose write failed, the friends step puts the friendship back in the same step without an event, and the next step's death removes it again. In that step the blob is still alive, so it can also make a new friend, which the death ends one step later.
 - If the engine stops between the two list writes and the blob that holds the entry dies before the repair runs, a `friendship_ended` event exists for a friendship that never had a `befriended` event.
 - #45 only stores friendships. The pairing bonus in `config.friends.pairing_bonus` is applied by #46.
+
+## 2026-12-12: Health and fatigue as age changes Health and Stamina (Julian)
+
+**Decided:** When age raises a blob's Health, `health_now` rises by the same amount. When age lowers Health, `health_now` is only cut down to the new limit if it is above it. Fatigue is tiredness, so it works the other way round: when age raises Stamina, `fatigue` stays where it is, and when age lowers Stamina, `fatigue` is only cut down to the new limit. A blob at 100 of 100 that ages to a Health of 80 is at 80 of 80. A blob at 80 of 100 that ages to 80 stays at 80 of 80. The rule is in `docs/game-spec.md` section 7 and the `health_now` and `fatigue` notes of `docs/data-contract.md`.
+
+**Problem:** The ageing entry above (#43) keeps each one's share: a blob at half health stays at half as its Health rises and falls. That means an elder at full health stays at full while its Health falls, but a hurt elder also gets less hurt, and a blob at 80 of 100 drops to 64 of 80 just by ageing.
+
+**Options considered:**
+- Keep the share rule from #43. Rejected: ageing should change how much Health a blob has, not how hurt it is, and the share rule moves a hurt blob's health on its own.
+- Only cap, on the way up as well. Rejected, for the reason the #43 entry gives: a child's Health more than triples in its first day, so every child would grow up looking badly hurt.
+
+**Why this one:** Growing up never hurts or tires a blob, and growing old never heals one. A child at full health stays at full, and a hurt child stays hurt by the same number of points.
+
+An earlier draft of this entry had fatigue rise with Stamina like health does. Leo caught in review that a rested child would then reach adulthood about 70% tired, because fatigue counts tiredness, not what is left.
+
+**Known limits:** `evolution-engine/engine/ageing.py` still uses the share rule from #43, so the code and the spec disagree until it changes. That change belongs to the owner of #43.
+
+## 2026-12-12: Friendships grow through five tiers (Julian)
+
+**Decided:** Every pair of blobs has a friendship in one of five tiers: Strangers, Acquaintances, Friends, Close friends, Best friends. Now and then two blobs at home spend time together, and that pair's strength grows. Only one side needs to seek the other out. How often is a rate in `config.friends`: it can stay the per-pair chance #45 already uses (0.05 per game hour), with each success growing strength instead of making a friend outright, and is tuned later. It fades slowly while one of them is away. A pair never drops below a tier it has reached, so a tier, once reached, is kept. A friendship ends only when one of the two dies. The closer the tier, the likelier the pair is to breed. The bio shows each pair's tier as their relationship. Reaching a tier is news. `blobs.friends` now holds an entry per pair with its `strength` and `tier`, and there is a new `friendship_grew` event.
+
+**Problem:** #45 made a friendship yes or no. At its default rate about 26 of the 28 pairs in a full Meadow are friends after two game days, so the friends bonus to pairing no longer tells pairs apart (see the #45 entry above).
+
+**Options considered:**
+- Tune the rate of #45 down. Rejected on its own: friends still fill up, only later, and a friendship that is yes or no cannot show how close two blobs are.
+- Strength that can fall back to nothing. Rejected: a week on an expedition would wipe out a lifelong friendship.
+- A family package as well: family labels instead of tiers for relatives, relatives not friends, relatives cannot pair, one mate each. Not taken for now: it changes breeding, it can leave a small world with no allowed pairs, and family labels without a rule against relatives pairing would be odd. The whole package is in `docs/ideas/relationships.md` for the team to decide, together with "childhood friends".
+
+**Why this one:** Strong friendships stay rare and matter for pairing, and the five names mirror the love levels players already know.
+
+**Known limits:** How fast strength grows and fades, where each tier starts, and how much each tier helps pairing are tuning, not settled here. The shape of a `friends` entry (`blob_id`, `strength`, `tier`), storing only pairs that have spent time together, and using `befriended` for the first tier are choices made while writing this, for the team to check in review. `evolution-engine/engine/friends.py` still stores a list of ids, so it changes with this, before pairing (#46) is built on it. Leo rebuilds it. Breeding rules are unchanged.
+
+## 2026-12-12: The cap on time away counts game time (Julian)
+
+**Decided:** The cap on time away is counted in game time, like every other duration in `config`. The engine divides it by `time.speed`. At speed 1 the 2-day cap is 2 real days. At demo speed 300 it is about 10 real minutes. This answers #82.
+
+**Problem:** The cap was counted in real seconds while every other duration was in game seconds. At demo speed a blob's whole life is about 35 real minutes, so a player away for 40 minutes found every blob dead, and the cap only paused the world after 2 real days.
+
+**Options considered:**
+- Keep real time and lower the cap by hand in the demo config. Rejected: anyone changing the speed has to remember to change the cap too.
+- Real time with a second limit in game time. Rejected: one more value for the same protection.
+
+**Why this one:** The cap protects at every speed with no extra setting.
+
+**Known limits:** A real-life break is measured in game days, so at demo speed a short break pauses the world. `evolution-engine/engine/clock.py` still counts the cap in real seconds. The change belongs to the expeditions work.
+
+## 2026-12-12: No wild mates in the class version (Julian)
+
+**Decided:** Meeting a wild blob on an expedition and bringing it home is not part of the class version. A checkpoint has three results (dies, grows, breakthrough) and a trip ends in three ways (dies, turns back, comes home). The data contract keeps the wild-blob fields and values, unused, so a later version can bring them back. The idea is in `docs/ideas/expeditions.md`.
+
+**Problem:** The spec had wild mates, but how a wild blob is made was never settled, and the code already sets their chance to 0 (see the simple expedition model entry above). The data contract and roadmap still listed them as open for class.
+
+**Options considered:**
+- Settle how wild blobs are made and build them. Rejected: there is no time before the code freeze.
+
+**Why this one:** It matches what the engine already does and removes a feature nobody would see.
+
+**Known limits:** A world gets no new blood: every blob descends from the four founders.
+
+## 2026-12-12: Expedition rules confirmed, with a survival target (Julian)
+
+**Decided:**
+- The simple expedition model stays as it is. The expedition page should make it clear.
+- A badly hurt blob does not turn back. Only fatigue turns a blob round, so blobs can die on a trip.
+- A blob can die of old age on an expedition. Its trip ends with outcome `died` and death cause `old_age`.
+- Target: about 80% of founders survive their first trip into the Whispering Woods, up from 42% with today's numbers. This is a goal for tuning, not a rule.
+- The founders start at random ages early in adulthood, not all at the start of it.
+
+**Problem:** With today's numbers 58% of founders die on their first trip. Every founder starts at the same age, so all four die of old age in the same step, and until pairing (#46) is built every world ends on game day 6. The Dec 12 meeting also called the model confusing.
+
+**Options considered:**
+- Simplify the model. Rejected: the page will make it clear, and the model is already built and tested.
+- Turn back when badly hurt. Rejected: it would make deaths on a trip too rare.
+
+**Why this one:** Survival is fixed by tuning the numbers toward a target, not by new rules. Staggered ages stop four founders dying together.
+
+**Known limits:** The 80% target comes from damage and odds alone, since a hurt blob never turns back. How many adult years the founders' ages spread over is tuning.
+
+## 2026-12-12: Choices from #43 and #45 that stay (Julian)
+
+**Decided:** Children, adults and elders all make friends. An evolved stat from only one parent passes on by chance, so it spreads more slowly through a bloodline than one both parents have, which is wanted. Love making a blob live longer is still planned, in #104.
+
+**Problem:** These came out of building #43 and #45 and had not been confirmed against what the game should do.
+
+**Why this one:** Each matches the spec, and the slower spread makes an evolved stat worth more.
+
+**Known limits:** #104 waits on love itself (#44).

@@ -4,7 +4,7 @@ Status: Exploring
 
 The simple version of expeditions is settled in [../game-spec.md](../game-spec.md), section 12, and is the one built for class: what each checkpoint tests, the single roll, damage, fatigue, what a blob gains and how a trip ends. Its numbers are in the config, described in [../data-contract.md](../data-contract.md). Why it works the way it does is in [../../ai/decisions.md](../../ai/decisions.md).
 
-This file holds what is still not settled: how to show an expedition on a map, the full version of expeditions, wild blobs, and a simulator. Nothing here is built from.
+This file holds what is still not settled: how to show an expedition on a map, the full version of expeditions, and wild blobs. It also keeps the thinking behind the expedition simulator. Nothing here is built from.
 
 ## Showing an expedition
 
@@ -20,12 +20,12 @@ Open questions:
 
 - **How does the blob wander?** The path is for show, so the page can draw it. It still needs to look like exploring and not like a straight line.
 - **Does the trail stay** after the expedition is over, as a record of the trip?
-- **What does the map show at a checkpoint?** The result has to land with some weight: the blob died, grew, broke through or met a wild blob.
+- **What does the map show at a checkpoint?** The result has to land with some weight: the blob died, grew or broke through.
 - **Is the way home shown?** In the simple version a trip ends at a checkpoint and the blob is at home at once.
 
 ## The full version
 
-The spec's simple version runs an expedition on its own: the blob goes from checkpoint to checkpoint until it dies, finds a wild mate, turns back or finishes. The full version is Julian's idea of how expeditions should work in the end. It is not settled.
+The spec's simple version runs an expedition on its own: the blob goes from checkpoint to checkpoint until it dies, turns back or finishes. The full version is Julian's idea of how expeditions should work in the end. It is not settled.
 
 **The player decides at each checkpoint.**
 
@@ -63,11 +63,15 @@ The simple version is built so that the full one can follow. Whether a blob carr
 
 ## Wild blobs
 
-The spec settles that a blob can meet a wild blob at a checkpoint and bring it home. Not settled:
+Wild mates are not in the class version (spec section 12). The idea: at a checkpoint a blob meets a wild blob, which comes home with it and joins the world, carrying new genes and perhaps evolved stats nobody at home has. It was the rarest checkpoint result, and could not happen while the Meadow was full. Its fields stay in the data contract, unused, so a later version can bring it back.
+
+Not settled, if it comes back:
 
 - **How are a wild blob's genes and stats made?** The spec says it carries new genes and perhaps evolved stats nobody at home has. How strong it is, and whether that depends on the checkpoint where it was found, is open.
 
 ## An expedition simulator
+
+This is now built as the developer sandbox in `sandbox/`. The thinking behind it stays here.
 
 A small sandbox, separate from the game, that runs the real expedition functions at high speed. It sends thousands of made-up blobs through a biome with the real randomness and reports what happened: how many died at each checkpoint, how fast stats grew, how often each outcome came up. It is for tuning the numbers before players feel them.
 
@@ -75,5 +79,5 @@ The simple version was shaped for this. Every number is in the config, and so is
 
 Open questions:
 
-- **Does a blob need a second reason to turn back?** In the simple version only tiredness turns a blob round. It walks on into a checkpoint that is far too hard for it. Whether the numbers alone can keep that fair is the first thing to test.
+- **Does a blob need a second reason to turn back?** Settled: no. Only tiredness turns a blob round, and being badly hurt does not, so blobs can die on a trip (spec section 12). Fairness has to come from the numbers. The target in [../../ai/decisions.md](../../ai/decisions.md) is that about 80% of founders survive their first trip.
 - **How often should a blob that exactly meets a checkpoint die?** Earlier drafts disagreed widely. The config has a starting value, not an agreed one.

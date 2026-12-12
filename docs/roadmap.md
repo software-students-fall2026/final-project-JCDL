@@ -20,7 +20,7 @@ A bloodline you can watch and care for.
 
 - Ageing through the three life stages, and death of old age.
 - The love pool, giving love, and the love levels up to Loved.
-- Blobs acting on their own at home: activities, and making friends.
+- Blobs acting on their own at home: activities, and friendships that grow through five tiers.
 - Breeding: pairing, children, and inheritance by blend, throwback and big mutation.
 - Meadow capacity.
 - Naming blobs, the blob bio and the family tree page.
@@ -30,14 +30,13 @@ A bloodline you can watch and care for.
 
 ## 0.3 Expeditions
 
-Risk, and a reason to take it. This version waits on the expedition model being settled (see [ideas/expeditions.md](ideas/expeditions.md)).
+Risk, and a reason to take it. The simple expedition model in [game-spec.md](game-spec.md), section 12.
 
 - Sending a blob into the Whispering Woods and getting it back, or not.
 - Checkpoints, what can happen at each one, and how a trip ends.
 - Fatigue and health on a trip.
 - Stat growth, evolved stats and ranks.
 - Following a blob that is away: where it is, its health and its fatigue, in the simple view. The map view if time allows.
-- Wild mates.
 
 ## 0.4 Deity points
 
@@ -59,6 +58,7 @@ The god's own choices.
 
 Not planned for the class version. Listed so good ideas are not lost.
 
-- The expedition simulator described in [ideas/expeditions.md](ideas/expeditions.md).
+- Wild mates: meeting a wild blob on an expedition and bringing it home (see [ideas/expeditions.md](ideas/expeditions.md)).
+- Family: blobs that know their relatives, and rules for who may pair (see [ideas/relationships.md](ideas/relationships.md)).
 - Omen.
 - More achievements (see [ideas/](ideas/)).
