@@ -1,9 +1,13 @@
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = "--cov=lab --cov-report=term-missing --cov-fail-under=80"
+addopts = "--cov=lab --cov=adapters --cov-report=term-missing --cov-fail-under=80"
 
 [tool.pylint."messages control"]
 # Tests are named for what they check, and pytest fixtures share names with
 # the arguments that use them.
 disable = ["missing-function-docstring", "redefined-outer-name"]
+
+[tool.pylint.main]
+# The adapters import the engine's code from ../evolution-engine.
+init-hook = "import sys; sys.path.insert(0, '../evolution-engine')"

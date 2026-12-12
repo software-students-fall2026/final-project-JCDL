@@ -63,6 +63,15 @@ The hand-off works like this:
 
 There are 50 tests, with 100% coverage of `lab/`.
 
+Phase 2 (engine adapters) is now started on top of this:
+
+| File | What it does |
+|---|---|
+| `adapters/expeditions.py` | Runs the engine's real checkpoint and reward functions with any config: one checkpoint with every roll recorded, whole trips (travel, fatigue, rest, carry on), and summaries of many trips. |
+| `expedition_page.py` | The Expeditions (engine) tab: a curve editor that changes shape and numbers, the config as JSON, one checkpoint, many trips, and Compare against a pinned config. |
+
+Because the engine reads every curve's shape from config (question 1 in section 8), the engine tab can swap shapes on the real rules, so phase 1's design model of a checkpoint is no longer needed. Parity tests are not needed either while the engine tab runs the real code.
+
 ## 5. The design model format
 
 ```json

@@ -12,6 +12,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from expedition_page import expedition_tab
 from lab import compare as comparing
 from lab import formulas
 from lab import model as models
@@ -379,8 +380,14 @@ def main():
         path = models.save(model)
         st.sidebar.success(f"Saved to {path.name}")
 
-    design, run, versus, library = st.tabs(
-        ["1 · Design", "2 · Run", "3 · Compare", "Formula library"]
+    design, run, versus, engine, library = st.tabs(
+        [
+            "1 · Design",
+            "2 · Run",
+            "3 · Compare",
+            "Expeditions (engine)",
+            "Formula library",
+        ]
     )
     with design:
         st.markdown(model.get("description", ""))
@@ -390,6 +397,8 @@ def main():
         run_section(model, values, seed, times)
     with versus:
         compare_tab(model, values, seed, times)
+    with engine:
+        expedition_tab(seed, times)
     with library:
         library_tab()
 
