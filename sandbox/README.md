@@ -4,7 +4,7 @@ For optimization and fine-tuning. The plan and architecture are in [PLAN.md](PLA
 
 A design lab for the engine's rules, for developers only. It is not part of the game and is not in any Docker image.
 
-Each decision the engine makes is written as a **model**: named inputs and an ordered list of steps. The page shows every step with its formula, a chart of that formula and a notes box. It runs the model once step by step, showing each roll, and as many times as you choose, charting how often each outcome came up. When a model is right, save it. The saved file is the spec the engine is built from. The sandbox never changes game code.
+Each decision the engine makes is written as a **model**: named inputs and an ordered list of steps. The page shows every step with its formula, a chart of that formula and a notes box. It runs the model once step by step, showing each roll, and as many times as you choose, charting how often each outcome came up. When a model is right, save it. A saved model is a proposal for `docs/game-spec.md`, not the spec itself. The sandbox never changes game code.
 
 ## Run it
 
