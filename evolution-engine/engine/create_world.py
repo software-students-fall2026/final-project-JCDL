@@ -1,0 +1,144 @@
+"""Starting a world: the `create_world` action (data contract, `actions`).
+
+The handler makes a `worlds` document with every field the contract lists
+and four adult founders in the Meadow. Making the founders is a pure
+function, so tests and the sandbox can call it without a database.
+"""
+
+import math
+
+from bson import ObjectId
+
+from engine.actions import Rejected
+from engine.names import auto_name
+from engine.registry import action_handler
+from engine.rng import new_seed, rng_for
+from genes import table
+
+HAS_WORLD = "You already have a world."
+
+
+def pick_number(bounds, rng, whole):
+    """Pick a number between two bounds, whole or not.
+
+    The bounds may come in either order. A number that is not whole is kept
+    to two decimals, so the player never sees a long tail of digits.
+    """
+    low, high = sorted(bounds)
+    if whole:
+        return rng.randint(math.ceil(low), max(math.ceil(low), math.floor(high)))
+    return round(rng.uniform(low, high), 2)
+
+
+def founder_genes(config, rng):
+    """Random look genes inside the config's ranges."""
+    ranges = config["blobs"]["gene_ranges"]
+    genes = {}
+    for key, gene in table.GENES.items():
+        if gene.kind == table.WORD:
+            genes[key] = rng.choice(gene.choices)
+        else:
+            whole = gene.kind in (table.WHOLE, table.WHEEL)
+            genes[key] = pick_number(ranges[key], rng, whole)
+    return genes
+
+
+def make_founder(world_id, now, config, rng):
+    """One founder blob: a generation 0 adult at home, as `blobs` stores it.
+
+    Founders arrive at the start of adulthood: their age is exactly the
+    length of childhood, which counts as adult. They have no evolved stats.
+    """
+    base_ranges = config["blobs"]["founder_base_ranges"]
+    base = {key: pick_number(base_ranges[key], rng, False) for key in table.BASE_STATS}
+    hidden_ranges = config["blobs"]["hidden_ranges"]
+    hidden = {
+        key: pick_number(hidden_ranges[key], rng, False) for key in table.HIDDEN_STATS
+    }
+    return {
+        "world_id": world_id,
+        "name": auto_name(rng),
+        "named_by_player": False,
+        "origin": "founder",
+        "parents": [],
+        "found_by": None,
+        "generation": 0,
+        "born_at": now,
+        "genes": founder_genes(config, rng),
+        "mutations": [],
+        "base": base,
+        "evolved": {},
+        "stats_now": dict(base),
+        "hidden": hidden,
+        "age": config["life"]["child_seconds"],
+        "life_stage": "adult",
+        "health_now": base["health"],
+        "fatigue": 0,
+        "love": 0,
+        "love_level": "stranger",
+        "rank": table.RANKS[0],
+        "location": "home",
+        "expedition_id": None,
+        "friends": [],
+        "times_bred": 0,
+        "last_bred_at": None,
+        "alive": True,
+        "died_at": None,
+        "death_cause": None,
+    }
+
+
+def make_founders(world_id, now, config, rng):
+    """The founders of a new world."""
+    return [
+        make_founder(world_id, now, config, rng)
+        for _ in range(config["blobs"]["founders"])
+    ]
+
+
+def new_world(user_id, now, config, seed):
+    """A new `worlds` document, with every field the contract lists."""
+    return {
+        "user_id": user_id,
+        "status": "active",
+        "created_at": now,
+        "ended_at": None,
+        "last_tick_at": now,
+        "seed": seed,
+        "step": 0,
+        "generation": 0,
+        "love_pool": config["love"]["start_pool"],
+        "love_cap": config["love"]["start_cap"],
+        "love_cap_raises": 0,
+        "deity_points": config["deity"]["start_points"],
+        "open_biomes": ["whispering_woods"],
+        "achievements": [],
+        "capacity": config["meadow"]["start_capacity"],
+        "meadow_expansions": 0,
+    }
+
+
+@action_handler("create_world")
+def create_world(ctx, seed=None):
+    """Start a world with its founders, unless the player already has one.
+
+    Everything is built before anything is written, so a bad config never
+    leaves a world without founders. `seed` is for tests only.
+    """
+    user_id = ctx.action["user_id"]
+    if ctx.db.worlds.find_one({"user_id": user_id, "status": "active"}) is not None:
+        raise Rejected(HAS_WORLD)
+    seed = new_seed() if seed is None else seed
+    world = new_world(user_id, ctx.now, ctx.config, seed)
+    world["_id"] = ObjectId()
+    founders = make_founders(
+        world["_id"], ctx.now, ctx.config, rng_for(seed, 0, "founders")
+    )
+    ctx.db.worlds.insert_one(world)
+    try:
+        ctx.db.blobs.insert_many(founders)
+    except Exception:
+        ctx.db.blobs.delete_many({"world_id": world["_id"]})
+        ctx.db.worlds.delete_one({"_id": world["_id"]})
+        raise
+    return world["_id"]
