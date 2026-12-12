@@ -238,7 +238,7 @@ Health is never tested. It is what damage comes off.
 |---|---|---|---|
 | Whispering Woods | Strength, Speed | Physical damage resistance | Evasion |
 
-The Sunscorch Desert follows the same pattern: Strength first, then its two hazards.
+The Sunscorch Desert follows the same pattern: Strength first, then Heat resistance, then Poison resistance.
 
 A blob has **cleared** a checkpoint when it has faced it and lived.
 
@@ -247,8 +247,9 @@ A blob has **cleared** a checkpoint when it has faced it and lived.
 1. It sets off from home towards the first checkpoint.
 2. It travels. Travelling takes time, and less for a faster blob. Fatigue builds on the way.
 3. It arrives and faces the checkpoint. What happens is decided there and then, and the player can see it at once.
-4. If it died or found a wild mate, the trip is over. If that was the last checkpoint, the blob comes home.
-5. Otherwise it rests at the checkpoint for a while, and then either carries on to the next checkpoint or turns back.
+4. If it died or found a wild mate, the trip is over.
+5. If that was the last checkpoint, it does not rest: it comes home at once.
+6. Otherwise it rests at the checkpoint for a while, and then either carries on to the next checkpoint or turns back.
 
 A blob carries on for as long as it has the strength for the next stretch. It does not judge the danger ahead. The player cannot call it back and does not choose how far it goes.
 
