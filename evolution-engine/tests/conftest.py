@@ -1,10 +1,17 @@
-"""Shared helpers for the breeding and inheritance tests."""
+"""Shared test helpers: config and blob builders, and an action queue to test against."""
 
 import itertools
+from datetime import datetime, timedelta
 
 import pytest
+from bson import ObjectId
 
+from engine.actions import Rejected
+from engine.registry import Registry
 from genes.inheritance import WAYS
+
+NOW = datetime(2026, 12, 12, 12, 0, 0)
+USER = ObjectId()
 
 
 @pytest.fixture
@@ -96,3 +103,54 @@ def make_blob():
         return blob
 
     return build
+
+
+@pytest.fixture
+def world(db):
+    """An active world that belongs to USER, with one blob in it."""
+    world_id = db.worlds.insert_one({"user_id": USER, "status": "active"}).inserted_id
+    db.blobs.insert_one({"_id": "blob-1", "world_id": world_id})
+    return db.worlds.find_one({"_id": world_id})
+
+
+@pytest.fixture
+def add_action(db):
+    """Add a pending action, as the web app would, and return its id."""
+    order = iter(range(1000))
+
+    def add(action_type="name_blob", **fields):
+        action = {
+            "user_id": USER,
+            "world_id": None,
+            "type": action_type,
+            "payload": {},
+            "created_at": NOW - timedelta(minutes=10) + timedelta(seconds=next(order)),
+            "status": "pending",
+            "reason": None,
+            "handled_at": None,
+        }
+        action.update(fields)
+        return db.actions.insert_one(action).inserted_id
+
+    return add
+
+
+@pytest.fixture
+def registry():
+    """A registry with a handler that accepts, and one that rejects."""
+    recorder = Registry()
+    recorder.seen = []
+
+    @recorder.action_handler("name_blob")
+    def accept(ctx):
+        recorder.seen.append(ctx.action["_id"])
+
+    @recorder.action_handler("give_love")
+    def reject(_ctx):
+        raise Rejected("The pool is empty.")
+
+    @recorder.action_handler("create_world")
+    def create(ctx):
+        recorder.seen.append(ctx.action["_id"])
+
+    return recorder
