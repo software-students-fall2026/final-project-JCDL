@@ -27,7 +27,7 @@ The player does five things: gives love, names blobs, sends blobs on expeditions
 
 Room opens up again when a blob dies or the Meadow is expanded.
 
-**Time.** The world moves forward on its own. Blobs age, make friends, pair up, have children, travel and return whether or not the player is there. Time away counts up to a cap: a player who returns after a long break finds the world has moved on by no more than the cap. The pace of everything is set in the config, so a demo can run fast.
+**Time.** The world moves forward on its own. Blobs age, make friends, pair up, have children, travel and return whether or not the player is there. Time away counts up to a cap: a player who returns after a long break finds the world has moved on by no more than the cap. Past the cap the world pauses. When the player comes back it carries on from where it paused, as if the paused time never happened: a blob that was an hour from a checkpoint is still an hour away, and nothing that was waiting happens all at once. The pace of everything is set in the config, so a demo can run fast.
 
 **The news.** When the player comes back, the game shows what happened since their last visit: births, deaths, new and ended friendships, blobs that left or came home, new ranks and evolved stats, and achievements.
 
