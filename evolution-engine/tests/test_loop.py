@@ -29,14 +29,15 @@ def _registry_that_records():
     return registry
 
 
-def test_a_tick_handles_actions_before_moving_worlds(db):
+def test_a_tick_handles_actions_before_moving_worlds(db, add_world):
     """A tick handles actions before moving worlds."""
-    world_id = db.worlds.insert_one({"user_id": 1, "status": "active"}).inserted_id
+    world = add_world()
+    world_id = world["_id"]
     db.worlds.insert_one({"user_id": 2, "status": "ended"})
     db.config.insert_one({"_id": "config", "time": {"speed": 1}})
     action_id = db.actions.insert_one(
         {
-            "user_id": 1,
+            "user_id": world["user_id"],
             "world_id": world_id,
             "type": "name_blob",
             "payload": {},
@@ -51,9 +52,9 @@ def test_a_tick_handles_actions_before_moving_worlds(db):
     assert registry.calls[1][2]["life"] == DEFAULT_CONFIG["life"]
 
 
-def test_the_first_tick_stores_the_default_config(db):
+def test_the_first_tick_stores_the_default_config(db, add_world):
     """The first tick stores the default config and plays by it."""
-    db.worlds.insert_one({"user_id": 1, "status": "active"})
+    add_world()
     registry = _registry_that_records()
     loop.run_tick(db, NOW, registry)
     assert registry.calls[0][2]["life"] == DEFAULT_CONFIG["life"]
@@ -108,9 +109,10 @@ def test_main_starts_the_loop_with_the_tick_from_the_environment(monkeypatch):
     assert seen == {"loaded": True, "db": "the-db", "tick": 0.5, "ticks": 1}
 
 
-def test_a_failing_step_does_not_stop_other_worlds_or_steps(db):
+def test_a_failing_step_does_not_stop_other_worlds_or_steps(db, add_world):
     """One step failing for one world leaves every other step and world running."""
-    db.worlds.insert_many([{"status": "active", "n": 1}, {"status": "active", "n": 2}])
+    add_world(n=1)
+    add_world(n=2)
     registry = Registry()
     ran = []
 
@@ -124,25 +126,25 @@ def test_a_failing_step_does_not_stop_other_worlds_or_steps(db):
     def second(ctx):
         ran.append(("second", ctx.world["n"]))
 
-    loop.advance_worlds(db, NOW, {}, registry)
+    loop.advance_worlds(db, NOW, DEFAULT_CONFIG, registry)
     assert sorted(ran) == [("first", 2), ("second", 1), ("second", 2)]
 
 
-def test_each_step_sees_what_the_step_before_changed(db):
+def test_each_step_sees_what_the_step_before_changed(db, add_world):
     """A step reads the world fresh, after the earlier steps wrote to it."""
-    db.worlds.insert_one({"status": "active", "step": 0})
+    add_world(count=0)
     registry = Registry()
     seen = []
 
     @registry.tick_step(order=10)
     def count(ctx):
-        ctx.db.worlds.update_one({"_id": ctx.world["_id"]}, {"$inc": {"step": 1}})
+        ctx.db.worlds.update_one({"_id": ctx.world["_id"]}, {"$inc": {"count": 1}})
 
     @registry.tick_step(order=20)
     def look(ctx):
-        seen.append(ctx.world["step"])
+        seen.append(ctx.world["count"])
 
-    loop.advance_worlds(db, NOW, {}, registry)
+    loop.advance_worlds(db, NOW, DEFAULT_CONFIG, registry)
     assert seen == [1]
 
 
@@ -154,9 +156,10 @@ def test_main_refuses_a_tick_of_zero(monkeypatch):
         main_module.main(ticks=1)
 
 
-def test_advance_worlds_counts_the_active_worlds(db):
-    """Advance worlds counts the active worlds."""
-    db.worlds.insert_many(
-        [{"status": "active"}, {"status": "active"}, {"status": "ended"}]
-    )
-    assert loop.advance_worlds(db, NOW, {}, Registry()) == 2
+def test_advance_worlds_counts_the_active_worlds(db, add_world):
+    """Every active world is moved, ended ones are left alone, broken ones not counted."""
+    add_world()
+    add_world()
+    db.worlds.insert_one({"status": "ended"})
+    db.worlds.insert_one({"status": "active"})
+    assert loop.advance_worlds(db, NOW, DEFAULT_CONFIG, Registry()) == 2
