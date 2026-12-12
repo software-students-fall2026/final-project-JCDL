@@ -9,7 +9,7 @@ what happened before. Times are game seconds.
 """
 
 from expeditions.curves import evaluate
-from expeditions.rewards import breakthrough_chance
+from expeditions.rewards import breakthrough_chance, rank_position
 from genes import table
 
 DIED = "died"
@@ -28,11 +28,6 @@ def _clamp(value, low=0.0, high=1.0):
 def _settings(config):
     """The expeditions group of the config."""
     return config["expeditions"]
-
-
-def _rank_position(blob):
-    """The blob's rank as a number: 0 for a Rookie up to 6 for a Grandmaster."""
-    return table.RANKS.index(blob["rank"])
 
 
 def checkpoint_at(biome, number, config):
@@ -82,7 +77,7 @@ def _ready_after_rank(blob, checkpoint, config):
     ready = readiness(blob, checkpoint, config)
     if ready < 1:
         curve = _settings(config)["odds"]["rank_relief_curve"]
-        relief = _clamp(evaluate(curve, _rank_position(blob)))
+        relief = _clamp(evaluate(curve, rank_position(blob["rank"])))
         ready += relief * (1 - ready)
     return ready
 
@@ -99,7 +94,7 @@ def checkpoint_odds(blob, checkpoint, room, config):
     ready = _ready_after_rank(blob, checkpoint, config)
     tired = tiredness(blob, config)
     luck = luck_push(blob, config)
-    rank_death = evaluate(odds["rank_death_curve"], _rank_position(blob))
+    rank_death = evaluate(odds["rank_death_curve"], rank_position(blob["rank"]))
     died = _clamp(
         evaluate(odds["death_curve"], ready * (1 - tired)) * rank_death * (1 - luck)
     )

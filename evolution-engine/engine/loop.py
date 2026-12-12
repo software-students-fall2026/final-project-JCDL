@@ -1,21 +1,36 @@
 """The engine's wake-up loop.
 
 Each wake-up is one tick: read the config (storing the defaults the first
-time), handle the waiting player
-requests, then move every active world forward. The loop never stops because
-one tick failed. It logs the error and tries again on the next wake-up.
+time), skip the paused time of any world whose player came back, handle the
+waiting player requests, then move every active world forward. The loop
+never stops because one tick failed. It logs the error and tries again on
+the next wake-up.
 """
 
 import logging
 import time
 
 from engine.actions import handle_pending
-from engine.clock import advance_world
+from engine.clock import advance_world, resume_world
 from engine.config import load_config
 from engine.registry import REGISTRY
 from engine.timeutil import utc_now
 
 LOG = logging.getLogger(__name__)
+
+
+def resume_worlds(db, now, config):
+    """Skip the paused time of every active world whose player came back.
+
+    This runs before the actions, so a timer an action sets is not shifted
+    by a pause that ended before the action. A world that fails is logged
+    and skipped.
+    """
+    for world in db.worlds.find({"status": "active"}):
+        try:
+            resume_world(db, world, now, config)
+        except Exception:  # pylint: disable=broad-exception-caught
+            LOG.exception("World %s failed to resume", world["_id"])
 
 
 def advance_worlds(db, now, config, registry):
@@ -34,9 +49,14 @@ def advance_worlds(db, now, config, registry):
 
 
 def run_tick(db, now, registry=REGISTRY):
-    """One wake-up: handle the pending actions, then move the worlds forward."""
+    """One wake-up: resume paused worlds, handle the actions, move the worlds."""
     config = load_config(db)
-    handle_pending(db, now, config, registry)
+    resume_worlds(db, now, config)
+    try:
+        handle_pending(db, now, config, registry)
+    except Exception:  # pylint: disable=broad-exception-caught
+        # The unhandled actions stay pending for the next wake-up.
+        LOG.exception("Handling the actions failed")
     advance_worlds(db, now, config, registry)
 
 

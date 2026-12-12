@@ -167,7 +167,12 @@ def test_coming_back_shifts_the_waiting_timers_by_the_paused_time(db, add_world)
     )
     db.expeditions.insert_many(
         [
-            {"world_id": world["_id"], "status": "running", "next_change_at": due},
+            {
+                "world_id": world["_id"],
+                "status": "running",
+                "stretch_started_at": paused_at - timedelta(hours=2),
+                "next_change_at": due,
+            },
             {"world_id": world["_id"], "status": "finished", "next_change_at": None},
         ]
     )
@@ -178,6 +183,7 @@ def test_coming_back_shifts_the_waiting_timers_by_the_paused_time(db, add_world)
     assert db.blobs.find_one({"alive": False})["last_bred_at"] == bred
     running = db.expeditions.find_one({"status": "running"})
     assert running["next_change_at"] == due + shift
+    assert running["stretch_started_at"] == paused_at - timedelta(hours=2) + shift
     stored = db.worlds.find_one()
     assert (stored["last_tick_at"], stored["step"]) == (NOW, 1)
 
@@ -273,3 +279,34 @@ def test_a_step_is_saved_before_it_runs(db, add_world):
 
     clock.advance_world(db, add_world(), NOW, DEFAULT_CONFIG, registry)
     assert seen_steps == [1]
+
+
+def test_a_world_at_speed_zero_does_not_crash(db, add_world):
+    """A speed of 0 freezes the world in advance_world too, with no error."""
+    world = add_world()
+    config = {**DEFAULT_CONFIG, "time": {**DEFAULT_CONFIG["time"], "speed": 0}}
+    assert clock.advance_world(db, world, NOW, config, Registry()) == 0
+    assert not split(NOW, NOW, {**TIME, "speed": 0})
+
+
+def test_a_world_that_ends_runs_no_more_steps(db, add_world):
+    """Once a step ends the world, the rest of the catch-up does not run."""
+    registry = Registry()
+    seen = []
+
+    @registry.tick_step(order=10)
+    def end_the_world(ctx):
+        seen.append(ctx.step)
+        ctx.db.worlds.update_one(
+            {"_id": ctx.world["_id"]}, {"$set": {"status": "ended"}}
+        )
+
+    @registry.tick_step(order=20)
+    def never(ctx):
+        seen.append(("never", ctx.step))
+
+    world = add_world(
+        last_tick_at=NOW - timedelta(hours=5), last_seen_at=NOW - timedelta(hours=6)
+    )
+    assert clock.advance_world(db, world, NOW, DEFAULT_CONFIG, registry) == 1
+    assert seen == [1]

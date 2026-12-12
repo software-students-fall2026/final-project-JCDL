@@ -1,9 +1,10 @@
 """Tests for the wake-up loop and starting the engine."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import mongomock
 import pytest
+from pymongo.errors import ServerSelectionTimeoutError
 
 from engine import __main__ as main_module
 from engine import loop
@@ -163,3 +164,61 @@ def test_advance_worlds_counts_the_active_worlds(db, add_world):
     db.worlds.insert_one({"status": "ended"})
     db.worlds.insert_one({"status": "active"})
     assert loop.advance_worlds(db, NOW, DEFAULT_CONFIG, Registry()) == 2
+
+
+def test_a_timer_an_action_sets_is_not_shifted_by_the_pause(db, add_world):
+    """The pause is skipped before the actions, so a new timer keeps its time."""
+    world = add_world(last_seen_at=NOW, last_tick_at=NOW - timedelta(days=3))
+    due = NOW + timedelta(hours=3)
+    registry = Registry()
+
+    @registry.action_handler("send_expedition")
+    def send(ctx):
+        ctx.db.expeditions.insert_one(
+            {
+                "world_id": ctx.world["_id"],
+                "status": "running",
+                "stretch_started_at": ctx.now,
+                "next_change_at": due,
+            }
+        )
+
+    db.actions.insert_one(
+        {
+            "user_id": world["user_id"],
+            "world_id": world["_id"],
+            "type": "send_expedition",
+            "payload": {},
+            "created_at": NOW,
+            "status": "pending",
+        }
+    )
+    loop.run_tick(db, NOW, registry)
+    trip = db.expeditions.find_one()
+    assert (trip["stretch_started_at"], trip["next_change_at"]) == (NOW, due)
+    assert db.actions.find_one()["status"] == "done"
+
+
+def test_a_failing_queue_does_not_stop_the_clocks(db, add_world, monkeypatch):
+    """If the actions cannot be handled, the worlds still move forward."""
+    add_world()
+
+    def fail(*_args, **_kwargs):
+        raise ServerSelectionTimeoutError("database gone")
+
+    monkeypatch.setattr(loop, "handle_pending", fail)
+    loop.run_tick(db, NOW, Registry())
+    assert db.worlds.find_one()["step"] == 1
+
+
+def test_a_world_that_fails_to_resume_does_not_stop_the_others(
+    db, add_world, monkeypatch
+):
+    """A world whose resume fails is logged and skipped."""
+    add_world()
+
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("broken world")
+
+    monkeypatch.setattr(loop, "resume_world", fail)
+    loop.resume_worlds(db, NOW, DEFAULT_CONFIG)
