@@ -30,8 +30,10 @@ The spec's simple version runs an expedition on its own: the blob goes from chec
 **The player decides at each checkpoint.**
 
 - A blob that arrives at a checkpoint stays there. It can wait for as long as the player likes.
-- While it waits it slowly recovers fatigue, and recovers health if it has Regen.
-- The player then chooses: come home, or keep going.
+- While it waits it slowly recovers health and fatigue. Regen makes the health come back faster, as on the way (spec section 12, rule 7).
+- If the player never answers, nothing else happens: the blob keeps resting at the checkpoint.
+- At any time while the blob is at a checkpoint, the player clicks on it and chooses: come home, or keep going to the next checkpoint.
+- Each checkpoint has a maximum capacity, a limit on how many blobs can rest there at once. The number is decided later.
 
 **A wild blob joins at the checkpoint where it is found.**
 
@@ -45,7 +47,7 @@ The spec's simple version runs an expedition on its own: the blob goes from chec
 
 Still open:
 
-- **Should a checkpoint have a capacity,** a limit on how many blobs can be there at once? One idea from Julian: yes, and it rises in the harder biomes later in the game. To be decided later.
+- **How big is a checkpoint's capacity?** One idea from Julian: it rises in the harder biomes later in the game. What happens to a blob that arrives at a full checkpoint is also open.
 - If a wild blob only joins the world at home, what happens when the Meadow is full by the time it arrives?
 
 ## Raised by the simple version
