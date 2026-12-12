@@ -31,9 +31,9 @@ def _logistic(curve, x):
 
 def _exponential(curve, x):
     """Starts at y0 at zero and closes in on y1, quickly and then slowly."""
-    return curve["y1"] + (curve["y0"] - curve["y1"]) * math.exp(
-        -curve["rate"] * max(x, 0)
-    )
+    # Keep math.exp in range, even for a negative rate tried in the sandbox.
+    exponent = max(-700.0, min(700.0, -curve["rate"] * max(x, 0)))
+    return curve["y1"] + (curve["y0"] - curve["y1"]) * math.exp(exponent)
 
 
 SHAPES = {

@@ -36,3 +36,9 @@ def test_an_unknown_shape_is_refused():
 def test_the_shapes_match_the_contract_enum():
     """The data contract's Curve shape enum lists exactly these."""
     assert set(SHAPES) == {"linear", "logistic", "exponential"}
+
+
+def test_a_negative_exponential_rate_does_not_overflow():
+    """A sandbox can try a growing exponential without crashing."""
+    curve = {"shape": "exponential", "y0": 1.0, "y1": 0.0, "rate": -1.0}
+    assert evaluate(curve, 1e6) > 1e300

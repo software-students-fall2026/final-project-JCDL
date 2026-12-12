@@ -9,7 +9,7 @@ what happened before. Times are game seconds.
 """
 
 from expeditions.curves import evaluate
-from expeditions.rewards import breakthrough_chance, rank_position
+from expeditions.rewards import breakthrough_chance
 from genes import table
 
 DIED = "died"
@@ -30,9 +30,17 @@ def _settings(config):
     return config["expeditions"]
 
 
+def _rank_position(blob):
+    """The blob's rank as a number: 0 for a Rookie up to 6 for a Grandmaster."""
+    return table.RANKS.index(blob["rank"])
+
+
 def checkpoint_at(biome, number, config):
     """The definition of checkpoint `number` (1 to 3) of a biome."""
-    return _settings(config)["biomes"][biome]["checkpoints"][number - 1]
+    checkpoints = _settings(config)["biomes"][biome]["checkpoints"]
+    if not 1 <= number <= len(checkpoints):
+        raise ValueError(f"{biome} has no checkpoint {number}")
+    return checkpoints[number - 1]
 
 
 def readiness(blob, checkpoint, config):
@@ -53,7 +61,10 @@ def readiness(blob, checkpoint, config):
 
 
 def tiredness(blob, config):
-    """How much fatigue hurts: 0 until it passes a share of the limit, up to 1 (rule 5)."""
+    """How much fatigue hurts: 0 until it passes a share of the limit, up to 1 (rule 5).
+
+    A blob with no Stamina counts as at its limit.
+    """
     stamina = blob["stats_now"]["stamina"]
     share = blob["fatigue"] / stamina if stamina > 0 else 1.0
     return _clamp(evaluate(_settings(config)["fatigue"]["hurt_curve"], share))
@@ -71,7 +82,7 @@ def _ready_after_rank(blob, checkpoint, config):
     ready = readiness(blob, checkpoint, config)
     if ready < 1:
         curve = _settings(config)["odds"]["rank_relief_curve"]
-        relief = _clamp(evaluate(curve, rank_position(blob["rank"])))
+        relief = _clamp(evaluate(curve, _rank_position(blob)))
         ready += relief * (1 - ready)
     return ready
 
@@ -88,7 +99,7 @@ def checkpoint_odds(blob, checkpoint, room, config):
     ready = _ready_after_rank(blob, checkpoint, config)
     tired = tiredness(blob, config)
     luck = luck_push(blob, config)
-    rank_death = evaluate(odds["rank_death_curve"], rank_position(blob["rank"]))
+    rank_death = evaluate(odds["rank_death_curve"], _rank_position(blob))
     died = _clamp(
         evaluate(odds["death_curve"], ready * (1 - tired)) * rank_death * (1 - luck)
     )
@@ -184,7 +195,8 @@ def recover(blob, seconds, config):
     """The blob's fatigue after recovering for `seconds` (rule 5, sections 5 and 6).
 
     Quickly at home, slowly while resting at a checkpoint, not at all while
-    travelling. Never below 0.
+    travelling. Never below 0. Reads `location`, so the wiring sets it (for
+    example to `home` on arrival) before calling this.
     """
     settings = _settings(config)["fatigue"]
     rates = {
@@ -206,5 +218,7 @@ def carry_on(blob, expedition, config):
     number = expedition["checkpoint"] + 1
     if number > len(_settings(config)["biomes"][expedition["biome"]]["checkpoints"]):
         return False
-    tired = blob["fatigue"] + stretch_fatigue(expedition["biome"], number, config)
-    return tired < blob["stats_now"]["stamina"]
+    fatigue_after = blob["fatigue"] + stretch_fatigue(
+        expedition["biome"], number, config
+    )
+    return fatigue_after < blob["stats_now"]["stamina"]
