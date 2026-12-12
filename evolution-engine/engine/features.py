@@ -6,10 +6,11 @@ engine needs to change for a new action handler or tick step.
 
 import importlib
 
+# One module per line, each with a trailing comma.
 FEATURES = ("engine.create_world",)
 
 
-def load_features(names=FEATURES):
+def load_features(names=None):
     """Import each feature module, which registers its handlers and steps."""
-    for name in names:
+    for name in FEATURES if names is None else names:
         importlib.import_module(name)

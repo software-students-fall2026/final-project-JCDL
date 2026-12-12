@@ -28,12 +28,21 @@ class StepContext(NamedTuple):
 
 
 def advance_worlds(db, now, config, registry):
-    """Run every tick step once for every active world. Returns how many worlds."""
+    """Run every tick step once for every active world. Returns how many worlds.
+
+    A step that fails is logged and skipped for that world only, so one broken
+    world or step never stops the others. Each step reads the world fresh, so
+    it sees what the steps before it changed.
+    """
     steps = registry.steps()
     count = 0
-    for world in db.worlds.find({"status": "active"}):
+    for world_id in db.worlds.distinct("_id", {"status": "active"}):
         for step in steps:
-            step.run(StepContext(db, world, now, config))
+            world = db.worlds.find_one({"_id": world_id})
+            try:
+                step.run(StepContext(db, world, now, config))
+            except Exception:  # pylint: disable=broad-exception-caught
+                LOG.exception("Step %s failed for world %s", step.name, world_id)
         count += 1
     return count
 
