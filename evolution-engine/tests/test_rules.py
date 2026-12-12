@@ -14,7 +14,16 @@ from engine.config import DEFAULT_CONFIG
 from expeditions import rules
 from expeditions.rules import BREAKTHROUGH, DIED, GREW, WILD_MATE
 
-CONFIG = DEFAULT_CONFIG
+# The default config, with the wild mate curve the decision entry suggests
+# for when wild blobs exist (the default is 0 until then).
+CONFIG = copy.deepcopy(DEFAULT_CONFIG)
+CONFIG["expeditions"]["odds"]["wild_mate_curve"] = {
+    "shape": "logistic",
+    "y0": 0.01,
+    "y1": 0.08,
+    "midpoint": 1.5,
+    "steepness": 6,
+}
 WOODS = "whispering_woods"
 
 
@@ -317,3 +326,10 @@ def test_rare_results_are_scaled_down_to_fit_what_is_left(make_explorer):
     assert odds[GREW] == pytest.approx(0.0)
     assert odds[BREAKTHROUGH] == pytest.approx(odds[WILD_MATE])
     assert sum(odds.values()) == pytest.approx(1.0)
+
+
+def test_the_default_config_has_no_wild_mates_yet(make_explorer):
+    """Until wild blobs are specified, no trip ends in a wild mate."""
+    checkpoint = rules.checkpoint_at(WOODS, 1, DEFAULT_CONFIG)
+    odds = rules.checkpoint_odds(make_explorer(30), checkpoint, 4, DEFAULT_CONFIG)
+    assert odds[WILD_MATE] == 0

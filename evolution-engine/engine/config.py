@@ -242,12 +242,13 @@ DEFAULT_CONFIG = {
                 "x1": 6,
                 "y1": 0.5,
             },
+            # No wild mates until wild blobs are specified (ai/decisions.md).
             "wild_mate_curve": {
-                "shape": "logistic",
-                "y0": 0.01,
-                "y1": 0.08,
-                "midpoint": 1.5,
-                "steepness": 6,
+                "shape": "linear",
+                "x0": 0,
+                "y0": 0.0,
+                "x1": 1,
+                "y1": 0.0,
             },
             "luck_weight": 0.02,
         },
@@ -279,7 +280,7 @@ DEFAULT_CONFIG = {
                 "y1": 0.6,
             },
         },
-        "healing": {"per_second": 0.0000116, "regen_bonus": 0.1},
+        "healing": {"per_second": 0.0000023, "regen_bonus": 0.1},
         "travel": {
             "speed_curve": {"shape": "exponential", "y0": 1.3, "y1": 0.5, "rate": 0.05},
             "spread": 0.15,
