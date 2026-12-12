@@ -16,6 +16,17 @@ From inside `sandbox/`:
 | Format | `pipenv run black .` |
 | Lint | `pipenv run pylint app.py lab tests` |
 
+## The page
+
+| Tab | What it is for |
+|---|---|
+| 1 · Design | Every step in order: its formula, its numbers, a chart and notes. |
+| 2 · Run | One run step by step with every roll, and the chosen number of runs as a chart of outcomes. |
+| 3 · Compare | Your current version against the saved file, or a version you pinned: what you changed, how each outcome's share moved, and how the amounts moved. |
+| Formula library | Try any formula on its own. |
+
+The seed and the number of runs are in the sidebar. Run number i always gets the same random numbers for a given seed, so in Compare a run only comes out differently when your change made it different.
+
 ## Steps
 
 | Kind | What it does |
@@ -31,5 +42,6 @@ Curves: linear, exponential, logistic, step. Distributions: uniform, Gaussian. A
 - `app.py`: the page.
 - `lab/formulas.py`: the formulas a step can use.
 - `lab/model.py`: checking, running, saving and loading models.
+- `lab/compare.py`: what changed between two versions of a model, and what that does to the outcomes.
 - `lab/recorder.py`: a random generator that writes down every roll, so engine functions can be shown step by step without changing them.
 - `models/`: saved models, one JSON file each. `example.json` is made up and only shows how it works.

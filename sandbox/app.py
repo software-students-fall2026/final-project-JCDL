@@ -12,6 +12,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from lab import compare as comparing
 from lab import formulas
 from lab import model as models
 from lab.recorder import RecordingRandom
@@ -36,11 +37,13 @@ def current_model():
         st.error("No models in sandbox/models/. Add one to start.")
         st.stop()
     name = st.sidebar.selectbox("Model", names)
-    if st.session_state.get("model_name") != name:
+    if st.session_state.get("model_name") != name or st.sidebar.button(
+        "Reload from file"
+    ):
         st.session_state.model_name = name
         st.session_state.model = models.load(name)
-    if st.sidebar.button("Reload from file"):
-        st.session_state.model = models.load(name)
+        st.session_state.baseline = models.load(name)
+        st.session_state.baseline_label = "the saved file"
     return st.session_state.model
 
 
@@ -185,9 +188,8 @@ def show_trace(trace, outcome, amounts, rolls):
         st.table(pd.DataFrame([r._asdict() for r in rolls]))
 
 
-def run_section(model, values, seed):
+def run_section(model, values, seed, times):
     """One run step by step, and many runs summed up."""
-    st.header("Run it")
     left, right = st.columns(2)
     with left:
         st.markdown("**One run, step by step**")
@@ -198,12 +200,12 @@ def run_section(model, values, seed):
         outcome, amounts, trace = models.run_once(model, values, rng)
         show_trace(trace, outcome, amounts, rng.rolls)
     with right:
-        times = st.number_input("How many runs", min_value=1, value=1000, step=100)
-        counts, amounts = models.run_many(model, values, int(times), seed)
+        st.markdown(f"**{times:,} runs**")
+        counts, amounts = models.run_many(model, values, times, seed)
         table = pd.DataFrame(
             {"outcome": [str(k) for k in counts], "runs": list(counts.values())}
         )
-        table["share"] = table["runs"] / int(times)
+        table["share"] = table["runs"] / times
         st.altair_chart(
             alt.Chart(table)
             .mark_bar()
@@ -222,6 +224,100 @@ def run_section(model, values, seed):
                 .encode(x=alt.X(key, bin=alt.Bin(maxbins=40)), y="count()"),
                 width="stretch",
             )
+
+
+def baseline_controls(model):
+    """Buttons to pick what the current version is compared with."""
+    left, right = st.columns(2)
+    if left.button("Make the current version the baseline"):
+        st.session_state.baseline = models.duplicate(model)
+        st.session_state.baseline_label = "the version you pinned"
+    if right.button("Compare with the saved file again"):
+        st.session_state.baseline = models.load(st.session_state.model_name)
+        st.session_state.baseline_label = "the saved file"
+    return st.session_state.baseline
+
+
+def before_after_chart(rows):
+    """Bars side by side: each outcome's share of runs, before and after."""
+    long = pd.concat(
+        [
+            rows.assign(version="before", share=rows["before_share"]),
+            rows.assign(version="after", share=rows["after_share"]),
+        ]
+    )
+    st.altair_chart(
+        alt.Chart(long)
+        .mark_bar()
+        .encode(
+            x=alt.X("outcome", title=None),
+            xOffset=alt.XOffset("version", sort=["before", "after"]),
+            y=alt.Y("share", axis=alt.Axis(format="%"), title="share of runs"),
+            color=alt.Color("version", sort=["before", "after"]),
+            tooltip=["version", "outcome", alt.Tooltip("share", format=".1%")],
+        ),
+        width="stretch",
+    )
+
+
+def before_after_table(rows, amounts):
+    """The same numbers as a table, then how each amount step changed."""
+    table = rows[
+        ["outcome", "before_runs", "after_runs", "change_runs", "change_points"]
+    ]
+    st.dataframe(
+        table.rename(
+            columns={
+                "before_runs": "before",
+                "after_runs": "after",
+                "change_runs": "change (runs)",
+                "change_points": "change (points)",
+            }
+        ),
+        hide_index=True,
+        column_config={
+            "change (points)": st.column_config.NumberColumn(format="%+.1f")
+        },
+    )
+    for key, stats in amounts.items():
+        shown = [
+            f"{key}: drawn {stats['before_count']:,} → {stats['after_count']:,} times"
+        ]
+        if stats["before_mean"] is not None and stats["after_mean"] is not None:
+            shown.append(
+                f"average {stats['before_mean']:.3f} → {stats['after_mean']:.3f}"
+            )
+        st.markdown("- " + ", ".join(shown))
+
+
+def compare_tab(model, values, seed, times):
+    """Before and after: what you changed, and what it does to the outcomes."""
+    st.markdown(
+        f"Comparing your current version with **{st.session_state.baseline_label}**. "
+        f"Both run {times:,} times with the same seed, so any difference comes "
+        "from your change, not from luck."
+    )
+    baseline = baseline_controls(model)
+    changes = comparing.differences(baseline, model)
+    st.subheader("What you changed")
+    if not changes:
+        st.info("Nothing yet. Change a formula or a number in the Design tab.")
+        return
+    st.table(
+        pd.DataFrame(
+            [
+                {"where": where, "before": str(old), "after": str(new)}
+                for where, old, new in changes
+            ]
+        )
+    )
+    result = comparing.compare(baseline, model, values, times, seed)
+    st.subheader("What it does")
+    for sentence in result["summary"]:
+        st.markdown(f"- {sentence}")
+    rows = pd.DataFrame(result["outcomes"])
+    before_after_chart(rows)
+    before_after_table(rows, result["amounts"])
 
 
 def library_tab():
@@ -261,7 +357,12 @@ def main():
     st.title("Blob God sandbox")
     st.caption("A design lab for the engine's rules. Nothing here changes the game.")
     model = current_model()
-    seed = st.sidebar.number_input("Seed (same seed, same results)", value=1, step=1)
+    seed = int(
+        st.sidebar.number_input("Seed (same seed, same results)", value=1, step=1)
+    )
+    times = int(
+        st.sidebar.number_input("How many runs", min_value=1, value=1000, step=100)
+    )
     st.sidebar.markdown("**Inputs**")
     values = {}
     for name, spec in model["inputs"].items():
@@ -278,13 +379,18 @@ def main():
         path = models.save(model)
         st.sidebar.success(f"Saved to {path.name}")
 
-    tab_model, tab_library = st.tabs(["Model", "Formula library"])
-    with tab_model:
+    design, run, versus, library = st.tabs(
+        ["1 · Design", "2 · Run", "3 · Compare", "Formula library"]
+    )
+    with design:
         st.markdown(model.get("description", ""))
         for number, item in enumerate(model["steps"], start=1):
             step_card(number, item, model, values)
-        run_section(model, values, int(seed))
-    with tab_library:
+    with run:
+        run_section(model, values, seed, times)
+    with versus:
+        compare_tab(model, values, seed, times)
+    with library:
         library_tab()
 
 

@@ -1,54 +1,10 @@
 """Tests for running, saving and loading models."""
 
-import copy
 import random
 
 import pytest
 
 from lab import model as models
-
-EXAMPLE = {
-    "name": "Test model",
-    "inputs": {"gap": {"label": "Gap", "value": 0.0, "min": -5, "max": 5}},
-    "steps": [
-        {
-            "id": "death",
-            "kind": "chance",
-            "outcome": "died",
-            "input": "gap",
-            "formula": "step",
-            "params": {"threshold": 0, "below": 1.0, "above": 0.0},
-        },
-        {
-            "id": "result",
-            "kind": "choice",
-            "outcomes": {
-                "grew": {
-                    "input": "gap",
-                    "formula": "linear",
-                    "params": {"slope": 0, "intercept": 0},
-                },
-                "other": {
-                    "input": "gap",
-                    "formula": "linear",
-                    "params": {"slope": 0, "intercept": 0},
-                },
-            },
-        },
-        {
-            "id": "growth",
-            "kind": "amount",
-            "when": ["grew"],
-            "formula": "uniform",
-            "params": {"low": 1, "high": 2},
-        },
-    ],
-}
-
-
-@pytest.fixture
-def example():
-    return copy.deepcopy(EXAMPLE)
 
 
 def test_a_chance_that_hits_stops_the_run(example):
@@ -79,6 +35,11 @@ def test_run_many_counts_every_run_and_repeats_with_a_seed(example):
     assert sum(counts.values()) == 500
     assert len(amounts["growth"]) == counts["grew"]
     assert models.run_many(example, {"gap": 1}, 500, seed=3)[0] == counts
+
+
+def test_run_many_without_a_seed_still_counts_every_run(example):
+    counts, _ = models.run_many(example, {"gap": 1}, 50)
+    assert sum(counts.values()) == 50
 
 
 def test_run_many_needs_at_least_one_run(example):

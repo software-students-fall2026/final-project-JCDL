@@ -107,13 +107,16 @@ def run_once(model, values, rng):
 def run_many(model, values, times, seed=None):
     """Run the model `times` times. Return (outcome counts, amounts by step).
 
-    The same seed always gives the same counts.
+    Run number i always gets the same random numbers for a given seed, however
+    the model is set up. So when two versions are compared, a run only comes
+    out differently if the change itself made it different.
     """
     if times < 1:
         raise ValueError("times must be at least 1")
-    rng = random.Random(seed)
+    base = random.randrange(2**32) if seed is None else seed
     counts, amounts = Counter(), {}
-    for _ in range(times):
+    for number in range(times):
+        rng = random.Random(base * 1_000_003 + number)
         outcome, drawn, _trace = run_once(model, values, rng)
         counts[outcome] += 1
         for key, value in drawn.items():
