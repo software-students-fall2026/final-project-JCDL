@@ -118,7 +118,7 @@ Blobs at home act on their own. The player does not control them.
 
 Every pair of blobs has a friendship, which is one of five tiers, from lowest to highest: **Strangers**, **Acquaintances**, **Friends**, **Close friends**, **Best friends**. Every pair starts as Strangers.
 
-- **Growing.** Each time a blob at home picks another blob to spend time with, their friendship grows a little. It does not matter which of the two picks. A friendship that has grown enough reaches the next tier.
+- **Growing.** Every so often, each blob at home picks one other blob at home, at random, and the two spend time together. That pair's friendship grows a little. Only one of the two needs to pick the other. A friendship that has grown enough reaches the next tier. How often blobs pick is tuning in the config.
 - **Fading.** While two blobs are apart, because one is away on an expedition, their friendship fades slowly.
 - **A tier is never lost.** Fading can undo progress towards the next tier, but a pair never drops below a tier it has reached.
 - **Ending.** A friendship ends only when one of the two blobs dies. A blob can have any number of friends.

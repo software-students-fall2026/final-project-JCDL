@@ -367,7 +367,7 @@ This file lists which groups of values exist. For `expeditions` it also lists th
 | `blobs` | The founders' starting stats, the range of each hidden stat, the range of each look gene that is a number, and how stats rise and fall with age |
 | `life` | How long a blob lives and how long each life stage lasts |
 | `love` | The starting cap, how fast the pool refills, how fast a blob's love fades, where each love level starts, and how much each level helps |
-| `friends` | How much a friendship grows each time one blob picks the other, how fast it fades while two blobs are apart, where each tier starts, and how much each tier helps pairing |
+| `friends` | How often each blob at home picks another to spend time with, how much a friendship grows each time, how fast it fades while two blobs are apart, where each tier starts, and how much each tier helps pairing |
 | `breeding` | How often blobs pair, the rest between, how many times in a life, how many children, and the odds of blend, throwback and big mutation |
 | `meadow` | The starting capacity, and the size and cost of each expansion |
 | `deity` | What each achievement pays and what each purchase costs |

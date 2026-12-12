@@ -501,7 +501,7 @@ An earlier draft of this entry had fatigue rise with Stamina like health does. L
 
 ## 2026-12-12: Friendships grow through five tiers (Julian)
 
-**Decided:** Every pair of blobs has a friendship in one of five tiers: Strangers, Acquaintances, Friends, Close friends, Best friends. Each time a blob at home picks another to spend time with, their friendship's strength grows, whichever of the two picks. It fades slowly while one of them is away. A pair never drops below a tier it has reached, so a tier, once reached, is kept. A friendship ends only when one of the two dies. The closer the tier, the likelier the pair is to breed. The bio shows each pair's tier as their relationship. Reaching a tier is news. `blobs.friends` now holds an entry per pair with its `strength` and `tier`, and there is a new `friendship_grew` event.
+**Decided:** Every pair of blobs has a friendship in one of five tiers: Strangers, Acquaintances, Friends, Close friends, Best friends. Every so often, each blob at home picks one other blob at home at random, and that pair's strength grows. Only one side needs to pick. The starting pace is once a game day per blob, to tune later. It fades slowly while one of them is away. A pair never drops below a tier it has reached, so a tier, once reached, is kept. A friendship ends only when one of the two dies. The closer the tier, the likelier the pair is to breed. The bio shows each pair's tier as their relationship. Reaching a tier is news. `blobs.friends` now holds an entry per pair with its `strength` and `tier`, and there is a new `friendship_grew` event.
 
 **Problem:** #45 made a friendship yes or no. At its default rate about 26 of the 28 pairs in a full Meadow are friends after two game days, so the friends bonus to pairing no longer tells pairs apart (see the #45 entry above).
 
@@ -512,7 +512,7 @@ An earlier draft of this entry had fatigue rise with Stamina like health does. L
 
 **Why this one:** Strong friendships stay rare and matter for pairing, and the five names mirror the love levels players already know.
 
-**Known limits:** How fast strength grows and fades, where each tier starts, and how much each tier helps pairing are tuning, not settled here. The shape of a `friends` entry (`blob_id`, `strength`, `tier`), storing only pairs that have spent time together, and using `befriended` for the first tier are choices made while writing this, for the team to check in review. `evolution-engine/engine/friends.py` still stores a list of ids, so it changes with this, before pairing (#46) is built on it. Breeding rules are unchanged.
+**Known limits:** How fast strength grows and fades, where each tier starts, and how much each tier helps pairing are tuning, not settled here. The shape of a `friends` entry (`blob_id`, `strength`, `tier`), storing only pairs that have spent time together, and using `befriended` for the first tier are choices made while writing this, for the team to check in review. `evolution-engine/engine/friends.py` still stores a list of ids and rolls once per pair, so it changes with this, before pairing (#46) is built on it. Leo rebuilds it. Breeding rules are unchanged.
 
 ## 2026-12-12: The cap on time away counts game time (Julian)
 
