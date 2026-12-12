@@ -373,3 +373,38 @@ Steps 4 and 5 use different measures on purpose. Dying uses `effective`, so a ti
 It makes every draw of `stat_growth` and `new_evolved_stats` whatever the result. The `gains` dict is what goes into the expedition's `log` entry.
 
 **`stamina_growth`.** Called once when a trip ends with the blob alive. `stamina.per_checkpoint * checkpoints_cleared`, times `stamina.exhausted_factor` when `outcome` is `turned_back`. A `wild_mate` trip counts in full, and the checkpoint where the mate was met counts as cleared. The result is added to `base.stamina` and stored in `expeditions.stamina_gain`. Here `outcome` is the trip's Outcome, a string.
+
+## 2026-12-12: How genes and stats are inherited (Leo)
+
+**Decided:** `inherit` in `evolution-engine/genes/inheritance.py` works out a child's look genes and stats. Each gene and each stat is decided on its own, by blend, throwback or big mutation, as `docs/game-spec.md` section 9 says. Built in pull request #28.
+
+- `genes/table.py` holds one table with a row for each look gene, giving its kind: number, whole number, wheel or word. Each kind is inherited by one function. `inherit` loops over the table and never names a gene, so adding or removing a gene is one row.
+- `hue` is a wheel gene. A blend lands halfway round the shorter side of the colour wheel, so 350 and 10 give about 0, not 180.
+- `pattern` and `sheen` are plain numbers, blended like a stat.
+- A Talent throwback is an exact copy of an ancestor's Talent. The bonus for the parents' ranks is added only on a blend and on a big mutation.
+- A big mutation with no room is decided the usual way instead, and its key is not listed in `mutations`. This happens when a gene or hidden stat is already at the top of its range, or when the parents already hold every value of a word gene, such as both shapes.
+- An evolved stat that only one parent has passes on by a chance kept in the breeding settings. When both parents have it, the child always has it.
+
+**Problem:** Section 9 names the three ways but leaves details open. The data contract did not say what kind of value `pattern` and `sheen` hold. The spec says Talent is higher with higher-ranked parents and also that a throwback is a copy, and it does not say which wins on a Talent throwback. It calls a big mutation a large jump upward, and does not say what happens when there is nowhere higher to go.
+
+**Options considered:**
+- Add the Talent rank bonus on a throwback too. Built first, and listed as an assumption in #28. Rejected after Carina's review: section 9 says a throwback is a copy of an ancestor's value.
+- Named variants for `eyes`, `pattern` and `sheen` instead of numbers. The agent offered it in a question. Not taken: no list of variants had been agreed.
+- An evolved stat that one parent has is always inherited, or is inherited only when both parents have it. The agent asked, and the question was not answered. Section 9 says only that "a child can inherit an evolved stat only from a parent that has it", which does not settle it. Leo set the chance rule for #28.
+
+**Why this one:** With one table, a gene can be added or removed without rewriting the functions. That matters while the question of removing `pattern` and `sheen` is open. Blending round the wheel follows the spec's rule that colours shift hue and never mix into brown. Because a mutation with no room is not listed, `mutations` holds only values that really went beyond both parents, which is what a blob's bio marks.
+
+**Known limits:** The data contract still does not give the kind of `pattern` and `sheen` (#60). With no range in `config` they are only kept at zero or above. A big mutation's jump has a fixed size from `config`, not a random one.
+
+## 2026-12-12: Breeding in a frozen world (Leo)
+
+**Decided:** At a world speed of 0 or less, `can_breed` treats a blob that has bred before as still resting, however long ago it bred. A blob that never bred, and a Matchmake, are decided as at any other speed. Built in pull request #99 for issue #85.
+
+**Problem:** `can_breed` divides the rest between breedings, which is game time, by `config.time.speed`. A speed of 0 raised `ZeroDivisionError`, and a negative speed made every resting blob count as rested. `engine/clock.py` already treats a speed of 0 or less as a frozen world. The spec and the data contract do not say what a speed of 0 means.
+
+**Options considered:**
+- Refuse all breeding at a speed of 0 or less. Rejected: the rest is the only part of `can_breed` that depends on the speed. A blob that never bred has no rest to wait out, and the spec says a Matchmake skips the rest.
+
+**Why this one:** No game time passes in a frozen world, so a rest never ends. That agrees with `engine/clock.py`. Nothing changes at any speed above 0.
+
+**Known limits:** A speed of 0 or less is not in the spec or the data contract. It is listed as an assumption in #99. A pair that never bred can still breed in a frozen world if something pairs them. `can_breed` had no caller outside the tests when this was written. `config` is not checked for a speed of 0 or less.
