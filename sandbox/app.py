@@ -12,6 +12,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from expedition_page import expedition_tab
 from lab import compare as comparing
 from lab import formulas
 from lab import model as models
@@ -363,24 +364,30 @@ def main():
     times = int(
         st.sidebar.number_input("How many runs", min_value=1, value=1000, step=100)
     )
-    st.sidebar.markdown("**Inputs**")
+    design_box = st.sidebar.expander("Design model inputs (tabs 1 to 3)")
     values = {}
     for name, spec in model["inputs"].items():
-        values[name] = st.sidebar.slider(
+        values[name] = design_box.slider(
             spec["label"],
             float(spec["min"]),
             float(spec["max"]),
             float(spec["value"]),
             key=f"{model['name']}-input-{name}",
         )
-    if st.sidebar.button("Save model"):
+    if design_box.button("Save model"):
         for name in model["inputs"]:
             model["inputs"][name]["value"] = values[name]
         path = models.save(model)
-        st.sidebar.success(f"Saved to {path.name}")
+        design_box.success(f"Saved to {path.name}")
 
-    design, run, versus, library = st.tabs(
-        ["1 · Design", "2 · Run", "3 · Compare", "Formula library"]
+    design, run, versus, engine, library = st.tabs(
+        [
+            "1 · Design",
+            "2 · Run",
+            "3 · Compare",
+            "Expeditions (engine)",
+            "Formula library",
+        ]
     )
     with design:
         st.markdown(model.get("description", ""))
@@ -390,6 +397,8 @@ def main():
         run_section(model, values, seed, times)
     with versus:
         compare_tab(model, values, seed, times)
+    with engine:
+        expedition_tab(seed, times)
     with library:
         library_tab()
 

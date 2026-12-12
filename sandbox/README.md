@@ -16,7 +16,7 @@ From inside `sandbox/`:
 | Open the page | `pipenv run streamlit run app.py` |
 | Test with coverage | `pipenv run pytest` |
 | Format | `pipenv run black .` |
-| Lint | `pipenv run pylint app.py lab tests` |
+| Lint | `pipenv run pylint app.py expedition_page.py lab adapters tests` |
 
 ## The page
 
@@ -25,6 +25,7 @@ From inside `sandbox/`:
 | 1 · Design | Every step in order: its formula, its numbers, a chart and notes. |
 | 2 · Run | One run step by step with every roll, and the chosen number of runs as a chart of outcomes. |
 | 3 · Compare | Your current version against the saved file, or a version you pinned: what you changed, how each outcome's share moved, and how the amounts moved. |
+| Expeditions (engine) | The engine's real expedition rules from `evolution-engine/expeditions/`, run with a config you can change: one checkpoint with every roll, many trips as charts, and a compare against a pinned config. |
 | Formula library | Try any formula on its own. |
 
 The seed and the number of runs are in the sidebar. Run number i always gets the same random numbers for a given seed, so in Compare a run only comes out differently when your change made it different.
