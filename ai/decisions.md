@@ -15,17 +15,361 @@
 
 **Known limits:** Written instructions alone can be ignored, or an agent can be tricked out of them. Until permission rules or branch protection are added, we must watch what agents do closely, not just what they report.
 
-## 2026-12-09: Worktrees for parallel agent threads, transcripts on their own branch (Jrleitersdorf)
+## 2026-12-10: Scope of the class version (Julian)
 
-**Decided:** Agent threads keep working in separate git worktrees (one branch each), so several can run in parallel. The main repository folder stays on a long-lived `transcripts-julian` branch. When a thread finishes, it commits and pushes `ai/transcripts/Jrleitersdorf/` on that branch and links its transcript files in its own PR. That branch is merged into `main` by PR from time to time.
+**Decided:** The class version is a small game: accounts, one world per player, life at home, breeding, love, two biomes with three checkpoints each, and deity points. The rules are in `docs/game-spec.md`.
 
-**Problem:** A verification thread found that the `save-transcript.py` hook does not write into the worktree. It runs through `$CLAUDE_PROJECT_DIR`, which points at the main repository folder, so transcripts land in the main folder and are tagged with whatever branch is checked out there (`main` in the first test). The transcripts would therefore not be committed alongside the work on the feature branch.
+**Problem:** We have far more ideas for the game than the days left before the presentation on Dec 16 allow.
 
 **Options considered:**
-- Drop worktrees and run threads one at a time on feature branches in the main folder. Transcripts would sit next to the work, but threads could not run in parallel, and a lot of parallel work is expected.
-- Copy transcripts into each worktree before committing. Rejected: it leaves duplicate files tagged `--main` and comes close to the course rule against moving or renaming transcripts.
-- Change the hook or settings so it writes into the worktree. Rejected: the instructor's hooks and `.claude/settings.json` must not be changed.
+- Build as many of the ideas as possible. Rejected: nothing would be finished or tested.
 
-**Why this one:** It keeps parallel work and breaks no course rule. Transcripts are never moved or edited, nothing is committed to `main`, and the instructor collects transcripts pushed on any branch.
+**Why this one:** The grade depends on the course requirements and on supervision, not on the size of the game. A small game leaves time for tests, pipelines and reviews.
 
-**Known limits:** The hook saves at the end of each turn, so a thread's last turn is written after its push and is picked up by the next transcripts commit. The `.meta.json` files name `transcripts-julian` (or `main`, for the first session) as the branch rather than the feature branch, so PR descriptions must link the transcripts explicitly.
+## 2026-12-10: Feature branches merge straight into main (Julian)
+
+**Decided:** There is no `dev` branch. Every feature branch opens a pull request against `main`.
+
+**Problem:** The team had considered a `dev` branch to collect work before it reached `main`.
+
+**Options considered:**
+- A `dev` branch. Rejected: the instructor's event logger only records pull requests into `main`, so work merged into `dev` would not count for anyone.
+
+**Why this one:** It matches how contributions are counted and keeps one place to look for the current state.
+
+## 2026-12-10: A project board and a claim rule (Julian)
+
+**Decided:** Tasks live as issues on the organisation's "Blob God" project board. A person claims a task by assigning the issue to themselves and moving it to In progress. The assignee is the claim. Anyone may work in any folder. The full rules are in `docs/workflow.md`.
+
+**Problem:** Four people each run their own agents on one repository. Agents in different accounts cannot talk to each other, so two could build the same thing or edit the same files.
+
+**Options considered:**
+- One owner per folder. Rejected: it blocks people from picking up whatever needs doing.
+- Coordinating through one tool's features, such as worktrees. Rejected: teammates work in different ways.
+
+**Why this one:** The shared state is on GitHub, where every person and every agent can see it whatever tool they use.
+
+## 2026-12-10: Two rulesets protect the branches (Julian)
+
+**Decided:** `protect-main` requires a pull request with one approval from someone other than the last pusher, all review comments resolved, and merge commits only. `no-force-push-anywhere` blocks force pushes on every branch. Nobody can bypass either.
+
+**Problem:** The earlier rulesets required a pull request but no approval, and every admin could bypass them. All four of us are admins, so they stopped no one.
+
+**Options considered:**
+- Keep the old rulesets and rely on written rules. Rejected: an agent can ignore or be talked out of a written rule.
+- Allow squash or rebase merges. Rejected: squash merges write multi-line commit messages and rebase merges rewrite history, and the course forbids both.
+
+**Why this one:** GitHub enforces the course rules on every push and merge, for every tool and every agent. Required CI checks will be added once the workflows exist.
+
+## 2026-12-10: Documentation layout, with settled and unsettled kept apart (Julian)
+
+**Decided:** Each fact lives in one place, and the kind of document says how far to trust it. `docs/game-spec.md`, `docs/data-contract.md` and `docs/architecture.md` hold only what is settled, and agents build from them. `docs/ideas/` holds unsettled thinking and is never built from. The map is in `docs/README.md`.
+
+**Problem:** Agents treat anything written down as true. A half-formed idea next to a settled rule gets built.
+
+**Why this one:** Settled and unsettled content never mix, and the team still has a shared place to work ideas out. A topic moves from ideas to the spec when the team settles it, and leaves an entry here. The spec stays at concept level, with no formulas or numbers, so tuning never needs a spec change.
+
+## 2026-12-10: Agent instructions live in CLAUDE.md only (Julian)
+
+**Decided:** `CLAUDE.md` stays the one instruction file for agents, with a short `CLAUDE.md` in each service folder. There is no `AGENTS.md`.
+
+**Problem:** `AGENTS.md` is the shared format for other coding tools, and we considered moving the rules there.
+
+**Options considered:**
+- `AGENTS.md` as the source, imported by `CLAUDE.md`. Rejected: all four of us use Claude, so it would be a second file with the same rules. An imported file is also loaded in full every session, so it saves nothing.
+
+**Why this one:** One file to keep correct. If a teammate changes tools, the rules can move to `AGENTS.md` later with a one-line import.
+
+## 2026-12-10: One DigitalOcean Droplet runs all three containers (Julian)
+
+**Decided:** The web app, the engine and MongoDB run on a single Droplet with docker compose. GitHub Actions updates it over SSH after a merge to `main`. See `docs/architecture.md`.
+
+**Problem:** The course requires deployment to DigitalOcean, and we keep MongoDB as our own container.
+
+**Options considered:**
+- DigitalOcean App Platform. Rejected: it gives containers no permanent disk, so a MongoDB container would lose its data on every restart.
+- A managed database or Atlas. Rejected: we chose to keep MongoDB as a container.
+
+**Why this one:** The same compose setup runs on a laptop and in production, so what we test is what we deploy.
+
+## 2026-12-10: The first prototype was removed (Julian)
+
+**Decided:** The tap-to-favor prototype from Dec 4 (the engine, its gene code, the Flask app and their tests) was deleted, and the README was rewritten for Blob God. The test and lint setup in each service folder was kept.
+
+**Problem:** The repository still held a different, older game, and its data shapes were described in the README.
+
+**Options considered:**
+- Adapt the prototype. Rejected: its loop of removing the least-loved blob shares nothing with the new game.
+
+**Why this one:** Starting clean avoids agents building on the wrong model. Until version 0.1 is built, nothing runs.
+
+## 2026-12-10: Three groups of stats (Julian)
+
+**Decided:** Stats are base (every blob, always shown), evolved (gained during life or by breeding, shown once a blob has one) or hidden (every blob, fixed, never shown). The lists are in `docs/game-spec.md`.
+
+**Problem:** An earlier idea was hidden stats that every blob carried from birth and that were revealed the first time they were used. That needs a revealed flag per blob per stat, and it was unclear what a reveal should show.
+
+**Options considered:**
+- Keep "hidden until first used". Rejected as harder to explain and to store.
+
+**Why this one:** A blob either has an evolved stat or it does not, which is simple to store and gives expeditions a visible reward. Not yet discussed with the whole team.
+
+## 2026-12-11: The web app asks, the engine decides, and MongoDB enforces it (Julian)
+
+**Decided:** The web app writes only accounts and the player's requests. The engine is the only writer of game state, and handles requests in the order they were made. Each service connects to MongoDB with its own login, which can write only to the collections that service owns. The table is in `docs/data-contract.md`.
+
+**Problem:** Two services share one database, and four people's agents write code for both. A field with two writers can be corrupted by either, and a written rule alone does not stop an agent from breaking it.
+
+**Options considered:**
+- Keep the rule in the docs only. Rejected: web app code that edits a blob directly would work, and quietly break the game.
+
+**Why this one:** A mistake fails with a permission error the first time it runs, so it is caught in testing.
+
+**Known limits:** On a developer's machine and in tests a service may connect without these logins. Setting them up is part of deployment.
+
+## 2026-12-11: Four more look genes, from the agreed blob design (Leo)
+
+**Decided:** A blob's look has four more genes: `legs` (a whole number from 0 to 8), `spikes` (a whole number from 0 to 12), `shape` (`mound` or `dome`) and `element` (one of eleven, listed in `docs/data-contract.md`). Of the genes already listed, `hue` is an angle in degrees from 0 to 359 and `eyes` is a whole number from 1 to 5. A gene that is a word is inherited by copying: the child copies one parent's value, a throwback copies an ancestor's, and a big mutation picks a different value at random. `pattern` and `sheen` stay, and size still comes from age.
+
+**Problem:** The team agreed on a blob design that draws each blob from hue, eyes, legs, spikes, shape and element. The spec and the data contract listed only hue, eyes, pattern and sheen, so most of the agreed look would never be stored or inherited.
+
+**Options considered:**
+- Make size a gene, as the design prototype does. Rejected: the spec already says a blob is born small and grows with age.
+- Write the ranges of the number genes in the data contract. Rejected: the contract says every limit is tuning and lives in `config`.
+
+**Why this one:** The stored genes now match what the agreed design draws, so the web app can draw a blob and the engine can pass its look on.
+
+**Known limits:** One teammate agreed that the spec can change when the reason is explained. The list of new genes has not been discussed with the whole team yet. The design does not draw `pattern` or `sheen`, and whether they should be removed is asked in the pull request. The ranges above are recorded only here until the `config` defaults are agreed.
+
+## 2026-12-11: A personal checker subagent, named by owner and role (Leo)
+
+**Decided:** `.claude/agents/leo-checker.md` defines a subagent that checks a finished change against `docs/game-spec.md`, `docs/data-contract.md`, its issue and `CLAUDE.md` before a pull request is opened. It is Leo's, and anyone on the team may use it by asking for it by name. It runs only when asked for, reports every real mismatch with the five most serious in full, and never edits, commits, pushes, approves or merges. A teammate who adds a subagent names it the same way: their name, then the role.
+
+**Problem:** The agent that wrote a change checks it against its own understanding, so it misses the places where that understanding differs from the spec or the contract. A checker that has not seen the conversation reads the change the way a reviewer will. A teammate's review of pull request #28 found a conflict with the spec that this kind of check would have caught earlier.
+
+**Options considered:**
+- Keep the subagent only on my own PC. Rejected: the report has to link to each agent's definition file, and teammates could not see or use it.
+- Let it start automatically for every teammate. Rejected: a teammate's agent would run it without being asked.
+- Cap the report at five findings, as review-pr does. Rejected after a teammate pointed out a real sixth mismatch would be hidden.
+
+**Why this one:** It reports only real mismatches and tests that prove nothing, and leaves style to `black` and `pylint`, so the report stays short: the five most serious in full and one line for each of the rest. The owner's name in the file name shows whose strictness it has and keeps teammates' subagents from colliding.
+
+**Known limits:** Its tool list includes Bash, so "never edits" is a written instruction, not something the tool list enforces. `.claude/settings.json` is unchanged. It does not replace the teammate review that `main` requires. The naming pattern is a suggestion until the team agrees to it.
+
+## 2026-12-12: A 2-second tick, and the world pauses after the cap on time away (Julian)
+
+**Decided:** The engine wakes every 2 seconds (`TICK_SECONDS=2`). The world keeps living in real time while the player is away, up to a cap of 2 days. Past the cap it pauses. When the player comes back, the engine moves every stored time that is waiting on the clock (`blobs.last_bred_at` and `expeditions.next_change_at`) forward by how long the world was paused, then carries on.
+
+**Problem:** A player's click only takes effect on the engine's next wake-up, so a 5-second tick made every click lag by up to 5 seconds. The cap on time away was settled, but not what happens when the player returns: the times stored in the database would all be days in the past, so every rest would be over and every checkpoint overdue at once.
+
+**Options considered:**
+- Keep a 5-second tick, or 5 seconds normally and 1 for the demo. Rejected: the tick does not set the game's pace, which is in `config`, so a short tick costs nothing and a second setting is one more thing to forget.
+- When the player returns, resume without shifting the stored times. Rejected: everything waiting fires in one burst.
+- No cap, so the whole break counts. Rejected: with a lifespan of about a week, a player who skips a week comes back to a dead bloodline.
+- Leave each world alone while its player is away and fast-forward it when they log in. Rejected: the player sees the same result, but it needs a loading screen and a "player arrived" signal between the services. Running live needs neither.
+
+**Why this one:** A player can close the game and come back to a world that really lived on, and a long break never kills a bloodline or causes a burst. Age is stored as a counter, so it needs no shift.
+
+**Known limits:** A click still waits for the next tick. The web app may show the expected result of a predictable click, such as giving love, straight away and replace it with the real one when the engine has handled it. Pages for clicks with a random result, such as sending an expedition, wait for the engine.
+
+## 2026-12-12: Starting values for the world's pace (Julian)
+
+**Decided:** These are the first values the engine writes into `config`. They are starting points to tune, not final balance.
+
+| Setting | Value |
+|---|---|
+| World speed | 1 (real time). 300 for a demo, where a week-long life passes in about 35 minutes |
+| Cap on time away | 2 days |
+| Lifespan | 7 days: childhood 1 day, adulthood 5 days, elder stage 1 day |
+| Breeding | At most 3 times in a life, with 12 hours' rest between |
+| Children per breeding | Up to 3, each with a 50% chance |
+| Starting Meadow capacity | 8: the four founders and room for four more |
+
+**Problem:** The engine has to create `config` with a value for every number before a world can be played (#36), and the spec deliberately leaves them out.
+
+**Options considered:**
+- Wait to agree every number in `config` first. Rejected: most of them can only be judged by playing or simulating, which needs a working engine.
+
+**Why this one:** The lifespan follows the team's plan of about a week, with a short childhood, a long adulthood and a short elder stage. Three breedings with 12 hours' rest fit easily into a 5-day adulthood. The breeding numbers match the ones Leo's tests use, and Leo's gene ranges and breeding odds stay as his code has them.
+
+**Known limits:** Numbers not in this table, such as love, friends, deity point prices and the founders' stats, are picked by whoever builds #36 and listed in that pull request. All of them are meant to be tuned in the sandbox (#70). Leo hasn't confirmed these values yet. #36 says he and Julian were to agree them, so his review of this pull request is that check.
+
+## 2026-12-12: The simple expedition model (Julian)
+
+**Decided:** In the simple version a blob runs its trip on its own. The player picks the blob and the biome and nothing else. At each checkpoint one roll decides whether the blob dies, grows, breaks through or finds a wild mate. The odds come from one measure of how ready the blob is, which is its stats set against the checkpoint's recommended levels, shifted by rank, luck, love and fatigue. A blob that lives takes damage, rests, and then carries on unless the next stretch would bring its fatigue to its Stamina limit. The first checkpoint of a biome tests base stats only, and deeper ones add hazards. When a trip ends the blob is at home at once. The rules are in `docs/game-spec.md` section 12, and the stored fields and config keys are in `docs/data-contract.md`. Every number is in `config.expeditions`, and so is the shape of every curve. The rule functions are pure and split between `expeditions/rules.py`, `expeditions/rewards.py` and `expeditions/curves.py`. Their names are listed at the end of this entry.
+
+**Problem:** The spec said which way each of ten things pushes a checkpoint's result, but not how they combine, how far a blob goes, or what each checkpoint tests. The contract's expedition parts were provisional. No expedition code could be built, and two people needed to build the rule functions and the engine wiring at the same time.
+
+**Options considered:**
+- A target checkpoint in `send_expedition`, chosen by the player. Rejected: the full version will let the player choose at each checkpoint, so a target would be a third way of doing the same thing, and a payload field to remove later.
+- A separate roll for each rule, such as one for the fight and one for the hazard. Rejected: harder to tune, and harder to explain to the player. One roll with a table of four chances can be shown and tested as it is.
+- Fixed formulas in the code, with only their numbers in config. Rejected: the tuning sandbox needs to try a different shape of curve, not only a different number, and it should tune the real engine.
+- A blob that also turns back when the next checkpoint looks too dangerous. Not taken for now: the spec gives a blob one reason to turn back, exhaustion. The choice sits in one function, `carry_on`, so this can be added without touching the rest.
+- A way home that takes time. Not taken for now: it needs a way to say that a running trip is heading home, and nothing can happen on it in this version.
+
+**Why this one:** It is the least that makes all ten rules true. Readiness is one number, so every rule is a visible push on it or on the four chances. Health and fatigue are the two things the player watches, and each has one job: health is what damage comes off, and fatigue decides how deep a blob can go. Because `carry_on` is its own function, the full version can replace it with the player's choice.
+
+**Known limits:**
+- The numbers below are starting points to tune in the sandbox. Leo has not agreed them, and they are not the config defaults until he has.
+- They assume a founder has about 10 in each base stat and hidden stats from 0 to 10, as the engine's tests do. If `config.blobs` settles on another scale, the recommended levels, `damage`, `fatigue`, `start_value` and the weights change with it.
+- Only tiredness turns a blob back, so a blob with plenty of Stamina walks into a checkpoint it is too weak for. Whether tuning alone keeps that fair is the first thing to check in the sandbox.
+- Health does not grow on expeditions, because no checkpoint tests it. Not discussed with the team.
+- The order of hazards in the Whispering Woods, Physical damage resistance at checkpoint 2 and Evasion at checkpoint 3, is a first choice. It is one line of config.
+- The Sunscorch Desert has the same shape of config and placeholder values only.
+- How a wild blob is made is not settled. Until it is, the wild mate curve starts at 0, so no trip ends in a wild mate.
+- The love bonus to luck is the `luck` of the blob's level in `config.love.level_effects`.
+
+**Suggested starting values for `config.expeditions`.** A curve is written the way it is stored.
+
+Biomes:
+
+| Key | Whispering Woods | Sunscorch Desert (placeholder) |
+|---|---|---|
+| `fatigue_rate` | 1.0 | 1.5 |
+| Checkpoint 1 `recommended` | strength 10, speed 10 | strength 18 |
+| Checkpoint 1 `damage`, `travel_seconds`, `fatigue` | 3, 10800, 3 | 5, 14400, 3 |
+| Checkpoint 2 `recommended` | strength 13, speed 13, physical_resistance 5 | strength 24, heat_resistance 8 |
+| Checkpoint 2 `damage`, `travel_seconds`, `fatigue` | 4, 14400, 4 | 7, 21600, 4 |
+| Checkpoint 3 `recommended` | strength 18, speed 18, physical_resistance 9, evasion 6 | strength 32, heat_resistance 14, poison_resistance 10 |
+| Checkpoint 3 `damage`, `travel_seconds`, `fatigue` | 5, 21600, 6 | 9, 28800, 6 |
+
+Everything else:
+
+| Key | Starting value | What it gives |
+|---|---|---|
+| `rest_seconds` | 7200 | Two game hours at each checkpoint |
+| `readiness.ratio_cap` | 2.0 | A stat counts for at most twice its recommended level |
+| `readiness.hazard_weight` | 0.5 | A hazard counts half as much as a base stat |
+| `odds.death_curve` | `{"shape": "logistic", "y0": 0.6, "y1": 0.01, "midpoint": 0.6, "steepness": 10}` | About 2% for a blob that exactly meets the checkpoint, 8% at four fifths of it, 30% at three fifths |
+| `odds.rank_death_curve` | `{"shape": "linear", "x0": 0, "y0": 1.0, "x1": 6, "y1": 0.4}` | A Grandmaster dies 40% as often as a Rookie |
+| `odds.rank_relief_curve` | `{"shape": "linear", "x0": 0, "y0": 0.0, "x1": 6, "y1": 0.5}` | A Grandmaster makes up for half of a shortfall |
+| `odds.wild_mate_curve` | `{"shape": "linear", "x0": 0, "y0": 0.0, "x1": 1, "y1": 0.0}` | Never, until wild blobs are specified. Then try `{"shape": "logistic", "y0": 0.01, "y1": 0.08, "midpoint": 1.5, "steepness": 6}`: 1% for most blobs, up to 8% far above the checkpoint |
+| `odds.luck_weight` | 0.02 | The luckiest blob has a fifth less chance of dying and a fifth more of the two rare results |
+| `fatigue.hurt_curve` | `{"shape": "linear", "x0": 0.7, "y0": 0.0, "x1": 1.0, "y1": 0.4}` | Fatigue starts to hurt at 70% of the limit, Julian's idea. At the limit a blob is 40% worse |
+| `fatigue.rest_recovery_per_second` | 0.000014 | A tenth of the limit over one rest |
+| `fatigue.home_recovery_per_second` | 0.00005 | From the limit to fresh in under six game hours |
+| `damage.curve` | `{"shape": "logistic", "y0": 1.8, "y1": 0.2, "midpoint": 1.0, "steepness": 5}` | The checkpoint's `damage` for a blob that exactly meets it, nearly twice that far below, a fifth far above |
+| `damage.spread` | 0.25 | A quarter more or less |
+| `damage.evasion_curve` | `{"shape": "linear", "x0": 0.0, "y0": 0.0, "x1": 2.0, "y1": 0.6}` | A 30% chance to avoid the hit at the recommended Evasion |
+| `healing.per_second` | 0.0000023 | From nothing to full health in about five game days, so a hurt blob rarely arrives fresh (rule 7) |
+| `healing.regen_bonus` | 0.1 | Regen of 5 heals half as fast again |
+| `travel.speed_curve` | `{"shape": "exponential", "y0": 1.3, "y1": 0.5, "rate": 0.05}` | About the listed time at Speed 10, two thirds of it at Speed 30, never less than half |
+| `travel.spread` | 0.15 | |
+| `growth.curve` | `{"shape": "logistic", "y0": 0.08, "y1": 0.005, "midpoint": 1.0, "steepness": 6}` | About 4% of the recommended level for a stat that exactly meets it, 7% for one at three fifths, under 1% for one at one and a half times |
+| `growth.spread` | 0.3 | |
+| `growth.child_factor` | 1.5 | |
+| `breakthrough.curve` | `{"shape": "logistic", "y0": 0.12, "y1": 0.01, "midpoint": 1.3, "steepness": 8}` | About 11% for a Rookie that exactly meets the checkpoint, before Talent. 1% far above it |
+| `breakthrough.rank_curve` | `{"shape": "exponential", "y0": 1.0, "y1": 0.1, "rate": 0.5}` | Under a third as likely for a Hardened blob as for a Rookie |
+| `breakthrough.talent_weight` | 0.1 | Talent of 5 makes a breakthrough half as likely again |
+| `breakthrough.jump_factor` | 4 | |
+| `evolved.gain_chance` | 0.5 | |
+| `evolved.start_value` | 3 | |
+| `evolved.regen_health_share` | 0.3 | Julian's idea: down to about 30% of its Health |
+| `evolved.regen_gain_chance` | 1.0 | Coming that close to death always gives Regen |
+| `stamina.per_checkpoint` | 0.4 | 1.2 for a full trip |
+| `stamina.exhausted_factor` | 0.25 | |
+
+With these values a founder with Stamina 10 reaches checkpoint 2 of the Whispering Woods and turns back there: 3 fatigue on the first stretch, 1 recovered at rest, 4 on the second, 1 recovered, and the third stretch would add 6 and take it past 10. A blob needs Stamina of about 11 to try checkpoint 3. At checkpoint 2 a founder (about 10 in each base stat, no evolved stats) is about 0.6 ready and has roughly a 28% chance of dying, so the Woods are meant to be grown into across generations.
+
+**The rule functions.** Every one is pure: blobs shaped as `blobs` stores them, the checkpoint from config, the config and a seeded `random.Random` in, plain values out. A function that takes `rng` makes the same number of draws whatever the blob. Durations are game seconds.
+
+`expeditions/curves.py`: `evaluate(curve, x)` reads `curve["shape"]` and returns the value at `x`.
+
+`expeditions/rules.py` (#55):
+
+| Function | Returns | Spec rule |
+|---|---|---|
+| `checkpoint_at(biome, number, config)` | the checkpoint definition for checkpoint `number` (1 to 3) | Section 12, checkpoints |
+| `readiness(blob, checkpoint, config)` | number. 1.0 means the blob exactly meets the recommended stats | 1, 2, 6, 8 |
+| `tiredness(blob, config)` | number from 0 to 1. 0 until fatigue starts to hurt | 5 |
+| `luck_push(blob, config)` | number. The blob's luck plus what its love level adds, times `luck_weight` | 4 |
+| `checkpoint_odds(blob, checkpoint, room, config)` | dict with the four Checkpoint result values as keys and their chances as values. The chances add up to 1 | 1 to 6 |
+| `roll_result(odds, rng)` | one Checkpoint result. One draw | 10 |
+| `checkpoint_damage(blob, checkpoint, config, rng)` | number, 0 or more. Two draws | 6, 7 |
+| `face_checkpoint(blob, checkpoint, room, config, rng)` | `{"result": ..., "damage": ...}`. Three draws | 1 to 7, 10 |
+| `stretch_fatigue(biome, number, config)` | number. The fatigue the stretch to checkpoint `number` adds | 5 |
+| `travel_seconds(blob, checkpoint, config, rng)` | number of game seconds. One draw | Section 4, Speed |
+| `heal(blob, seconds, config)` | the blob's new `health_now` | 7 |
+| `recover(blob, seconds, config)` | the blob's new `fatigue` | 5, and sections 5 and 6 |
+| `carry_on(blob, expedition, config)` | `True` to set off for the next checkpoint, `False` to turn back | 5 |
+
+`carry_on` is the one place that decides whether a blob goes on. The full version replaces this call with the player's choice. `rules.checkpoint_odds` calls `rewards.breakthrough_chance`, the only call between the two files.
+
+`expeditions/rewards.py` (#56):
+
+| Function | Returns | Spec rule |
+|---|---|---|
+| `breakthrough_chance(blob, ready, config)` | number from 0 to 1. The chance of a breakthrough for a blob that lives, before luck and fatigue | 2, 6, and section 10 |
+| `stat_growth(blob, checkpoint, config, rng, breakthrough=False)` | dict of stat key to amount gained | 1, 2, 8, 9 |
+| `next_rank(rank)` | the rank one above, or the same rank for a Grandmaster | Section 10 |
+| `new_evolved_stats(blob, checkpoint, damage, config, rng)` | dict of evolved stat key to the value it starts at. Empty for most checkpoints | 6, and section 4 for Regen |
+| `checkpoint_gains(blob, checkpoint, outcome, config, rng)` | `{"gains": {...}, "rank": ...}` | 1, 2, 6, 8, 9 |
+| `stamina_growth(blob, checkpoints_cleared, outcome, config)` | number | 5 |
+
+**Ground rules for the engine wiring.**
+
+- Rules read `stats_now`, with `stats_now.stamina` as the fatigue limit. Gains are added to `base` or `evolved` (the full-grown values), and the engine then brings `stats_now` up to date for the blob's age.
+- A function that rolls makes one draw per stat a checkpoint lists, whether the blob has that stat or not, so the draw count depends on the checkpoint and never on the blob. The rolls at a checkpoint use the generator of the world step in which the blob arrives.
+- While travelling, each step adds `stretch_fatigue * step game seconds / stretch game seconds`, never past the limit. Healing and recovery are worked out per step from the step's game seconds.
+- `room` is the Meadow's capacity minus its living blobs, counting those away. A wild mate needs `room` of at least 1; with none, its share goes to `grew`.
+- A blob that dies has `location` and `expedition_id` set to null. A trip that ends adds one `expedition_returned` event, and a death also adds a `died` event.
+- The engine may only insert `config`. It reads the stored config laid over its own defaults, so a database stored before these keys existed still gets them.
+
+**How the rules work out, in `rules.py`.**
+
+**`readiness`.** For each stat in `checkpoint["recommended"]`, the ratio is the blob's `stats_now` value over the recommended level, and never more than `readiness.ratio_cap`. A missing evolved stat gives a ratio of 0. Readiness is the weighted average of the ratios: a base stat has weight 1 and a hazard has weight `readiness.hazard_weight`.
+
+**`tiredness`.** `evaluate(fatigue.hurt_curve, blob["fatigue"] / blob["stats_now"]["stamina"])`, kept between 0 and 1.
+
+**`luck_push`.** `odds.luck_weight * (hidden.luck + love bonus)`. The love bonus is `config.love.level_effects[love_level].luck`.
+
+**`checkpoint_odds`.** In this order:
+
+1. `ready = readiness(...)`.
+2. Rank softens a shortfall (rule 3). If `ready < 1`: `ready += relief * (1 - ready)`, where `relief = evaluate(odds.rank_relief_curve, rank position)`.
+3. Fatigue (rule 5). `effective = ready * (1 - tiredness)`.
+4. Dying (rules 1, 2, 3, 4). `died = evaluate(odds.death_curve, effective) * evaluate(odds.rank_death_curve, rank position) * (1 - luck_push)`, kept between 0 and 1.
+5. The rest is shared among the blobs that live, `alive = 1 - died`:
+   - `breakthrough = alive * rewards.breakthrough_chance(blob, ready, config) * (1 - tiredness) * (1 + luck_push)`.
+   - `wild_mate = alive * evaluate(odds.wild_mate_curve, ready) * (1 - tiredness) * (1 + luck_push)`, and 0 when `room <= 0`.
+   - If the two together come to more than `alive`, both are scaled down to fit.
+   - `grew` is what is left.
+
+Steps 4 and 5 use different measures on purpose. Dying uses `effective`, so a tired blob dies more easily. Breakthrough and wild mate use `ready` from step 2, because a tired blob must not look like a blob that is being stretched.
+
+**`roll_result`.** One `rng.random()`, checked against the chances in the fixed order `died`, `breakthrough`, `wild_mate`, `grew`.
+
+**`checkpoint_damage`.** `checkpoint["damage"] * evaluate(damage.curve, effective)`, moved up or down by chance within `damage.spread`. `effective` is the same measure as in step 3 above. If the checkpoint recommends Evasion and the blob has it, the blob avoids all of it with the chance `evaluate(damage.evasion_curve, evasion / recommended evasion)`. Both draws are always made, in the order evasion, then spread.
+
+**`face_checkpoint`.** The one function the wiring calls on arrival. It makes the roll first and the damage draws second, always all three. If the roll says `died`, the damage is the blob's whole `health_now`. If the roll spares the blob and the damage is `health_now` or more, the result becomes `died` (rule 7). Otherwise the result is the roll's.
+
+**`stretch_fatigue`.** `checkpoint["fatigue"] * biomes[biome]["fatigue_rate"]`. The wiring adds it bit by bit over the stretch, using `stretch_started_at` and `next_change_at`, and never lets `fatigue` pass `stats_now.stamina`.
+
+**`travel_seconds`.** `checkpoint["travel_seconds"] * evaluate(travel.speed_curve, stats_now.speed)`, moved up or down by chance within `travel.spread`.
+
+**`heal`.** Adds `seconds * healing.per_second * stats_now.health * (1 + healing.regen_bonus * regen)`, with `regen` 0 for a blob without it. Never more than `stats_now.health`. The same function serves at home and away.
+
+**`recover`.** Takes away `seconds * rate * stats_now.stamina`, where the rate is `fatigue.home_recovery_per_second` when `location` is `home`, `fatigue.rest_recovery_per_second` when it is `resting`, and 0 when it is `travelling`. Never below 0.
+
+**`carry_on`.** Called when a rest ends, and only when `expedition["checkpoint"]` is below 3. Called also after checkpoint 3 only to say no: there is no rest after the last checkpoint, and the blob comes home at once. Returns `False` (turn back) when `blob["fatigue"] + stretch_fatigue(expedition["biome"], expedition["checkpoint"] + 1, config)` is `stats_now.stamina` or more. This is the one place that decides whether a blob goes on. The full version replaces this call with the player's choice and changes nothing else in the trip.
+
+**How the rewards work out, in `rewards.py`.**
+
+**`breakthrough_chance`.** `evaluate(breakthrough.curve, ready) * evaluate(breakthrough.rank_curve, rank position) * (1 + breakthrough.talent_weight * hidden.talent)`, kept between 0 and 1. Always 0 for a Grandmaster, and that share of the odds goes to `grew`. `ready` is passed in as a number, so this file needs nothing from `rules.py`.
+
+**`stat_growth`.** For each stat in `checkpoint["recommended"]` that the blob has: `recommended level * evaluate(growth.curve, stat / recommended level)`, moved up or down by chance within `growth.spread`. Times `growth.child_factor` when `life_stage` is `child`. Times `breakthrough.jump_factor` when `breakthrough` is true. One draw per stat in `recommended`, in the order of `BASE_STATS` then `EVOLVED_STATS` in `genes/table.py`, made even for a stat the blob lacks.
+
+**`new_evolved_stats`.** `blob` is the blob as it arrived, before the damage. For each hazard in `checkpoint["recommended"]` that the blob lacks: gained with the chance `evolved.gain_chance`. For Regen, if the blob lacks it: gained with the chance `evolved.regen_gain_chance` when `damage > 0` and `(health_now - damage) / stats_now.health` is `evolved.regen_health_share` or less. Each gained stat starts at `evolved.start_value`. One draw per evolved stat in `EVOLVED_STATS`, always all five, so the count never depends on the checkpoint.
+
+**`checkpoint_gains`.** The one function the wiring calls after `face_checkpoint`. `outcome` is the dict `face_checkpoint` returned.
+
+| Result | `gains` | `rank` |
+|---|---|---|
+| `died` | empty | unchanged |
+| `grew` | `stat_growth`, plus any `new_evolved_stats` | unchanged |
+| `breakthrough` | `stat_growth` with `breakthrough=True`, plus any `new_evolved_stats` | `next_rank` |
+| `wild_mate` | any `new_evolved_stats` only | unchanged |
+
+It makes every draw of `stat_growth` and `new_evolved_stats` whatever the result. The `gains` dict is what goes into the expedition's `log` entry.
+
+**`stamina_growth`.** Called once when a trip ends with the blob alive. `stamina.per_checkpoint * checkpoints_cleared`, times `stamina.exhausted_factor` when `outcome` is `turned_back`. A `wild_mate` trip counts in full, and the checkpoint where the mate was met counts as cleared. The result is added to `base.stamina` and stored in `expeditions.stamina_gain`. Here `outcome` is the trip's Outcome, a string.

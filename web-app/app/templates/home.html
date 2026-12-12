@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block stage_blobs %}{{ stage_blobs | default([]) | tojson }}{% endblock %}
+{% block content %}
+{% if world %}
+<p class="eyebrow">Your world</p>
+<h2>Your Meadow</h2>
+<ul class="blobs">
+  {% for blob in blobs %}
+  <li><strong>{{ blob.name }}</strong><span>{{ blob.life_stage }} · {{ blob.location }}</span></li>
+  {% else %}
+  <li>No living blobs.</li>
+  {% endfor %}
+</ul>
+{% elif waiting %}
+<p class="eyebrow">Almost there</p>
+<h2>Your world is being made</h2>
+<p class="muted">The founders will appear soon. Refresh the page in a moment.</p>
+{% else %}
+<p class="eyebrow">An empty Meadow</p>
+<h2>You have no world yet</h2>
+<form method="post" action="{{ url_for('world.new_world') }}">
+  <button class="btn primary" type="submit">Start a world</button>
+</form>
+{% endif %}
+{% endblock %}

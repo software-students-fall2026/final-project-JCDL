@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-09T19:22:42+00:00",
+  "branches": [
+    "leo-setup-transcripts"
+  ],
+  "tool": "claude",
+  "session_id": "a88f0173-7506-4a11-be8b-7f761446cfa3",
+  "git_user_name": "Leonid2004",
+  "git_user_email": "leophilo7@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
+  "last_saved": "2026-12-09T19:29:20+00:00",
+  "last_event": "SessionEnd",
+  "source_file": "a88f0173-7506-4a11-be8b-7f761446cfa3.jsonl",
+  "source_sha256": "8e05402d4606ee2d3cba97e70adb12bb453bbc4c5d7b0ac1f6b4c18d91e35a59",
+  "copy": {
+    "records": 330,
+    "skipped": 114,
+    "shortened": 12,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 4
+}

@@ -1,0 +1,62 @@
+name: Agent task
+description: One piece of work for a teammate and their agent.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Rules for tasks are in [docs/workflow.md](https://github.com/software-students-fall2026/final-project-JCDL/blob/main/docs/workflow.md).
+        Leave the assignee empty for a Backlog idea. Assign yourself if you are starting now.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What this task achieves, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Definition of done
+      description: A checklist. The task is finished when every box can be ticked.
+      placeholder: "- [ ] ..."
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Files and folders it will touch
+      description: One path per line. Other agents search this to avoid working on the same files.
+      placeholder: web-app/app.py
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Tests to add
+      description: The behaviour the new tests must prove. Leave empty if there is nothing to test.
+  - type: input
+    id: depends
+    attributes:
+      label: Depends on
+      description: Issues that must merge first.
+      placeholder: "#12, or none"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Set the same Area on the board card.
+      options:
+        - web-app
+        - engine
+        - database
+        - devops
+        - docs
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What this task must not change.
