@@ -13,6 +13,7 @@ import pandas as pd
 import streamlit as st
 
 from expedition_page import expedition_tab
+from time_page import time_tab
 from lab import compare as comparing
 from lab import formulas
 from lab import model as models
@@ -380,26 +381,29 @@ def main():
         path = models.save(model)
         design_box.success(f"Saved to {path.name}")
 
-    design, run, versus, engine, library = st.tabs(
+    tabs = st.tabs(
         [
             "1 · Design",
             "2 · Run",
             "3 · Compare",
             "Expeditions (engine)",
+            "Time",
             "Formula library",
         ]
     )
-    with design:
+    with tabs[0]:
         st.markdown(model.get("description", ""))
         for number, item in enumerate(model["steps"], start=1):
             step_card(number, item, model, values)
-    with run:
+    with tabs[1]:
         run_section(model, values, seed, times)
-    with versus:
+    with tabs[2]:
         compare_tab(model, values, seed, times)
-    with engine:
+    with tabs[3]:
         expedition_tab(seed, times)
-    with library:
+    with tabs[4]:
+        time_tab(seed)
+    with tabs[5]:
         library_tab()
 
 

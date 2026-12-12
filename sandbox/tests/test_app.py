@@ -94,3 +94,24 @@ def test_pinning_makes_the_change_the_new_baseline():
     page.run()
     assert not page.exception
     assert any("Biggest change" in item.value for item in page.markdown)
+
+
+def test_the_time_tab_runs_and_warns_on_too_many_steps():
+    page = _page()
+    labels = [tab.label for tab in page.tabs]
+    assert "Time" in labels
+    assert any("Lifespan" in item.value for item in page.caption)
+    page.number_input(key="time-speed").set_value(300.0)
+    page.number_input(key="time-days").set_value(30.0)
+    page.run()
+    assert not page.exception
+    assert any("engine steps" in item.value for item in page.warning)
+
+
+def test_the_time_tab_counts_the_cap_in_game_time():
+    page = _page()
+    page.selectbox(key="time-mode").set_value("game")
+    page.number_input(key="time-speed").set_value(300.0)
+    page.number_input(key="time-days").set_value(0.5)
+    page.run()
+    assert not page.exception

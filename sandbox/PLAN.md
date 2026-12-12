@@ -72,6 +72,8 @@ Phase 2 (engine adapters) is now started on top of this:
 
 Because the engine reads every curve's shape from config (question 1 in section 8), the engine tab can swap shapes on the real rules, so phase 1's design model of a checkpoint is no longer needed. Parity tests are not needed either while the engine tab runs the real code.
 
+Phase 5 (time and speed, #70) is started too: `adapters/world.py` and `time_page.py`. The clock, founders, breeding and inheritance are the engine's real code. Ageing, death of old age and how pairs form are the sandbox's stand-in until the engine has tick steps for them, and stats do not rise and fall with age yet.
+
 ## 5. The design model format
 
 ```json
