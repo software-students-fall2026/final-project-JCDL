@@ -154,9 +154,168 @@ DEFAULT_CONFIG = {
             "expand_meadow": {"first": 3, "step": 2},
         },
     },
-    # Provisional in the contract. Filled in by the expedition issues
-    # (#54 to #56).
-    "expeditions": {},
+    # The simple expedition model (ai/decisions.md). Starting points to tune
+    # in the sandbox; Leo has not agreed them. The desert is a placeholder.
+    "expeditions": {
+        "biomes": {
+            "whispering_woods": {
+                "fatigue_rate": 1.0,
+                "checkpoints": [
+                    {
+                        "recommended": {"strength": 10, "speed": 10},
+                        "damage": 3,
+                        "travel_seconds": 3 * HOUR,
+                        "fatigue": 3,
+                    },
+                    {
+                        "recommended": {
+                            "strength": 13,
+                            "speed": 13,
+                            "physical_resistance": 5,
+                        },
+                        "damage": 4,
+                        "travel_seconds": 4 * HOUR,
+                        "fatigue": 4,
+                    },
+                    {
+                        "recommended": {
+                            "strength": 18,
+                            "speed": 18,
+                            "physical_resistance": 9,
+                            "evasion": 6,
+                        },
+                        "damage": 5,
+                        "travel_seconds": 6 * HOUR,
+                        "fatigue": 6,
+                    },
+                ],
+            },
+            "sunscorch_desert": {
+                "fatigue_rate": 1.5,
+                "checkpoints": [
+                    {
+                        "recommended": {"strength": 18},
+                        "damage": 5,
+                        "travel_seconds": 4 * HOUR,
+                        "fatigue": 3,
+                    },
+                    {
+                        "recommended": {"strength": 24, "heat_resistance": 8},
+                        "damage": 7,
+                        "travel_seconds": 6 * HOUR,
+                        "fatigue": 4,
+                    },
+                    {
+                        "recommended": {
+                            "strength": 32,
+                            "heat_resistance": 14,
+                            "poison_resistance": 10,
+                        },
+                        "damage": 9,
+                        "travel_seconds": 8 * HOUR,
+                        "fatigue": 6,
+                    },
+                ],
+            },
+        },
+        "rest_seconds": 2 * HOUR,
+        "readiness": {"ratio_cap": 2.0, "hazard_weight": 0.5},
+        "odds": {
+            "death_curve": {
+                "shape": "logistic",
+                "y0": 0.6,
+                "y1": 0.01,
+                "midpoint": 0.6,
+                "steepness": 10,
+            },
+            "rank_death_curve": {
+                "shape": "linear",
+                "x0": 0,
+                "y0": 1.0,
+                "x1": 6,
+                "y1": 0.4,
+            },
+            "rank_relief_curve": {
+                "shape": "linear",
+                "x0": 0,
+                "y0": 0.0,
+                "x1": 6,
+                "y1": 0.5,
+            },
+            # No wild mates until wild blobs are specified (ai/decisions.md).
+            "wild_mate_curve": {
+                "shape": "linear",
+                "x0": 0,
+                "y0": 0.0,
+                "x1": 1,
+                "y1": 0.0,
+            },
+            "luck_weight": 0.02,
+        },
+        "fatigue": {
+            "hurt_curve": {
+                "shape": "linear",
+                "x0": 0.7,
+                "y0": 0.0,
+                "x1": 1.0,
+                "y1": 0.4,
+            },
+            "rest_recovery_per_second": 0.000014,
+            "home_recovery_per_second": 0.00005,
+        },
+        "damage": {
+            "curve": {
+                "shape": "logistic",
+                "y0": 1.8,
+                "y1": 0.2,
+                "midpoint": 1.0,
+                "steepness": 5,
+            },
+            "spread": 0.25,
+            "evasion_curve": {
+                "shape": "linear",
+                "x0": 0.0,
+                "y0": 0.0,
+                "x1": 2.0,
+                "y1": 0.6,
+            },
+        },
+        "healing": {"per_second": 0.0000023, "regen_bonus": 0.1},
+        "travel": {
+            "speed_curve": {"shape": "exponential", "y0": 1.3, "y1": 0.5, "rate": 0.05},
+            "spread": 0.15,
+        },
+        "growth": {
+            "curve": {
+                "shape": "logistic",
+                "y0": 0.08,
+                "y1": 0.005,
+                "midpoint": 1.0,
+                "steepness": 6,
+            },
+            "spread": 0.3,
+            "child_factor": 1.5,
+        },
+        "breakthrough": {
+            "curve": {
+                "shape": "logistic",
+                "y0": 0.12,
+                "y1": 0.01,
+                "midpoint": 1.3,
+                "steepness": 8,
+            },
+            "rank_curve": {"shape": "exponential", "y0": 1.0, "y1": 0.1, "rate": 0.5},
+            "talent_weight": 0.1,
+            "jump_factor": 4,
+        },
+        "evolved": {
+            "gain_chance": 0.5,
+            "start_value": 3,
+            "regen_health_share": 0.3,
+            "regen_gain_chance": 1.0,
+        },
+        "stamina": {"per_checkpoint": 0.4, "exhausted_factor": 0.25},
+    },
 }
 
 
