@@ -140,3 +140,17 @@
 **Why this one:** The stored genes now match what the agreed design draws, so the web app can draw a blob and the engine can pass its look on.
 
 **Known limits:** One teammate agreed that the spec can change when the reason is explained. The list of new genes has not been discussed with the whole team yet. The design does not draw `pattern` or `sheen`, and whether they should be removed is asked in the pull request. The ranges above are recorded only here until the `config` defaults are agreed.
+
+## 2026-12-11: A personal checker subagent, named by owner and role (Leo)
+
+**Decided:** `.claude/agents/leo-checker.md` defines a subagent that checks a finished change against `docs/game-spec.md`, `docs/data-contract.md`, its issue and `CLAUDE.md` before a pull request is opened. It is Leo's, and anyone on the team may use it by asking for it by name. It runs only when asked for, reports at most five findings, and never edits, commits, pushes, approves or merges. A teammate who adds a subagent names it the same way: their name, then the role.
+
+**Problem:** The agent that wrote a change checks it against its own understanding, so it misses the places where that understanding differs from the spec or the contract. A checker that has not seen the conversation reads the change the way a reviewer will. A teammate's review of pull request #28 found a conflict with the spec that this kind of check would have caught earlier.
+
+**Options considered:**
+- Keep the subagent only on my own PC. Rejected: the report has to link to each agent's definition file, and teammates could not see or use it.
+- Let it start automatically for every teammate. Rejected: a teammate's agent would run it without being asked.
+
+**Why this one:** It reports only real mismatches and tests that prove nothing, and leaves style to `black` and `pylint`, so its output is short enough to read in full. The owner's name in the file name shows whose strictness it has and keeps teammates' subagents from colliding.
+
+**Known limits:** Its tool list includes Bash, so "never edits" is a written instruction, not something the tool list enforces. `.claude/settings.json` is unchanged. It does not replace the teammate review that `main` requires. The naming pattern is a suggestion until the team agrees to it.
