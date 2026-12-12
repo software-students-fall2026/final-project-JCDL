@@ -232,12 +232,48 @@ The simple view is the minimum. The map view is built if time allows. Either way
 
 Health is never tested. It is what damage comes off.
 
+**Checkpoints.** Each checkpoint tests some of its biome's stats and recommends a level for each one. The first checkpoint of a biome tests base stats only. Deeper checkpoints add the biome's hazards, so a blob meets its first hazard at the second checkpoint and gains evolved stats as it goes further. A hazard is an evolved stat that a checkpoint tests. The recommended levels rise with each checkpoint. They are recommendations, not requirements: any blob may try.
+
+| Biome | Checkpoint 1 | Checkpoint 2 adds | Checkpoint 3 adds |
+|---|---|---|---|
+| Whispering Woods | Strength, Speed | Physical damage resistance | Evasion |
+
+The Sunscorch Desert follows the same pattern: Strength first, then Heat resistance, then Poison resistance.
+
+A blob has **cleared** a checkpoint when it has faced it and lived.
+
+**The trip.** The player chooses only the blob and the biome. The blob then runs the trip on its own:
+
+1. It sets off from home towards the first checkpoint.
+2. It travels. Travelling takes time, and less for a faster blob. Fatigue builds on the way.
+3. It arrives and faces the checkpoint. What happens is decided there and then, and the player can see it at once.
+4. If it died or found a wild mate, the trip is over.
+5. If that was the last checkpoint, it does not rest: it comes home at once.
+6. Otherwise it rests at the checkpoint for a while, and then either carries on to the next checkpoint or turns back.
+
+A blob carries on for as long as it has the strength for the next stretch. It does not judge the danger ahead. The player cannot call it back and does not choose how far it goes.
+
 **What can happen at a checkpoint.** Exactly one of these:
 
 - **Dies.** The blob is gone for good.
 - **Grows.** Some of the blob's stats rise a little. This is the common result.
-- **Breakthrough.** A big jump in stats, and one rank higher. Uncommon, and rarer at each rank. The blob carries on afterwards.
+- **Breakthrough.** A big jump in stats, and one rank higher. Uncommon, and rarer at each rank. The blob carries on afterwards. A Grandmaster has no rank left to reach, so it cannot have one.
 - **Wild mate.** The blob meets a wild blob, which comes home with it and joins the world, carrying new genes and perhaps evolved stats. The rarest. It cannot happen while the Meadow is full.
+
+**One roll.** The result comes from a single roll. The blob's stats are compared with the checkpoint's recommended levels, which gives one measure of how ready the blob is for that checkpoint. An evolved stat the blob does not have counts as none at all. That measure sets the chance of each of the four results. Rank, luck, love and fatigue then shift those chances, as the ten rules below describe.
+
+**Damage.** A blob that lives through the roll still takes damage, which comes off its current health. The less ready the blob was, the more damage it takes. If that damage brings its health to nothing, it dies after all, whatever the roll said. At a checkpoint that tests Evasion, a blob with Evasion has a chance to avoid the damage completely.
+
+**Health on a trip.** A blob heals slowly all the time: while travelling, while resting and at home. A blob with Regen heals faster. Damage is never undone in any other way, so it carries over from one checkpoint to the next.
+
+**Fatigue on a trip.**
+
+- Each stretch between checkpoints adds fatigue. Later stretches add more, and every stretch adds more in a harsher biome.
+- Fatigue can never be more than the blob's limit, which is its Stamina.
+- Below a certain share of that limit, fatigue does nothing. Above it, the blob is tired: it is more likely to die, takes more damage, and is less likely to have a breakthrough or find a wild mate. The nearer the limit, the worse.
+- Resting at a checkpoint takes a little fatigue away. Being at home takes it away quickly.
+- When its rest is over, a blob turns back if the next stretch would bring it to its limit. So Stamina decides how deep a blob can go.
+- A blob that is sent out while it is still tired starts its trip with the fatigue it has.
 
 **How a trip ends.** In one of four ways:
 
@@ -246,15 +282,26 @@ Health is never tested. It is what damage comes off.
 - The blob **turns back** exhausted and comes home early.
 - The blob **comes home** after its last checkpoint.
 
-A blob that comes home keeps everything it gained on the way.
+A blob that comes home keeps everything it gained on the way. In this version the way home is not played out: when a trip ends, the blob is at home.
 
-**What shapes the result.** Each checkpoint recommends a level for the stats it tests. These are recommendations, not requirements: any blob may try. The ten rules below say which way each thing pushes the result. How strongly, and how they combine, is not settled. That is discussed in [ideas/expeditions.md](ideas/expeditions.md).
+**What a blob gains.**
+
+- **Growth.** A blob that grows gains a little in each stat the checkpoint tested, as long as it has that stat. It gains most in the stats where it was furthest below the recommended level, and next to nothing in those where it was far above. A child gains more.
+- **Breakthrough.** The same gains, several times larger, and one rank higher.
+- **Wild mate.** The wild blob is the gain. The blob's stats do not grow at that checkpoint.
+- **A new evolved stat.** A blob that lives through a checkpoint with a hazard, without having that hazard's evolved stat, has a chance to gain the stat. It starts low and can grow from then on.
+- **Regen.** A blob that a checkpoint leaves close to death, and that lives, has a chance to gain Regen, if it does not have it yet.
+- **Stamina.** Stamina is not tested by any checkpoint. It grows when the trip ends and the blob is home again. The more checkpoints the blob cleared, the more it grows. A trip that ended with the blob turning back grows it only slightly.
+
+Health does not grow on expeditions.
+
+**What shapes the result.** The ten rules below say which way each thing pushes the result. How strongly each one pushes is tuning: every strength, threshold and chance is a number in the config, described in [data-contract.md](data-contract.md).
 
 1. **Stats too low.** A blob below a checkpoint's recommended stats is more likely to die there. If it survives, it is more likely to grow in the stats it was missing.
 2. **Stats too high.** A blob far above the recommended stats is very unlikely to die and learns little. It rarely has a breakthrough, but it is more likely to wander off and find a wild mate.
 3. **Rank.** A higher rank lowers the chance of dying everywhere, and softens the penalty for being below the recommended stats.
 4. **Luck.** A lucky blob gets a small push toward every good outcome. Love adds a little more for as long as it lasts.
-5. **Fatigue.** Fatigue builds with every stretch between checkpoints, and faster in a harsher biome. Past a certain point a tired blob does worse and dies more easily. A blob that reaches its limit, set by its Stamina, turns back. A long trip grows Stamina. A trip that ends in exhaustion grows it only slightly.
+5. **Fatigue.** Fatigue builds with every stretch between checkpoints, and faster in a harsher biome. Past a certain point a tired blob does worse and dies more easily. A blob that would reach its limit, set by its Stamina, on the next stretch turns back. A long trip grows Stamina. A trip that ends in exhaustion grows it only slightly.
 6. **Evolved and hidden stats.** An evolved stat matters only at a checkpoint that has its hazard. A blob without that stat faces the hazard unprotected, and may gain the stat if it survives. Talent makes a breakthrough more likely.
 7. **Health carries over.** Damage taken at one checkpoint is still there at the next. A blob heals slowly the whole time, faster if it has Regen, but rarely enough to arrive fresh. A blob whose health runs out dies.
 8. **Age.** Children and elders go with the lower stats they have at that age, so they are at more risk. A child grows faster from a good trip.
@@ -265,6 +312,6 @@ A blob that comes home keeps everything it gained on the way.
 
 These are known gaps. Nothing here is to be built until it is settled and written into the sections above.
 
-- **Expeditions:** how the ten rules combine, how far a blob goes, and what each checkpoint tests. See [ideas/expeditions.md](ideas/expeditions.md).
+- **Expeditions:** the simple version is settled in section 12. The full version, the map view, and how a wild blob is made are not. See [ideas/expeditions.md](ideas/expeditions.md).
 - **Achievements:** whether to add more than the ones in section 11. Ideas are collected in [ideas/achievements.md](ideas/achievements.md).
 - **Friendships:** what makes one end, other than a death, and how many friends a blob can have.
