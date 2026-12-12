@@ -155,3 +155,41 @@
 **Why this one:** It reports only real mismatches and tests that prove nothing, and leaves style to `black` and `pylint`, so the report stays short: the five most serious in full and one line for each of the rest. The owner's name in the file name shows whose strictness it has and keeps teammates' subagents from colliding.
 
 **Known limits:** Its tool list includes Bash, so "never edits" is a written instruction, not something the tool list enforces. `.claude/settings.json` is unchanged. It does not replace the teammate review that `main` requires. The naming pattern is a suggestion until the team agrees to it.
+
+## 2026-12-12: A 2-second tick, and the world pauses after the cap on time away (Julian)
+
+**Decided:** The engine wakes every 2 seconds (`TICK_SECONDS=2`). The world keeps living in real time while the player is away, up to a cap of 2 days. Past the cap it pauses. When the player comes back, the engine moves every stored time that is waiting on the clock (`blobs.last_bred_at` and `expeditions.next_change_at`) forward by how long the world was paused, then carries on.
+
+**Problem:** A player's click only takes effect on the engine's next wake-up, so a 5-second tick made every click lag by up to 5 seconds. The cap on time away was settled, but not what happens when the player returns: the times stored in the database would all be days in the past, so every rest would be over and every checkpoint overdue at once.
+
+**Options considered:**
+- Keep a 5-second tick, or 5 seconds normally and 1 for the demo. Rejected: the tick does not set the game's pace, which is in `config`, so a short tick costs nothing and a second setting is one more thing to forget.
+- When the player returns, resume without shifting the stored times. Rejected: everything waiting fires in one burst.
+- No cap, so the whole break counts. Rejected: with a lifespan of about a week, a player who skips a week comes back to a dead bloodline.
+- Leave each world alone while its player is away and fast-forward it when they log in. Rejected: the player sees the same result, but it needs a loading screen and a "player arrived" signal between the services. Running live needs neither.
+
+**Why this one:** A player can close the game and come back to a world that really lived on, and a long break never kills a bloodline or causes a burst. Age is stored as a counter, so it needs no shift.
+
+**Known limits:** A click still waits for the next tick. The web app may show the expected result of a predictable click, such as giving love, straight away and replace it with the real one when the engine has handled it. Pages for clicks with a random result, such as sending an expedition, wait for the engine.
+
+## 2026-12-12: Starting values for the world's pace (Julian)
+
+**Decided:** These are the first values the engine writes into `config`. They are starting points to tune, not final balance.
+
+| Setting | Value |
+|---|---|
+| World speed | 1 (real time). 300 for a demo, where a week-long life passes in about 35 minutes |
+| Cap on time away | 2 days |
+| Lifespan | 7 days: childhood 1 day, adulthood 5 days, elder stage 1 day |
+| Breeding | At most 3 times in a life, with 12 hours' rest between |
+| Children per breeding | Up to 3, each with a 50% chance |
+| Starting Meadow capacity | 8: the four founders and room for four more |
+
+**Problem:** The engine has to create `config` with a value for every number before a world can be played (#36), and the spec deliberately leaves them out.
+
+**Options considered:**
+- Wait to agree every number in `config` first. Rejected: most of them can only be judged by playing or simulating, which needs a working engine.
+
+**Why this one:** The lifespan follows the team's plan of about a week, with a short childhood, a long adulthood and a short elder stage. Three breedings with 12 hours' rest fit easily into a 5-day adulthood. The breeding numbers match the ones Leo's tests use, and Leo's gene ranges and breeding odds stay as his code has them.
+
+**Known limits:** Numbers not in this table, such as love, friends, deity point prices and the founders' stats, are picked by whoever builds #36 and listed in that pull request. All of them are meant to be tuned in the sandbox (#70). Leo hasn't confirmed these values yet. #36 says he and Julian were to agree them, so his review of this pull request is that check.
