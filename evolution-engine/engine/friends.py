@@ -60,7 +60,8 @@ def _complete_one_sided(db, blobs):
     a new friendship the `befriended` event is lost. For a failed death the
     friendship is back as it was, and the next step's death ends it.
 
-    The blobs passed in are changed too, so the rolls that follow see it.
+    The blobs passed in are not changed. new_friendships skips a pair that
+    either blob lists, so a completed pair is not rolled for again.
     """
     by_id = {blob["_id"]: blob for blob in blobs}
     for blob in blobs:
@@ -71,7 +72,6 @@ def _complete_one_sided(db, blobs):
             db.blobs.update_one(
                 {"_id": friend_id}, {"$addToSet": {"friends": blob["_id"]}}
             )
-            friend["friends"].append(blob["_id"])
 
 
 @tick_step(order=30)

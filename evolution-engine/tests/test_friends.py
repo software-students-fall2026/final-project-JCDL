@@ -109,6 +109,13 @@ def test_blobs_that_are_friends_already_are_skipped():
     assert pairs == [(1, 3), (2, 3)]
 
 
+@pytest.mark.parametrize("first, second", [([2], []), ([], [1])])
+def test_a_pair_that_only_one_blob_lists_is_not_rolled_for(first, second):
+    """A friendship either blob lists counts, whichever of the two it is."""
+    blobs = [{"_id": 1, "friends": first}, {"_id": 2, "friends": second}]
+    assert not friends.new_friendships(blobs, 1.0, random.Random(1))
+
+
 def test_the_same_seed_gives_the_same_friendships():
     """The rolls come only from the generator passed in, in a fixed order."""
     blobs = [{"_id": number, "friends": []} for number in range(8)]
@@ -121,9 +128,9 @@ def test_the_same_seed_gives_the_same_friendships():
 
 
 def test_pairs_befriend_at_about_the_default_rate():
-    """Over many seeded game hours, about 5 in 100 pairs of strangers befriend."""
+    """Over many seeded game hours at a rate of 0.05, about 5 in 100 pairs befriend."""
     blobs = [{"_id": number, "friends": []} for number in range(8)]
-    chance = friends.befriend_chance(HOUR, DEFAULT_CONFIG)
+    chance = friends.befriend_chance(HOUR, _config(chance=0.05))
     made = sum(
         len(friends.new_friendships(blobs, chance, random.Random(seed)))
         for seed in range(500)
@@ -220,7 +227,8 @@ def test_a_step_that_covers_no_game_time_makes_no_friends(db):
     """Even at a rate of 1, no time means no chance."""
     first = _add(db)
     _add(db)
-    friends.make_friends(_step(db, game_seconds=0, config=_config(chance=0.99)))
+    assert friends.befriend_chance(0, _config(chance=1)) == 0
+    friends.make_friends(_step(db, game_seconds=0, config=_config(chance=1)))
     assert _friends(db, first) == []
     assert _events(db) == []
 
@@ -280,6 +288,34 @@ def test_a_crash_between_the_two_list_writes_is_repaired_without_news(db, monkey
     assert _events(db) == []
 
 
+def test_a_friendship_only_the_later_blob_lists_is_completed_without_news(db):
+    """The repair works whichever blob holds the entry, even at a rate of 1."""
+    first = _add(db)
+    second = _add(db, friends=[first])
+    friends.make_friends(_step(db))
+    assert (_friends(db, first), _friends(db, second)) == ([second], [first])
+    assert _events(db) == []
+
+
+def test_pairs_are_rolled_in_the_order_of_their_ids(db):
+    """The rolls follow the ids, not the order the database returns the blobs in.
+
+    Three blobs stored with their ids out of order must befriend exactly as
+    the same three taken in id order do, with the same seed.
+    """
+    ids = [ObjectId() for _ in range(3)]
+    for blob_id in (ids[2], ids[0], ids[1]):
+        _add(db, _id=blob_id)
+    in_order = [{"_id": blob_id, "friends": []} for blob_id in ids]
+    for seed in range(20):
+        db.blobs.update_many({}, {"$set": {"friends": []}})
+        db.events.delete_many({})
+        friends.make_friends(_step(db, config=_config(chance=0.5), seed=seed))
+        expected = friends.new_friendships(in_order, 0.5, random.Random(seed))
+        made = [tuple(blob_ids) for _, blob_ids, _ in _events(db)]
+        assert made == expected
+
+
 def test_a_one_sided_entry_for_a_dead_blob_is_not_completed(db):
     """The repair never writes a friendship with a dead blob."""
     dead = _add(db, alive=False, location=None)
@@ -326,7 +362,7 @@ def test_a_death_that_failed_half_way_adds_no_befriended_event(db, monkeypatch):
     ]
 
 
-def test_the_clock_gives_each_world_and_step_its_own_seeded_rolls(db, add_world):
+def test_run_by_the_clock_one_world_seed_gives_the_same_friendships(db, add_world):
     """Run by the clock, two worlds with one seed make the same friendships."""
     registry = Registry()
     registry.tick_step(order=30)(friends.make_friends)
