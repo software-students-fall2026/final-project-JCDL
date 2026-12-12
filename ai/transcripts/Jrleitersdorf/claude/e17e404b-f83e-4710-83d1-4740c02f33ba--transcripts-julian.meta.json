@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-10T05:17:07+00:00",
+  "branches": [
+    "transcripts-julian"
+  ],
+  "tool": "claude",
+  "session_id": "e17e404b-f83e-4710-83d1-4740c02f33ba",
+  "git_user_name": "Jrleitersdorf",
+  "git_user_email": "jrleitersdorf@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
+  "last_saved": "2026-12-10T06:18:20+00:00",
+  "last_event": "SessionEnd",
+  "source_file": "e17e404b-f83e-4710-83d1-4740c02f33ba.jsonl",
+  "source_sha256": "a265a126798538b49a505fdbeb70280df668e34e7d14cb9a9fdd0dccd81d7603",
+  "copy": {
+    "records": 77,
+    "skipped": 37,
+    "shortened": 14,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 3
+}
