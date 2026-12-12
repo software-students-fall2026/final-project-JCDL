@@ -407,7 +407,7 @@ Each checkpoint:
 | `stamina.per_checkpoint` | number | The Stamina a trip teaches for each checkpoint cleared |
 | `stamina.exhausted_factor` | number | Multiplies that when the trip ended with the blob turning back |
 
-How much love adds to luck is in the `love` group, with the rest of what each love level does.
+How much love adds to luck is the `luck` of the blob's love level in the `love` group (`love.level_effects`), with the rest of what each level does.
 
 **Curves.** A curve turns one number into another. It is stored as an object, and its `shape` says how to read the rest. Storing the shape lets the balance change from one kind of curve to another without changing code.
 

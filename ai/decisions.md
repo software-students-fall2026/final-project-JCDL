@@ -178,7 +178,7 @@
 - Health does not grow on expeditions, because no checkpoint tests it. Not discussed with the team.
 - The order of hazards in the Whispering Woods, Physical damage resistance at checkpoint 2 and Evasion at checkpoint 3, is a first choice. It is one line of config.
 - The Sunscorch Desert has the same shape of config and placeholder values only.
-- How a wild blob is made is not settled. Until it is, the wild mate curve can be set to 0.
+- How a wild blob is made is not settled. Until it is, the wild mate curve starts at 0, so no trip ends in a wild mate.
 - The love bonus to luck is the `luck` of the blob's level in `config.love.level_effects`.
 
 **Suggested starting values for `config.expeditions`.** A curve is written the way it is stored.
@@ -205,7 +205,7 @@ Everything else:
 | `odds.death_curve` | `{"shape": "logistic", "y0": 0.6, "y1": 0.01, "midpoint": 0.6, "steepness": 10}` | About 2% for a blob that exactly meets the checkpoint, 8% at four fifths of it, 30% at three fifths |
 | `odds.rank_death_curve` | `{"shape": "linear", "x0": 0, "y0": 1.0, "x1": 6, "y1": 0.4}` | A Grandmaster dies 40% as often as a Rookie |
 | `odds.rank_relief_curve` | `{"shape": "linear", "x0": 0, "y0": 0.0, "x1": 6, "y1": 0.5}` | A Grandmaster makes up for half of a shortfall |
-| `odds.wild_mate_curve` | `{"shape": "logistic", "y0": 0.01, "y1": 0.08, "midpoint": 1.5, "steepness": 6}` | 1% for most blobs, up to 8% far above the checkpoint |
+| `odds.wild_mate_curve` | `{"shape": "linear", "x0": 0, "y0": 0.0, "x1": 1, "y1": 0.0}` | Never, until wild blobs are specified. Then try `{"shape": "logistic", "y0": 0.01, "y1": 0.08, "midpoint": 1.5, "steepness": 6}`: 1% for most blobs, up to 8% far above the checkpoint |
 | `odds.luck_weight` | 0.02 | The luckiest blob has a fifth less chance of dying and a fifth more of the two rare results |
 | `fatigue.hurt_curve` | `{"shape": "linear", "x0": 0.7, "y0": 0.0, "x1": 1.0, "y1": 0.4}` | Fatigue starts to hurt at 70% of the limit, Julian's idea. At the limit a blob is 40% worse |
 | `fatigue.rest_recovery_per_second` | 0.000014 | A tenth of the limit over one rest |
@@ -213,7 +213,7 @@ Everything else:
 | `damage.curve` | `{"shape": "logistic", "y0": 1.8, "y1": 0.2, "midpoint": 1.0, "steepness": 5}` | The checkpoint's `damage` for a blob that exactly meets it, nearly twice that far below, a fifth far above |
 | `damage.spread` | 0.25 | A quarter more or less |
 | `damage.evasion_curve` | `{"shape": "linear", "x0": 0.0, "y0": 0.0, "x1": 2.0, "y1": 0.6}` | A 30% chance to avoid the hit at the recommended Evasion |
-| `healing.per_second` | 0.0000116 | From nothing to full health in one game day |
+| `healing.per_second` | 0.0000023 | From nothing to full health in about five game days, so a hurt blob rarely arrives fresh (rule 7) |
 | `healing.regen_bonus` | 0.1 | Regen of 5 heals half as fast again |
 | `travel.speed_curve` | `{"shape": "exponential", "y0": 1.3, "y1": 0.5, "rate": 0.05}` | About the listed time at Speed 10, two thirds of it at Speed 30, never less than half |
 | `travel.spread` | 0.15 | |
@@ -231,7 +231,7 @@ Everything else:
 | `stamina.per_checkpoint` | 0.4 | 1.2 for a full trip |
 | `stamina.exhausted_factor` | 0.25 | |
 
-With these values a founder with Stamina 10 reaches checkpoint 2 of the Whispering Woods and turns back there: 3 fatigue on the first stretch, 1 recovered at rest, 4 on the second, 1 recovered, and the third stretch would add 6 and take it past 10. A blob needs Stamina above 11 to try checkpoint 3.
+With these values a founder with Stamina 10 reaches checkpoint 2 of the Whispering Woods and turns back there: 3 fatigue on the first stretch, 1 recovered at rest, 4 on the second, 1 recovered, and the third stretch would add 6 and take it past 10. A blob needs Stamina of about 11 to try checkpoint 3. At checkpoint 2 a founder (about 10 in each base stat, no evolved stats) is about 0.6 ready and has roughly a 28% chance of dying, so the Woods are meant to be grown into across generations.
 
 **The rule functions.** Every one is pure: blobs shaped as `blobs` stores them, the checkpoint from config, the config and a seeded `random.Random` in, plain values out. A function that takes `rng` makes the same number of draws whatever the blob. Durations are game seconds.
 
@@ -267,3 +267,71 @@ With these values a founder with Stamina 10 reaches checkpoint 2 of the Whisperi
 | `new_evolved_stats(blob, checkpoint, damage, config, rng)` | dict of evolved stat key to the value it starts at. Empty for most checkpoints | 6, and section 4 for Regen |
 | `checkpoint_gains(blob, checkpoint, outcome, config, rng)` | `{"gains": {...}, "rank": ...}` | 1, 2, 6, 8, 9 |
 | `stamina_growth(blob, checkpoints_cleared, outcome, config)` | number | 5 |
+
+**Ground rules for the engine wiring.**
+
+- Rules read `stats_now`, with `stats_now.stamina` as the fatigue limit. Gains are added to `base` or `evolved` (the full-grown values), and the engine then brings `stats_now` up to date for the blob's age.
+- A function that rolls makes one draw per stat a checkpoint lists, whether the blob has that stat or not, so the draw count depends on the checkpoint and never on the blob. The rolls at a checkpoint use the generator of the world step in which the blob arrives.
+- While travelling, each step adds `stretch_fatigue * step game seconds / stretch game seconds`, never past the limit. Healing and recovery are worked out per step from the step's game seconds.
+- `room` is the Meadow's capacity minus its living blobs, counting those away. A wild mate needs `room` of at least 1; with none, its share goes to `grew`.
+- A blob that dies has `location` and `expedition_id` set to null. A trip that ends adds one `expedition_returned` event, and a death also adds a `died` event.
+- The engine may only insert `config`. It reads the stored config laid over its own defaults, so a database stored before these keys existed still gets them.
+
+**How the rules work out, in `rules.py`.**
+
+**`readiness`.** For each stat in `checkpoint["recommended"]`, the ratio is the blob's `stats_now` value over the recommended level, and never more than `readiness.ratio_cap`. A missing evolved stat gives a ratio of 0. Readiness is the weighted average of the ratios: a base stat has weight 1 and a hazard has weight `readiness.hazard_weight`.
+
+**`tiredness`.** `evaluate(fatigue.hurt_curve, blob["fatigue"] / blob["stats_now"]["stamina"])`, kept between 0 and 1.
+
+**`luck_push`.** `odds.luck_weight * (hidden.luck + love bonus)`. The love bonus is `config.love.level_effects[love_level].luck`.
+
+**`checkpoint_odds`.** In this order:
+
+1. `ready = readiness(...)`.
+2. Rank softens a shortfall (rule 3). If `ready < 1`: `ready += relief * (1 - ready)`, where `relief = evaluate(odds.rank_relief_curve, rank position)`.
+3. Fatigue (rule 5). `effective = ready * (1 - tiredness)`.
+4. Dying (rules 1, 2, 3, 4). `died = evaluate(odds.death_curve, effective) * evaluate(odds.rank_death_curve, rank position) * (1 - luck_push)`, kept between 0 and 1.
+5. The rest is shared among the blobs that live, `alive = 1 - died`:
+   - `breakthrough = alive * rewards.breakthrough_chance(blob, ready, config) * (1 - tiredness) * (1 + luck_push)`.
+   - `wild_mate = alive * evaluate(odds.wild_mate_curve, ready) * (1 - tiredness) * (1 + luck_push)`, and 0 when `room <= 0`.
+   - If the two together come to more than `alive`, both are scaled down to fit.
+   - `grew` is what is left.
+
+Steps 4 and 5 use different measures on purpose. Dying uses `effective`, so a tired blob dies more easily. Breakthrough and wild mate use `ready` from step 2, because a tired blob must not look like a blob that is being stretched.
+
+**`roll_result`.** One `rng.random()`, checked against the chances in the fixed order `died`, `breakthrough`, `wild_mate`, `grew`.
+
+**`checkpoint_damage`.** `checkpoint["damage"] * evaluate(damage.curve, effective)`, moved up or down by chance within `damage.spread`. `effective` is the same measure as in step 3 above. If the checkpoint recommends Evasion and the blob has it, the blob avoids all of it with the chance `evaluate(damage.evasion_curve, evasion / recommended evasion)`. Both draws are always made, in the order evasion, then spread.
+
+**`face_checkpoint`.** The one function the wiring calls on arrival. It makes the roll first and the damage draws second, always all three. If the roll says `died`, the damage is the blob's whole `health_now`. If the roll spares the blob and the damage is `health_now` or more, the result becomes `died` (rule 7). Otherwise the result is the roll's.
+
+**`stretch_fatigue`.** `checkpoint["fatigue"] * biomes[biome]["fatigue_rate"]`. The wiring adds it bit by bit over the stretch, using `stretch_started_at` and `next_change_at`, and never lets `fatigue` pass `stats_now.stamina`.
+
+**`travel_seconds`.** `checkpoint["travel_seconds"] * evaluate(travel.speed_curve, stats_now.speed)`, moved up or down by chance within `travel.spread`.
+
+**`heal`.** Adds `seconds * healing.per_second * stats_now.health * (1 + healing.regen_bonus * regen)`, with `regen` 0 for a blob without it. Never more than `stats_now.health`. The same function serves at home and away.
+
+**`recover`.** Takes away `seconds * rate * stats_now.stamina`, where the rate is `fatigue.home_recovery_per_second` when `location` is `home`, `fatigue.rest_recovery_per_second` when it is `resting`, and 0 when it is `travelling`. Never below 0.
+
+**`carry_on`.** Called when a rest ends, and only when `expedition["checkpoint"]` is below 3. Called also after checkpoint 3 only to say no: there is no rest after the last checkpoint, and the blob comes home at once. Returns `False` (turn back) when `blob["fatigue"] + stretch_fatigue(expedition["biome"], expedition["checkpoint"] + 1, config)` is `stats_now.stamina` or more. This is the one place that decides whether a blob goes on. The full version replaces this call with the player's choice and changes nothing else in the trip.
+
+**How the rewards work out, in `rewards.py`.**
+
+**`breakthrough_chance`.** `evaluate(breakthrough.curve, ready) * evaluate(breakthrough.rank_curve, rank position) * (1 + breakthrough.talent_weight * hidden.talent)`, kept between 0 and 1. Always 0 for a Grandmaster, and that share of the odds goes to `grew`. `ready` is passed in as a number, so this file needs nothing from `rules.py`.
+
+**`stat_growth`.** For each stat in `checkpoint["recommended"]` that the blob has: `recommended level * evaluate(growth.curve, stat / recommended level)`, moved up or down by chance within `growth.spread`. Times `growth.child_factor` when `life_stage` is `child`. Times `breakthrough.jump_factor` when `breakthrough` is true. One draw per stat in `recommended`, in the order of `BASE_STATS` then `EVOLVED_STATS` in `genes/table.py`, made even for a stat the blob lacks.
+
+**`new_evolved_stats`.** `blob` is the blob as it arrived, before the damage. For each hazard in `checkpoint["recommended"]` that the blob lacks: gained with the chance `evolved.gain_chance`. For Regen, if the blob lacks it: gained with the chance `evolved.regen_gain_chance` when `damage > 0` and `(health_now - damage) / stats_now.health` is `evolved.regen_health_share` or less. Each gained stat starts at `evolved.start_value`. One draw per evolved stat in `EVOLVED_STATS`, always all five, so the count never depends on the checkpoint.
+
+**`checkpoint_gains`.** The one function the wiring calls after `face_checkpoint`. `outcome` is the dict `face_checkpoint` returned.
+
+| Result | `gains` | `rank` |
+|---|---|---|
+| `died` | empty | unchanged |
+| `grew` | `stat_growth`, plus any `new_evolved_stats` | unchanged |
+| `breakthrough` | `stat_growth` with `breakthrough=True`, plus any `new_evolved_stats` | `next_rank` |
+| `wild_mate` | any `new_evolved_stats` only | unchanged |
+
+It makes every draw of `stat_growth` and `new_evolved_stats` whatever the result. The `gains` dict is what goes into the expedition's `log` entry.
+
+**`stamina_growth`.** Called once when a trip ends with the blob alive. `stamina.per_checkpoint * checkpoints_cleared`, times `stamina.exhausted_factor` when `outcome` is `turned_back`. A `wild_mate` trip counts in full, and the checkpoint where the mate was met counts as cleared. The result is added to `base.stamina` and stored in `expeditions.stamina_gain`. Here `outcome` is the trip's Outcome, a string.
