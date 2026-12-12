@@ -8,9 +8,9 @@ one tick failed. It logs the error and tries again on the next wake-up.
 
 import logging
 import time
-from typing import NamedTuple
 
 from engine.actions import handle_pending
+from engine.clock import advance_world
 from engine.config import load_config
 from engine.registry import REGISTRY
 from engine.timeutil import utc_now
@@ -18,31 +18,17 @@ from engine.timeutil import utc_now
 LOG = logging.getLogger(__name__)
 
 
-class StepContext(NamedTuple):
-    """What a tick step gets for one world."""
-
-    db: object
-    world: dict
-    now: object
-    config: dict
-
-
 def advance_worlds(db, now, config, registry):
-    """Run every tick step once for every active world. Returns how many worlds.
+    """Move every active world's clock forward. Returns how many worlds.
 
-    A step that fails is logged and skipped for that world only, so one broken
-    world or step never stops the others. Each step reads the world fresh, so
-    it sees what the steps before it changed.
+    A world that fails is logged and skipped, so it never stops the others.
     """
-    steps = registry.steps()
     count = 0
-    for world_id in db.worlds.distinct("_id", {"status": "active"}):
-        for step in steps:
-            world = db.worlds.find_one({"_id": world_id})
-            try:
-                step.run(StepContext(db, world, now, config))
-            except Exception:  # pylint: disable=broad-exception-caught
-                LOG.exception("Step %s failed for world %s", step.name, world_id)
+    for world in db.worlds.find({"status": "active"}):
+        try:
+            advance_world(db, world, now, config, registry)
+        except Exception:  # pylint: disable=broad-exception-caught
+            LOG.exception("World %s failed to move forward", world["_id"])
         count += 1
     return count
 

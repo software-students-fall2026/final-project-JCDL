@@ -1,0 +1,151 @@
+"""Each world's clock (data contract, `worlds.last_tick_at` and `step`).
+
+On every wake-up the engine moves each active world from `last_tick_at`
+towards now, one step at a time, and runs every registered tick step for
+each step. Game time is real time multiplied by `config.time.speed`.
+
+The long-break rule (ai/decisions.md, "A 2-second tick, and the world pauses
+after the cap on time away"):
+
+- A world lives in real time while its player is away, up to
+  `time.away_cap_seconds` after `users.last_seen_at`. Then it pauses.
+- When the player comes back, the engine moves every stored time that waits
+  on the clock forward by how long the world was paused, so nothing fires in
+  one burst. TIMERS lists those fields.
+- A world counts as paused only when the player came back more than
+  `time.resume_slack_seconds` after its clock stopped. This also covers the
+  engine being down while the player was playing: that time is skipped too.
+
+plan_advance decides how far a world moves. It is pure, so the rule can be
+tested and tuned without a database.
+"""
+
+import logging
+from datetime import timedelta
+from typing import NamedTuple
+
+from engine.rng import rng_for
+
+LOG = logging.getLogger(__name__)
+
+# Every stored time that waits on a world's clock: the collection, the field,
+# and which documents of the world to shift. Add a row for a new timer.
+TIMERS = (
+    ("blobs", "last_bred_at", {"alive": True}),
+    ("expeditions", "next_change_at", {"status": "running"}),
+)
+
+
+class Advance(NamedTuple):
+    """How far a world moves this wake-up, in real time."""
+
+    start: object
+    end: object
+    paused: timedelta
+
+
+class StepContext(NamedTuple):
+    """What a tick step gets for one world and one step.
+
+    `now` is the real time at the end of the step. `game_seconds` is how much
+    game time the step covers. `rng` is the step's own seeded generator: a
+    step that rolls should take its own stream with `rng_for(world["seed"],
+    step, "its name")` or use this one, never an unseeded one.
+    """
+
+    db: object
+    world: dict
+    now: object
+    config: dict
+    step: int
+    game_seconds: float
+    rng: object
+
+
+def plan_advance(last_tick_at, last_seen_at, now, time_config):
+    """Work out how far a world moves, and how long it was paused.
+
+    last_seen_at is when the player last loaded the world, or None when the
+    player is gone (an account being deleted), which freezes the world.
+    """
+    if last_seen_at is None:
+        return Advance(last_tick_at, last_tick_at, timedelta(0))
+    start = last_tick_at
+    paused = timedelta(0)
+    gap = last_seen_at - last_tick_at
+    if gap > timedelta(seconds=time_config["resume_slack_seconds"]):
+        paused = gap
+        start = last_seen_at
+    limit = last_seen_at + timedelta(seconds=time_config["away_cap_seconds"])
+    end = max(start, min(now, limit))
+    return Advance(start, end, paused)
+
+
+def split(start, end, time_config):
+    """Split a stretch of real time into steps of at most max_step_seconds of game time.
+
+    Returns the end time of each step.
+    """
+    longest = timedelta(seconds=time_config["max_step_seconds"] / time_config["speed"])
+    ends = []
+    while start < end:
+        start = min(end, start + longest)
+        ends.append(start)
+    return ends
+
+
+def shift_timers(db, world_id, paused):
+    """Move every waiting time of a world forward by the paused time."""
+    for collection, field, which in TIMERS:
+        query = {"world_id": world_id, field: {"$ne": None}, **which}
+        for document in db[collection].find(query, {field: 1}):
+            db[collection].update_one(
+                {"_id": document["_id"]}, {"$set": {field: document[field] + paused}}
+            )
+
+
+def _run_steps(db, world_id, timing, config, steps):
+    """Run every tick step for one step of one world. A failing step is skipped.
+
+    timing is the step number and the real times it starts and ends.
+    """
+    step, started, ended = timing
+    for registered in steps:
+        world = db.worlds.find_one({"_id": world_id})
+        ctx = StepContext(
+            db,
+            world,
+            ended,
+            config,
+            step,
+            (ended - started).total_seconds() * config["time"]["speed"],
+            rng_for(world["seed"], step, registered.name),
+        )
+        try:
+            registered.run(ctx)
+        except Exception:  # pylint: disable=broad-exception-caught
+            LOG.exception("Step %s failed for world %s", registered.name, world_id)
+
+
+def advance_world(db, world, now, config, registry):
+    """Move one world's clock forward and run the tick steps. Returns the steps run."""
+    user = db.users.find_one({"_id": world["user_id"]}, {"last_seen_at": 1})
+    last_seen_at = None if user is None else user.get("last_seen_at")
+    plan = plan_advance(world["last_tick_at"], last_seen_at, now, config["time"])
+    if plan.paused:
+        shift_timers(db, world["_id"], plan.paused)
+    if plan.start != world["last_tick_at"]:
+        db.worlds.update_one(
+            {"_id": world["_id"]}, {"$set": {"last_tick_at": plan.start}}
+        )
+    steps = registry.steps()
+    step = world["step"]
+    previous = plan.start
+    for ends in split(plan.start, plan.end, config["time"]):
+        step += 1
+        _run_steps(db, world["_id"], (step, previous, ends), config, steps)
+        db.worlds.update_one(
+            {"_id": world["_id"]}, {"$set": {"last_tick_at": ends, "step": step}}
+        )
+        previous = ends
+    return step - world["step"]

@@ -154,3 +154,27 @@ def registry():
         recorder.seen.append(ctx.action["_id"])
 
     return recorder
+
+
+@pytest.fixture
+def add_world(db):
+    """Add a player who was just here and their active world, and return the world.
+
+    The world's clock last moved at `last_tick_at` (default NOW minus two
+    seconds), so a tick at NOW moves it one short step.
+    """
+
+    def add(last_seen_at=NOW, last_tick_at=NOW - timedelta(seconds=2), **fields):
+        user_id = db.users.insert_one({"last_seen_at": last_seen_at}).inserted_id
+        document = {
+            "user_id": user_id,
+            "status": "active",
+            "seed": 11,
+            "step": 0,
+            "last_tick_at": last_tick_at,
+        }
+        document.update(fields)
+        world_id = db.worlds.insert_one(document).inserted_id
+        return db.worlds.find_one({"_id": world_id})
+
+    return add
