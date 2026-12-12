@@ -434,3 +434,36 @@ It makes every draw of `stat_growth` and `new_evolved_stats` whatever the result
 **Why this one:** #43 stays one piece of work: ageing, stages, death and the world ending. What it leaves out has its own issue, and `lifespan_seconds` is the one place to change when love is added. Age changes how much health and stamina a blob has, not how hurt or how tired it is. For the death, a crash after the pull leaves the blob alive with its own list intact, so the next step does the death again and repairs it. A crash after the blob is marked dead can lose an event but never add one twice, which is the crash-safety rule `engine/clock.py` states.
 
 **Known limits:** The share rule and the `friendship_ended` event on a death are not in the spec, the data contract or the text of #43. Both are listed as assumptions in the pull request for #43. A crash can still lose a `friendship_ended` or `died` event. Which stage the extra life from love lengthens is not settled (#104). Healing and fatigue recovery at home are not built (#106). A blob that dies of old age on a trip gets `location` and `expedition_id` set to null, but its `expeditions` document is left running, because no trip code exists yet (#58).
+
+## 2026-12-12: Making friends at home: what #45 builds and leaves out (Leo)
+
+**Decided:** Six rules for `evolution-engine/engine/friends.py`, settled with Leo while building #45.
+
+- **The rate is per pair.** Every pair of living blobs at home that are not friends yet gets one roll per step. The chance is `config.friends.befriend_chance_per_hour` for one game hour, compounded for a shorter or longer step: `1 - (1 - rate) ^ (hours in the step)`. A rate outside 0 to 1 is held inside it.
+- **Every life stage makes friends.** Children, adults and elders at home all can. A blob that is away makes no new friends, and going on a trip ends none.
+- **Only a death ends a friendship, and there is no limit on friends.** Spec section 13 leaves both open.
+- **The step runs at order 30,** after ageing (10) and the planned love step (20), before the planned pairing step (40). It rolls with the step's own seeded generator, in the order of the blobs' ids.
+- **A new friendship is written state first, news last:** the first blob's list, the second blob's list, then one `befriended` event with the lower id first.
+- **A friendship only one blob lists is completed without news.** Before rolling, the step adds the missing side for any two living blobs of the world, and adds no event.
+
+The friendship part of a death moved out of `ageing.py` into two functions in `friends.py`, `leave_friends` and `add_friendships_ended`, so that expedition deaths (#58) can call them. The order of the death writes in the ageing entry above is unchanged: read the friends, pull the id from the others, mark the blob dead, then the events.
+
+**Problem:** Issue #45 asks for friendships that "form at the `config.friends` rate" and names nothing more. The spec says only that blobs at home make friends over time. That leaves open what the rate applies to, which blobs can befriend, how a step shorter than a game hour is handled, and what happens when the engine stops between the two list writes. The death code from #43 sat in `ageing.py`, where #58 could not reuse it.
+
+**Options considered:**
+- One roll per blob per hour, to befriend one random other blob. Rejected: per pair is the plainest reading of the config key, and per blob only slows down the filling-up described under known limits.
+- Adults only. Rejected: the spec says "blobs at home" and nothing more.
+- Leave the death code in `ageing.py`. Rejected: #58 would have to copy it or move it later.
+- One function in `friends.py` that does the whole death. Rejected: marking a blob dead belongs to whatever killed it, and its write has to sit between the pull and the events.
+- The repair completes a one-sided friendship and adds the `befriended` event the crash prevented. This was the first plan. Rejected after Leo pointed out that a half-done death looks the same: if the death's own write fails without stopping the engine, `_run_steps` in `engine/clock.py` skips the rest of the ageing step and runs the friends step in the same step, which would add a second `befriended` event for an old friendship.
+- The repair removes a one-sided entry instead. Rejected: after a half-done death the blob's own list would be emptied, and its death would then add no `friendship_ended` event.
+
+**Why this one:** A silent repair is right in both cases it cannot tell apart. After a half-done death the friendship is put back, which is the true state while the blob still lives, and the next step's death ends it once. After a half-made friendship both lists end up right and only the event is lost, which is the crash-safety rule `engine/clock.py` states: an event can be lost but never added twice. Rolling in id order with the step's generator means a world's seed and step always give the same friendships.
+
+**Known limits:**
+- At 0.05 per pair per game hour, a pair has a 91% chance of being friends after 48 game hours and 97.5% after 72. A full Meadow of 8 has 28 pairs, so about 26 of them are friends after two game days, and a life is 7 days. The pairing bonus for friends then no longer tells pairs apart. The fix is tuning the rate or settling the limit on friends (spec section 13). Neither is part of #45.
+- The per-pair rate, the compounding, the id order in `befriended` and the silent repair are not in the spec, the data contract or the text of #45. They are listed as assumptions in the pull request for #45.
+- A crash can lose a `befriended` event, either after both list writes or between them. Such a friendship still gets a `friendship_ended` event when one of the two dies.
+- The repair cannot tell a half-made friendship from a half-done death. After a death whose write failed, the friends step puts the friendship back in the same step without an event, and the next step's death removes it again. In that step the blob is still alive, so it can also make a new friend, which the death ends one step later.
+- If the engine stops between the two list writes and the blob that holds the entry dies before the repair runs, a `friendship_ended` event exists for a friendship that never had a `befriended` event.
+- #45 only stores friendships. The pairing bonus in `config.friends.pairing_bonus` is applied by #46.
