@@ -7,7 +7,10 @@ engine needs to change for a new action handler or tick step.
 import importlib
 
 # One module per line, each with a trailing comma.
-FEATURES = ("engine.create_world",)
+FEATURES = (
+    "engine.create_world",
+    "engine.ageing",
+)
 
 
 def load_features(names=None):
