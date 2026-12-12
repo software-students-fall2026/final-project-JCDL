@@ -434,3 +434,18 @@ It makes every draw of `stat_growth` and `new_evolved_stats` whatever the result
 **Why this one:** #43 stays one piece of work: ageing, stages, death and the world ending. What it leaves out has its own issue, and `lifespan_seconds` is the one place to change when love is added. Age changes how much health and stamina a blob has, not how hurt or how tired it is. For the death, a crash after the pull leaves the blob alive with its own list intact, so the next step does the death again and repairs it. A crash after the blob is marked dead can lose an event but never add one twice, which is the crash-safety rule `engine/clock.py` states.
 
 **Known limits:** The share rule and the `friendship_ended` event on a death are not in the spec, the data contract or the text of #43. Both are listed as assumptions in the pull request for #43. A crash can still lose a `friendship_ended` or `died` event. Which stage the extra life from love lengthens is not settled (#104). Healing and fatigue recovery at home are not built (#106). A blob that dies of old age on a trip gets `location` and `expedition_id` set to null, but its `expeditions` document is left running, because no trip code exists yet (#58).
+
+## 2026-12-12: Pattern and sheen stay, and "element" keeps its name (Leo)
+
+**Decided:** `pattern` and `sheen` stay as look genes. The data contract now says they are plain numbers. Their range stays in `config.blobs.gene_ranges`, where both are 0 to 10. Nothing draws them yet: the agreed design does not use them, and they are kept so later designs can. The `element` gene keeps its name. The spec and the contract now say it is purely cosmetic and has no effect on stats, expeditions or anything else in play. Written in the docs-only pull request for issue #60.
+
+**Problem:** The contract listed `pattern` and `sheen` with no kind, and the 2026-12-11 look-genes entry left open whether to remove them. Julian pointed out in #60 that "element" was also the name of a gameplay mechanic and an "Elemental affinity" stat that were cut from the first spec, so a reader or an agent could think the gene does something in play.
+
+**Options considered:**
+- Remove `pattern` and `sheen`. Not taken: later designs may draw them.
+- Write the range 0 to 10 in the contract, as #60's definition of done asks ("a type and a range or enum"). Rejected: the 2026-12-11 look-genes decision keeps every gene range in `config`, and the contract gives no range for any other gene.
+- Rename `element`, for example to `accessory` or `topper`. Rejected: the web app's `web-app/static/blob.js` already reads `genes.element` and falls back to `classic` when it is missing, so after a rename every blob would be drawn plain with no error until the web app changed too. The engine's gene table and tests also use the name.
+
+**Why this one:** It matches what the code already does (`genes/table.py` has both as plain numbers and the default config has both at 0 to 10), so no code changes. One sentence removes the confusion about `element` without touching working code in two subsystems.
+
+**Known limits:** `pattern` and `sheen` are stored and inherited but nothing shows them to the player. The "Known limits" of the 2026-12-12 inheritance entry say they have no range in `config`. That is out of date: both now have one.
