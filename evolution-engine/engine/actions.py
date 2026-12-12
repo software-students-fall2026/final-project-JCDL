@@ -1,0 +1,115 @@
+"""The queue of player requests (data contract, `actions`).
+
+Each wake-up the engine takes every pending action, oldest first. It applies
+the checks that hold for every action, then passes the action to the handler
+registered for its type. The handler either changes the game and returns, or
+raises Rejected with a reason the player can read. Either way the action is
+marked `done` or `rejected` with `handled_at`, and is never handled twice.
+"""
+
+import logging
+from typing import NamedTuple
+
+LOG = logging.getLogger(__name__)
+
+# Action types that name no world.
+NO_WORLD = ("create_world", "delete_account")
+
+# Payload keys that name a blob in the action's world.
+BLOB_KEYS = ("blob_id", "blob_a", "blob_b")
+
+NOT_AVAILABLE = "That can't be done yet."
+NO_WORLD_FOUND = "That world could not be found."
+WORLD_ENDED = "That world has ended."
+NO_BLOB_FOUND = "That blob could not be found."
+SOMETHING_WRONG = "Something went wrong. Please try again."
+
+
+class Rejected(Exception):
+    """Raised by a handler to turn an action down. Changes nothing."""
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
+
+class ActionContext(NamedTuple):
+    """Everything a handler needs, so no handler reads the clock or config."""
+
+    db: object
+    action: dict
+    world: dict | None
+    now: object
+    config: dict
+
+    @property
+    def payload(self):
+        """The action's payload, always a dictionary."""
+        return self.action.get("payload") or {}
+
+
+def common_rejection(db, action):
+    """Check the rules that hold for every action.
+
+    Returns the reason to reject the action and its world. The reason is None
+    when the action passes.
+    """
+    if action["type"] in NO_WORLD:
+        return None, None
+    world = db.worlds.find_one({"_id": action.get("world_id")})
+    if world is None or world["user_id"] != action["user_id"]:
+        return NO_WORLD_FOUND, world
+    if world["status"] != "active":
+        return WORLD_ENDED, world
+    payload = action.get("payload") or {}
+    for key in BLOB_KEYS:
+        if key in payload:
+            blob = db.blobs.find_one({"_id": payload[key]}, {"world_id": 1})
+            if blob is None or blob["world_id"] != world["_id"]:
+                return NO_BLOB_FOUND, world
+    return None, world
+
+
+def _finish(db, action, now, reason):
+    """Mark one action done, or rejected with its reason."""
+    db.actions.update_one(
+        {"_id": action["_id"], "status": "pending"},
+        {
+            "$set": {
+                "status": "done" if reason is None else "rejected",
+                "reason": reason,
+                "handled_at": now,
+            }
+        },
+    )
+
+
+def handle_action(db, action, now, config, registry):
+    """Handle one action and record the result. Returns its new status."""
+    reason, world = common_rejection(db, action)
+    handler = registry.handlers.get(action["type"])
+    if reason is None and handler is None:
+        reason = NOT_AVAILABLE
+    if reason is None:
+        try:
+            handler(ActionContext(db, action, world, now, config))
+        except Rejected as rejection:
+            reason = rejection.reason
+        except Exception:  # pylint: disable=broad-exception-caught
+            # One broken action must not stop the queue or the engine.
+            LOG.exception("Action %s of type %s failed", action["_id"], action["type"])
+            reason = SOMETHING_WRONG
+    _finish(db, action, now, reason)
+    return "done" if reason is None else "rejected"
+
+
+def handle_pending(db, now, config, registry):
+    """Handle every pending action, oldest first. Returns how many."""
+    pending = db.actions.find({"status": "pending"}).sort(
+        [("created_at", 1), ("_id", 1)]
+    )
+    count = 0
+    for action in pending:
+        handle_action(db, action, now, config, registry)
+        count += 1
+    return count

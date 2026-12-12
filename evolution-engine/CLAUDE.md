@@ -13,7 +13,7 @@ Run these from inside `evolution-engine/`.
 | Run one test | `pipenv run pytest tests/test_file.py::test_name` |
 | Format | `pipenv run black .` |
 | Lint | `pipenv run pylint $(git ls-files '*.py')` |
-| Run | Not available yet. See below. |
+| Run | `pipenv run python -m engine` (needs `MONGO_URI`, `MONGO_DBNAME`, `TICK_SECONDS`; see `../env.example`) |
 
 `pipenv run pytest` fails under 80% coverage. Tests use `mongomock`, never a real database.
 
@@ -23,9 +23,18 @@ Run these from inside `evolution-engine/`.
 - Never import from or call the other subsystem. MongoDB is the only link.
 - Read connection details from the environment, never hard-code them. The variable names are in `../env.example`.
 
-## This file is incomplete
+## How features plug in
 
-The first version of this subsystem is not built yet, so there is no run command and no `Dockerfile`. If your task builds or changes how this subsystem runs, add the run command and anything the next agent needs to this file in the same pull request, and tell your teammate that you did.
+- The loop (`engine/loop.py`) wakes every `TICK_SECONDS`: it handles pending actions oldest first, then moves every active world forward. It never needs editing for a new feature.
+- A feature registers itself in `engine/registry.py`: `@action_handler("type")` for an action type, `@tick_step(order=N)` for something that runs for each active world on each step (lowest `order` first; leave gaps).
+- Then name the feature's module once in `FEATURES` in `engine/features.py`.
+- A handler gets an `ActionContext` and either returns (the action is `done`) or raises `Rejected("reason the player reads")`. The common rejections (missing world, another user's world, ended world, a named blob not in the world) are already applied before it runs.
+- Rule code (breeding, inheritance, expedition rules) stays pure: blobs, config, time and a seeded `random.Random` in, values out. Only handlers and tick steps touch MongoDB.
+- Times are UTC without a time zone (`engine/timeutil.utc_now()`), because that is how pymongo reads them back.
+
+## Still to add
+
+There is no `Dockerfile` yet. If your task builds or changes how this subsystem runs, update this file in the same pull request and tell your teammate.
 
 ## Updating this file
 
