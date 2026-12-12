@@ -52,7 +52,7 @@ def test_a_tick_handles_actions_before_moving_worlds(db):
 
 
 def test_the_first_tick_stores_the_default_config(db):
-    """A tick before the config exists uses an empty one."""
+    """The first tick stores the default config and plays by it."""
     db.worlds.insert_one({"user_id": 1, "status": "active"})
     registry = _registry_that_records()
     loop.run_tick(db, NOW, registry)

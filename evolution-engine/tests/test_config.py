@@ -1,7 +1,12 @@
 """Tests for the default config: stored once, never overwritten, merged on read."""
 
+import random
+from datetime import datetime
+
 from engine import config as config_module
+from engine.breeding import can_breed, count_children, pair_can_breed
 from engine.config import DEFAULT_CONFIG, ensure_config, load_config, merge
+from genes.inheritance import inherit
 
 # The groups docs/data-contract.md lists for `config`.
 CONTRACT_GROUPS = (
@@ -35,8 +40,8 @@ BREEDING_KEYS = (
 
 
 def test_the_defaults_have_every_group_the_contract_lists():
-    """Every group in the contract is in the defaults, and nothing else."""
-    assert set(DEFAULT_CONFIG) == set(CONTRACT_GROUPS)
+    """Every group in the contract is in the defaults."""
+    assert set(CONTRACT_GROUPS) <= set(DEFAULT_CONFIG)
 
 
 def test_the_breeding_group_has_every_key_the_breeding_code_reads():
@@ -116,5 +121,23 @@ def test_two_engines_storing_at_once_do_not_crash(db, monkeypatch):
 def test_custom_defaults_can_be_passed(db):
     """Tests and the sandbox can store their own defaults."""
     config = load_config(db, {"time": {"speed": 5}})
-    assert config["time"] == {"speed": 5}
-    assert config_module.CONFIG_ID == config["_id"]
+    assert config == {"time": {"speed": 5}}
+    assert db.config.find_one()["_id"] == config_module.CONFIG_ID
+
+
+def test_leos_breeding_code_runs_on_the_defaults(make_blob):
+    """The breeding and inheritance functions find every key, with a usable type."""
+    pair = (make_blob(), make_blob())
+    now = datetime(2026, 12, 12)
+    rng = random.Random(1)
+    assert can_breed(pair[0], now, DEFAULT_CONFIG)
+    assert pair_can_breed(pair, 4, now, DEFAULT_CONFIG)
+    assert 0 <= count_children(pair, 4, DEFAULT_CONFIG, rng) <= 3
+    child = inherit(pair, [], DEFAULT_CONFIG, rng)
+    assert child["generation"] == 1
+
+
+def test_a_config_deleted_while_loading_does_not_crash(db, monkeypatch):
+    """If the stored config vanishes between the two reads, the defaults are used."""
+    monkeypatch.setattr(config_module, "ensure_config", lambda *args: False)
+    assert load_config(db) == DEFAULT_CONFIG

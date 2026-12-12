@@ -6,7 +6,13 @@ document after that (the contract lets it insert `config`, never update it).
 
 Every read goes through load_config, which lays the stored document over
 these defaults. So a later pull request can add a new key here and it works
-in a database whose config was stored before the key existed.
+in a database whose config was stored before the key existed. Only adding
+works that way: a stored value always wins, so changing a default, renaming a
+key or changing a value's type has no effect on a database that already
+stored the old one. Such a change needs a person to replace the stored
+document (for example by deleting it so the engine stores the new defaults).
+The loaded config is shared by every handler in a tick: read it, never
+change it.
 
 Conventions:
 - A duration is in game seconds and its key ends in `_seconds`. The world
@@ -182,5 +188,5 @@ def ensure_config(db, defaults=None):
 def load_config(db, defaults=None):
     """The config to play by: the stored document laid over the defaults."""
     ensure_config(db, defaults)
-    stored = db.config.find_one({"_id": CONFIG_ID})
+    stored = db.config.find_one({"_id": CONFIG_ID}, {"_id": 0}) or {}
     return merge(DEFAULT_CONFIG if defaults is None else defaults, stored)

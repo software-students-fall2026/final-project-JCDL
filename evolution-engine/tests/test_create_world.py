@@ -3,6 +3,7 @@
 import random
 from datetime import datetime
 
+import mongomock
 import pytest
 from bson import ObjectId
 
@@ -159,3 +160,71 @@ def test_a_new_seed_is_a_whole_number_in_range():
     """Fresh seeds fit the seed limit."""
     seed = module.new_seed()
     assert 0 <= seed < 2**31
+
+
+def test_founders_follow_changed_ranges():
+    """Changing a range in the config changes the founders, so nothing is hard-coded."""
+    blobs = {
+        **DEFAULT_CONFIG["blobs"],
+        "gene_ranges": {**DEFAULT_CONFIG["blobs"]["gene_ranges"], "eyes": [3, 3]},
+    }
+    config = {**DEFAULT_CONFIG, "blobs": blobs}
+    founders = module.make_founders("w", NOW, config, random.Random(2))
+    assert {blob["genes"]["eyes"] for blob in founders} == {3}
+
+
+def test_reversed_or_fractional_bounds_still_work():
+    """A hand-typed range in the wrong order, or with fractions, does not crash."""
+    rng = random.Random(4)
+    assert 1 <= module.pick_number([5.5, 1], rng, True) <= 5
+    assert 1 <= module.pick_number([5, 1], rng, False) <= 5
+
+
+def test_one_seed_gives_the_same_world_in_two_databases():
+    """create_world with the same seed stores the same founders anywhere."""
+    results = []
+    for _ in range(2):
+        database = mongomock.MongoClient().blob_evolution
+        ctx, seed = _context(database)
+        module.create_world(ctx, seed=seed)
+        results.append(
+            [
+                {k: v for k, v in blob.items() if k not in ("_id", "world_id")}
+                for blob in database.blobs.find()
+            ]
+        )
+    assert results[0] == results[1]
+
+
+def test_a_failure_while_storing_founders_leaves_no_world(db, monkeypatch):
+    """If the founders cannot be stored, the half-made world is removed."""
+
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(db.blobs, "insert_many", fail)
+    ctx, seed = _context(db)
+    with pytest.raises(RuntimeError):
+        module.create_world(ctx, seed=seed)
+    assert db.worlds.count_documents({}) == 0
+
+
+def test_a_second_create_world_in_the_queue_is_rejected_with_the_reason(db):
+    """Two create_world requests: the first is done, the second rejected."""
+    registry = Registry()
+    registry.action_handler("create_world")(module.create_world)
+    for minute in (1, 2):
+        db.actions.insert_one(
+            {
+                "user_id": USER,
+                "world_id": None,
+                "type": "create_world",
+                "payload": {},
+                "created_at": NOW.replace(minute=minute),
+                "status": "pending",
+            }
+        )
+    handle_pending(db, NOW, DEFAULT_CONFIG, registry)
+    first, second = db.actions.find().sort("created_at", 1)
+    assert first["status"] == "done"
+    assert (second["status"], second["reason"]) == ("rejected", module.HAS_WORLD)

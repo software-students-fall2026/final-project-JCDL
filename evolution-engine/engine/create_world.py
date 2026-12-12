@@ -5,6 +5,10 @@ and four adult founders in the Meadow. Making the founders is a pure
 function, so tests and the sandbox can call it without a database.
 """
 
+import math
+
+from bson import ObjectId
+
 from engine.actions import Rejected
 from engine.names import auto_name
 from engine.registry import action_handler
@@ -14,10 +18,16 @@ from genes import table
 HAS_WORLD = "You already have a world."
 
 
-def _pick(bounds, rng, whole):
-    """Pick a number between two bounds, whole or not."""
-    low, high = bounds
-    return rng.randint(low, high) if whole else rng.uniform(low, high)
+def pick_number(bounds, rng, whole):
+    """Pick a number between two bounds, whole or not.
+
+    The bounds may come in either order. A number that is not whole is kept
+    to two decimals, so the player never sees a long tail of digits.
+    """
+    low, high = sorted(bounds)
+    if whole:
+        return rng.randint(math.ceil(low), max(math.ceil(low), math.floor(high)))
+    return round(rng.uniform(low, high), 2)
 
 
 def founder_genes(config, rng):
@@ -29,19 +39,22 @@ def founder_genes(config, rng):
             genes[key] = rng.choice(gene.choices)
         else:
             whole = gene.kind in (table.WHOLE, table.WHEEL)
-            genes[key] = _pick(ranges[key], rng, whole)
+            genes[key] = pick_number(ranges[key], rng, whole)
     return genes
 
 
 def make_founder(world_id, now, config, rng):
     """One founder blob: a generation 0 adult at home, as `blobs` stores it.
 
-    Founders arrive at the start of adulthood. They have no evolved stats.
+    Founders arrive at the start of adulthood: their age is exactly the
+    length of childhood, which counts as adult. They have no evolved stats.
     """
     base_ranges = config["blobs"]["founder_base_ranges"]
-    base = {key: _pick(base_ranges[key], rng, False) for key in table.BASE_STATS}
+    base = {key: pick_number(base_ranges[key], rng, False) for key in table.BASE_STATS}
     hidden_ranges = config["blobs"]["hidden_ranges"]
-    hidden = {key: _pick(hidden_ranges[key], rng, False) for key in table.HIDDEN_STATS}
+    hidden = {
+        key: pick_number(hidden_ranges[key], rng, False) for key in table.HIDDEN_STATS
+    }
     return {
         "world_id": world_id,
         "name": auto_name(rng),
@@ -107,15 +120,25 @@ def new_world(user_id, now, config, seed):
 
 @action_handler("create_world")
 def create_world(ctx, seed=None):
-    """Start a world with its founders, unless the player already has one."""
+    """Start a world with its founders, unless the player already has one.
+
+    Everything is built before anything is written, so a bad config never
+    leaves a world without founders. `seed` is for tests only.
+    """
     user_id = ctx.action["user_id"]
     if ctx.db.worlds.find_one({"user_id": user_id, "status": "active"}) is not None:
         raise Rejected(HAS_WORLD)
     seed = new_seed() if seed is None else seed
     world = new_world(user_id, ctx.now, ctx.config, seed)
-    world_id = ctx.db.worlds.insert_one(world).inserted_id
+    world["_id"] = ObjectId()
     founders = make_founders(
-        world_id, ctx.now, ctx.config, rng_for(seed, 0, "founders")
+        world["_id"], ctx.now, ctx.config, rng_for(seed, 0, "founders")
     )
-    ctx.db.blobs.insert_many(founders)
-    return world_id
+    ctx.db.worlds.insert_one(world)
+    try:
+        ctx.db.blobs.insert_many(founders)
+    except Exception:
+        ctx.db.blobs.delete_many({"world_id": world["_id"]})
+        ctx.db.worlds.delete_one({"_id": world["_id"]})
+        raise
+    return world["_id"]
