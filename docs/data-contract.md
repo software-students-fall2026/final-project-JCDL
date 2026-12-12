@@ -104,7 +104,7 @@ One world. A user's current world is the one with their `user_id` and status `ac
 | `status` | enum | E | World status |
 | `created_at` | time | E | |
 | `ended_at` | time or null | E | Set when the last blob dies |
-| `last_tick_at` | time | E | How far the engine has moved this world forward. It stops moving once the player has been away longer than the cap |
+| `last_tick_at` | time | E | How far the engine has moved this world forward. It stops moving once the world has run for the cap on time away, counted in game time, since `users.last_seen_at`. See [Pausing and resuming](#pausing-and-resuming) |
 | `seed` | number | E | Starts the world's random numbers, so a test can repeat an exact result |
 | `step` | number | E | How many steps the engine has moved this world forward. With `seed`, it fixes the random numbers of every step, so no roll is ever repeated or skipped |
 | `generation` | number | E | The highest generation born so far |
@@ -152,6 +152,15 @@ The Meadow:
 
 **Indexes:** `user_id` with `status`.
 
+#### Pausing and resuming
+
+A world keeps running while its player is away, up to the cap on time away in the `time` group. Past the cap it pauses: `last_tick_at` stops moving. When the player comes back, the engine first skips the paused time on the world, then moves every stored time that waits on the clock forward by the same amount, so nothing that was waiting happens all at once:
+
+- `blobs.last_bred_at`, for living blobs,
+- `expeditions.stretch_started_at` and `next_change_at`, for running trips.
+
+`age` is a counter, so it needs no shift. Why the world pauses instead of catching up is in [../ai/decisions.md](../ai/decisions.md).
+
 ### `blobs`
 
 One blob, from the moment it joins the world. It stays after it dies.
@@ -166,7 +175,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `named_by_player` | boolean | E | False while the blob still has its automatic name |
 | `origin` | enum | E | Blob origin |
 | `parents` | list of id | E | Two for a blob born in the world, empty for a founder or a wild blob |
-| `found_by` | id or null | E | For a wild blob, the blob that found it. The two are a pair, and breed later under the usual limits |
+| `found_by` | id or null | E | For a wild blob, the blob that found it. Not used in the class version, which has no wild blobs (see [Provisional parts](#9-provisional-parts)) |
 | `generation` | number | E | 0 for a founder or a wild blob. For a blob born in the world, one more than its higher parent |
 | `born_at` | time | E | For a founder or a wild blob, when it joined the world |
 | `genes` | object | E | `hue`, `eyes`, `legs`, `spikes`, `shape`, `element`, `pattern`, `sheen`. `hue` is a number, an angle in degrees on the colour wheel. `eyes`, `legs` and `spikes` are whole numbers. `pattern` and `sheen` are plain numbers. They are not drawn yet: the agreed design does not use them, and they are kept so later designs can. `shape` is a Shape and `element` is an Element, see [Enums](#7-enums). `element` is purely cosmetic and has no effect on stats, expeditions or anything else in play |
@@ -189,10 +198,10 @@ One blob, from the moment it joins the world. It stays after it dies.
 
 | Field | Type | By | Notes |
 |---|---|---|---|
-| `age` | number | E | Stored, not worked out from `born_at`, because a Beloved blob at home stops ageing |
+| `age` | number | E | Stored, not worked out from `born_at`, because a Beloved blob at home stops ageing. Founders start at different ages early in adulthood |
 | `life_stage` | enum | E | Life stage |
-| `health_now` | number | E | Health left, from 0 up to `stats_now.health`. Kept up to date at home and away |
-| `fatigue` | number | E | From 0 up to `stats_now.stamina`. Kept up to date at home and away |
+| `health_now` | number | E | Health left, from 0 up to `stats_now.health`. Kept up to date at home and away. When age raises `stats_now.health`, this rises by the same amount. When age lowers it, this is only cut down to the new limit |
+| `fatigue` | number | E | From 0 up to `stats_now.stamina`. Kept up to date at home and away. When age raises `stats_now.stamina`, this rises by the same amount. When age lowers it, this is only cut down to the new limit |
 | `love` | number | E | The blob's current, fading love |
 | `love_level` | enum | E | Love level. Love alone moves it between the first four. `beloved` is set only by a `make_beloved` action |
 | `rank` | enum | E | Rank. A new blob is `rookie` |
@@ -203,9 +212,17 @@ One blob, from the moment it joins the world. It stays after it dies.
 
 | Field | Type | By | Notes |
 |---|---|---|---|
-| `friends` | list of id | E | Living blobs in the same world. Friendship goes both ways, so each blob lists the other. The engine removes the entry from both when a friendship ends or a friend dies, so a dead blob has none |
+| `friends` | list of object | E | One entry for each living blob in the same world that this blob has spent time with, see below. A pair with no entry is Strangers. Friendship goes both ways, so each blob has an entry for the other, with the same `strength` and `tier`. The engine removes the entry from both when a friend dies, so a dead blob has none |
 | `times_bred` | number | E | How many times it has had children. A Matchmake counts |
 | `last_bred_at` | time or null | E | For the rest between |
+
+**Each entry in `friends`:**
+
+| Field | Type | Notes |
+|---|---|---|
+| `blob_id` | id | The other blob |
+| `strength` | number | How close the two are. It grows each time one picks the other, and fades while they are apart. It never falls below the start of `tier`. Where each tier starts is in `config` |
+| `tier` | enum | Friendship tier: the highest tier the pair has reached. It only ever rises |
 
 **Death.**
 
@@ -260,6 +277,8 @@ A blob that has a breakthrough carries on, so one log can hold several results. 
 
 `stretch_started_at` and `next_change_at` are real times, like every time in this file. Durations in `config` are in game seconds, so the engine turns them into real time with the speed in the `time` group before it stores them.
 
+A blob that dies of old age during a trip ends it: the engine sets `status`, `ended_at` and `outcome` `died` as for any death, and the blob's `death_cause` is `old_age`.
+
 **Indexes:** `world_id` with `status`; `blob_id`.
 
 ### `events`
@@ -280,7 +299,8 @@ The news of a world: one short entry each time something worth telling the playe
 | `born` | the child, then its two parents | null |
 | `grew_up` | the blob | its new life stage |
 | `died` | the blob | the death cause |
-| `befriended` | the two blobs | null |
+| `befriended` | the two blobs | null. The pair reached `acquaintances`, the first tier above Strangers |
+| `friendship_grew` | the two blobs | the tier the pair reached, from `friends` up |
 | `friendship_ended` | the two blobs | null |
 | `love_level_changed` | the blob | its new love level |
 | `expedition_left` | the blob | the biome |
@@ -339,13 +359,15 @@ A single document with `_id: "config"`. It holds every tuning number in the game
 
 This file lists which groups of values exist. For `expeditions` it also lists the keys. The values themselves are not part of the contract.
 
+**Game time and real time.** Every duration and rate in `config` is in game time, including the cap on time away. The world's speed, `time.speed`, turns game time into real time: at speed 300, 300 game seconds pass in one real second. The one exception is the engine's own upkeep in the `time` group, such as how late a player may come back before their world counts as paused. Those are real seconds, and their keys say so.
+
 | Group | What it tunes |
 |---|---|
-| `time` | How fast the world moves, and the cap on time away |
+| `time` | How fast the world moves, and the cap on time away (in game time) |
 | `blobs` | The founders' starting stats, the range of each hidden stat, the range of each look gene that is a number, and how stats rise and fall with age |
 | `life` | How long a blob lives and how long each life stage lasts |
 | `love` | The starting cap, how fast the pool refills, how fast a blob's love fades, where each love level starts, and how much each level helps |
-| `friends` | How readily blobs make friends, and how much friendship helps pairing |
+| `friends` | How much a friendship grows each time one blob picks the other, how fast it fades while two blobs are apart, where each tier starts, and how much each tier helps pairing |
 | `breeding` | How often blobs pair, the rest between, how many times in a life, how many children, and the odds of blend, throwback and big mutation |
 | `meadow` | The starting capacity, and the size and cost of each expansion |
 | `deity` | What each achievement pays and what each purchase costs |
@@ -459,7 +481,8 @@ Stored as lowercase strings, exactly as written here.
 | Expedition status | `running`, `finished` |
 | Outcome | `died`, `came_home`, `turned_back`, `wild_mate` |
 | Checkpoint result | `died`, `grew`, `breakthrough`, `wild_mate` |
-| Event type | `born`, `grew_up`, `died`, `befriended`, `friendship_ended`, `love_level_changed`, `expedition_left`, `expedition_returned`, `rank_up`, `evolved_stat_gained`, `achievement`, `world_ended` |
+| Friendship tier | `strangers`, `acquaintances`, `friends`, `close_friends`, `best_friends` |
+| Event type | `born`, `grew_up`, `died`, `befriended`, `friendship_grew`, `friendship_ended`, `love_level_changed`, `expedition_left`, `expedition_returned`, `rank_up`, `evolved_stat_gained`, `achievement`, `world_ended` |
 | Action type | `create_world`, `give_love`, `name_blob`, `send_expedition`, `matchmake`, `open_biome`, `expand_meadow`, `raise_love_cap`, `make_beloved`, `delete_account` |
 | Action status | `pending`, `done`, `rejected` |
 | Curve shape | `linear`, `logistic`, `exponential` |
@@ -481,8 +504,8 @@ Stat keys, used in `base`, `evolved`, `stats_now`, `hidden` and `gains`:
 | 3. A blob | `blobs.name`, `named_by_player`, `genes`, `parents`, `generation`, `origin` |
 | 4. Stats | `blobs.base`, `evolved`, `stats_now`, `hidden` |
 | 5. States | `blobs.age`, `life_stage`, `health_now`, `fatigue`, `love_level`, `rank`, `location` |
-| 6. Life at home | `blobs.friends`. Activities are not stored |
-| 7. Life and death | `blobs.age`, `life_stage`, `alive`, `died_at`, `death_cause` |
+| 6. Life at home | `blobs.friends`, with each friendship's `strength` and `tier`. Activities are not stored |
+| 7. Life and death | `blobs.age`, `life_stage`, `health_now`, `fatigue`, `alive`, `died_at`, `death_cause` |
 | 8. Love | `worlds.love_pool`, `love_cap`; `blobs.love`, `love_level` |
 | 9. Breeding | `blobs.parents`, `found_by`, `mutations`, `times_bred`, `last_bred_at` |
 | 10. Ranks | `blobs.rank` |
@@ -493,12 +516,14 @@ Stat keys, used in `base`, `evolved`, `stats_now`, `hidden` and `gains`:
 
 The simple version of expeditions is settled (game spec, section 12), and so are the `expeditions` collection, the `send_expedition` payload and the `expeditions` group in `config`.
 
+**Wild blobs are not in the class version** (game spec, section 12). The fields and values for them stay in this file so a later version can use them, but the engine never writes them: `blobs.origin` `wild`, `blobs.found_by`, `expeditions.wild_blob_id`, the `wild_mate` Outcome and Checkpoint result, the `first_wild_mate` achievement, and `odds.wild_mate_curve`, which stays at 0.
+
 Two things about expeditions may still add to this file. Neither changes what is here:
 
 - **The full version**, where the player chooses at each checkpoint whether a blob carries on (see [ideas/expeditions.md](ideas/expeditions.md)). It would add an action type, and a wild blob would be stored before it reaches home.
-- **Wild blobs.** How a wild blob's genes and stats are made is not settled, so `expeditions` in `config` may gain keys for it.
+- **Wild blobs.** If a later version brings them back, how a wild blob's genes and stats are made is not settled, so `expeditions` in `config` may gain keys for it.
 
-One more thing is not decided: whether starting a world should go through `actions` at all. As written, a new player waits for the engine's next wake-up before the founders appear.
+Starting a world goes through `actions` like every other request: the web app adds a `create_world` action, and the founders appear on the engine's next wake-up.
 
 Everything else in this file is settled.
 

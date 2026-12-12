@@ -7,7 +7,7 @@ The settled rules of the class version of Blob God, at concept level: what each 
 
 ## 1. The game
 
-You are the god of a tiny world of slimes called blobs. You raise a bloodline at home in the Meadow, show blobs love, and send them on risky expeditions. A blob may die out there, come back stronger, or come back with a wild mate. Blobs at home live their own lives: they play, make friends and have children, and each generation is a little different from the last.
+You are the god of a tiny world of slimes called blobs. You raise a bloodline at home in the Meadow, show blobs love, and send them on risky expeditions. A blob may die out there or come back stronger. Blobs at home live their own lives: they play, grow close to each other and have children, and each generation is a little different from the last.
 
 It is a check-in game. A visit takes a few minutes, and the world keeps living while you are away.
 
@@ -17,19 +17,18 @@ The player does five things: gives love, names blobs, sends blobs on expeditions
 
 **Accounts.** A player signs up with a username and password. Each account has one private world. Nobody else can see or change it. A player can delete their account, which removes their world for good.
 
-**The Meadow.** The Meadow is home. It never moves and it is always safe. A new world starts there with four adult blobs, the founders.
+**The Meadow.** The Meadow is home. It never moves and it is always safe. A new world starts there with four adult blobs, the founders. They are young adults of different ages, each picked at random from early in adulthood, so they do not all grow old together.
 
 **Capacity.** The Meadow has room for a limited number of living blobs. Blobs away on expeditions still count, because they have a home to come back to. A new Meadow is small, with room for the founders and a few more. The player can expand it with deity points (section 11). While the Meadow is full:
 
 - no children are born (section 9),
-- no wild mate can come home (section 12),
 - Matchmake cannot be used (section 11).
 
 Room opens up again when a blob dies or the Meadow is expanded.
 
-**Time.** The world moves forward on its own. Blobs age, make friends, pair up, have children, travel and return whether or not the player is there. Time away counts up to a cap: a player who returns after a long break finds the world has moved on by no more than the cap. Past the cap the world pauses. When the player comes back it carries on from where it paused, as if the paused time never happened: a blob that was an hour from a checkpoint is still an hour away, and nothing that was waiting happens all at once. The pace of everything is set in the config, so a demo can run fast.
+**Time.** The world moves forward on its own. Blobs age, make friends, pair up, have children, travel and return whether or not the player is there. Time away counts up to a cap: a player who returns after a long break finds the world has moved on by no more than the cap. The cap is measured in game time, like every other length of time in the game, so it shrinks with the pace when a demo runs fast. Past the cap the world pauses. When the player comes back it carries on from where it paused, as if the paused time never happened: a blob that was an hour from a checkpoint is still an hour away, and nothing that was waiting happens all at once. The pace of everything is set in the config, so a demo can run fast.
 
-**The news.** When the player comes back, the game shows what happened since their last visit: births, deaths, new and ended friendships, blobs that left or came home, new ranks and evolved stats, and achievements.
+**The news.** When the player comes back, the game shows what happened since their last visit: births, deaths, friendships that reach a new tier or end (section 6), blobs that left or came home, new ranks and evolved stats, and achievements.
 
 **The end of a world.** When every blob in a world is dead, the world ends and the player starts a new one from scratch.
 
@@ -37,12 +36,12 @@ Room opens up again when a blob dies or the Meadow is expanded.
 
 Every blob has:
 
-- **A name.** Every blob starts with an automatic name. The player can name or rename a blob only while it is a child. Founders and wild blobs arrive as adults, so they keep their automatic names.
+- **A name.** Every blob starts with an automatic name. The player can name or rename a blob only while it is a child. Founders arrive as adults, so they keep their automatic names.
 - **A look**, drawn from its look genes: hue, eyes, legs, spikes, shape, element, pattern and sheen. Shape is the outline of the body. Element is an add-on drawn on top of the basic blob. It is purely cosmetic and has no effect on stats, expeditions or anything else in play. Shape and element are words, each one of a fixed set listed in [data-contract.md](data-contract.md). Pattern and sheen are stored and inherited but not drawn yet: the agreed design does not use them, and they are kept so later designs can. Size is not a gene. A blob is born small and grows with age.
-- **Parents and a generation number.** Founders and wild blobs have no parents in the world and are generation 0. A child is one generation above its higher parent.
+- **Parents and a generation number.** Founders have no parents in the world and are generation 0. A child is one generation above its higher parent.
 - **Stats** (section 4): what it is capable of.
 - **States** (section 5): how it is right now.
-- **Friends** (section 6).
+- **Friendships** (section 6): how close it is to each other blob.
 
 A blob's bio shows all of these except its hidden stats. It also marks any stat or look gene that came from a big mutation. The family tree page shows every blob ever born in or brought into the world, with dead blobs faded and the founders at the root.
 
@@ -70,12 +69,11 @@ Stats come in three groups.
 - **Physical damage resistance**: less damage from physical attacks.
 - **Regen**: faster healing. Every blob heals slowly all the time. A blob with Regen heals faster.
 
-A blob can gain an evolved stat in four ways:
+A blob can gain an evolved stat in three ways:
 
 1. By surviving a checkpoint that has the matching hazard. For Regen, the matching hazard is coming close to death and surviving.
 2. By inheriting it from a parent that has it.
-3. Through a wild mate: a wild blob can arrive with evolved stats nobody at home has, and its children can inherit them.
-4. By a big mutation at birth.
+3. By a big mutation at birth.
 
 Once a blob has an evolved stat, it can grow like a base stat.
 
@@ -113,15 +111,29 @@ A state describes a blob right now. It is not a stat. Every state is shown to th
 Blobs at home act on their own. The player does not control them.
 
 - **Activities.** A blob at home wanders, rests, plays, jumps and spends time with other blobs. Each activity has its own animation. Activities are for show: they do not change stats or love.
-- **Friends.** Blobs at home make friends with each other over time. Friendships are real: they are remembered, they are shown to the player, and friends are more likely to have children together (section 9). A friendship can also end, and it ends when either blob dies.
+- **Friendships.** Blobs at home grow close to each other over time. Friendships are real: they are remembered, they are shown to the player, and closer friends are more likely to have children together (section 9). See below.
 - **Recovery.** Home is where a blob recovers. Fatigue goes away quickly there, and health comes back.
+
+### Friendships
+
+Every pair of blobs has a friendship, which is one of five tiers, from lowest to highest: **Strangers**, **Acquaintances**, **Friends**, **Close friends**, **Best friends**. Every pair starts as Strangers.
+
+- **Growing.** Each time a blob at home picks another blob to spend time with, their friendship grows a little. It does not matter which of the two picks. A friendship that has grown enough reaches the next tier.
+- **Fading.** While two blobs are apart, because one is away on an expedition, their friendship fades slowly.
+- **A tier is never lost.** Fading can undo progress towards the next tier, but a pair never drops below a tier it has reached.
+- **Ending.** A friendship ends only when one of the two blobs dies. A blob can have any number of friends.
+- **Every life stage** makes friends: children, adults and elders.
+- **Shown to the player.** A blob's bio shows its relationship with each blob it knows, which is their tier. Reaching a new tier is news (section 2).
+
+How fast a friendship grows and fades, and how much each tier helps pairing, is tuning in the config.
 
 ## 7. Life and death
 
 - A blob's life has three stages: a short childhood, a long adulthood and a short elder stage.
 - Base and evolved stats rise through childhood, stay level for the whole of adulthood, and fall through the elder stage. The fall is the player's warning that a blob is near the end of its life.
+- **Health and fatigue as a blob ages.** When age raises a blob's Health, its current health rises by the same amount, so a healthy child stays at full health as it grows. When age lowers its Health, current health drops only if it is now above the new Health. So a blob at 100 of 100 whose Health falls to 80 is at 80 of 80, and one at 70 of 100 stays at 70. Fatigue works the same way against Stamina.
 - A blob ages wherever it is, at home or away. The one exception is a Beloved blob at home (section 8).
-- A blob that reaches the end of its life dies of old age.
+- A blob that reaches the end of its life dies of old age, wherever it is. A blob that dies of old age on an expedition dies out there, and its trip ends.
 - Death is permanent, whether from old age or on an expedition.
 
 ## 8. Love
@@ -137,7 +149,7 @@ Blobs at home act on their own. The player does not control them.
 
 ## 9. Breeding
 
-**Pairing.** Blobs at home pair up on their own. Pairing is mostly chance, but friends are more likely to pair, and so are well-loved blobs. The player does not choose who pairs, except by Matchmake (section 11). A wild blob that comes home pairs with the blob that found it. They do not breed straight away: like any pair, they have children only once both are at home and able to.
+**Pairing.** Blobs at home pair up on their own. Pairing is mostly chance, but the closer two blobs' friendship, the more likely they are to pair, and well-loved blobs are more likely too. The player does not choose who pairs, except by Matchmake (section 11).
 
 **Limits.**
 
@@ -193,7 +205,6 @@ Achievements earned once per world, or once for each item named:
 - **A biome fully cleared.** All three of its checkpoints. Once per biome.
 - **A new evolved stat.** The first time any blob of the world gains it. Once per evolved stat.
 - **A new rank.** The first time any blob of the world reaches it. Once per rank.
-- **The first wild mate** brought home.
 - **The first blob made Beloved.**
 - **The first big mutation** born.
 - **The first blob to die of old age.**
@@ -213,6 +224,8 @@ More may be added. Ideas for them are collected in [ideas/achievements.md](ideas
 ## 12. Expeditions
 
 **Two versions.** This section defines the simple version of expeditions, which is the one built for class. A fuller version, where the player chooses at each checkpoint whether a blob carries on or comes home, is described in [ideas/expeditions.md](ideas/expeditions.md). It is not settled and is not built.
+
+**No wild mates in this version.** Meeting a wild blob and bringing it home is not part of the class version. The idea is kept in [ideas/expeditions.md](ideas/expeditions.md).
 
 **The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. The blob is away for a while, and the player can follow it. Inside the biome the blob meets checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats, and then rests. Everything that happens to a blob on an expedition is decided at a checkpoint, one checkpoint at a time. Nothing is gained on the way between checkpoints. The player sees what happened at a checkpoint when the blob gets there, and its gains, a new rank and any achievements arrive at that moment.
 
@@ -247,20 +260,19 @@ A blob has **cleared** a checkpoint when it has faced it and lived.
 1. It sets off from home towards the first checkpoint.
 2. It travels. Travelling takes time, and less for a faster blob. Fatigue builds on the way.
 3. It arrives and faces the checkpoint. What happens is decided there and then, and the player can see it at once.
-4. If it died or found a wild mate, the trip is over.
+4. If it died, the trip is over.
 5. If that was the last checkpoint, it does not rest: it comes home at once.
 6. Otherwise it rests at the checkpoint for a while, and then either carries on to the next checkpoint or turns back.
 
-A blob carries on for as long as it has the strength for the next stretch. It does not judge the danger ahead. The player cannot call it back and does not choose how far it goes.
+A blob carries on for as long as it has the strength for the next stretch. Only fatigue turns it back. It does not judge the danger ahead, and being badly hurt does not make it turn back, so a blob can die on an expedition. The player cannot call it back and does not choose how far it goes.
 
 **What can happen at a checkpoint.** Exactly one of these:
 
 - **Dies.** The blob is gone for good.
 - **Grows.** Some of the blob's stats rise a little. This is the common result.
 - **Breakthrough.** A big jump in stats, and one rank higher. Uncommon, and rarer at each rank. The blob carries on afterwards. A Grandmaster has no rank left to reach, so it cannot have one.
-- **Wild mate.** The blob meets a wild blob, which comes home with it and joins the world, carrying new genes and perhaps evolved stats. The rarest. It cannot happen while the Meadow is full.
 
-**One roll.** The result comes from a single roll. The blob's stats are compared with the checkpoint's recommended levels, which gives one measure of how ready the blob is for that checkpoint. An evolved stat the blob does not have counts as none at all. That measure sets the chance of each of the four results. Rank, luck, love and fatigue then shift those chances, as the ten rules below describe.
+**One roll.** The result comes from a single roll. The blob's stats are compared with the checkpoint's recommended levels, which gives one measure of how ready the blob is for that checkpoint. An evolved stat the blob does not have counts as none at all. That measure sets the chance of each of the three results. Rank, luck, love and fatigue then shift those chances, as the ten rules below describe.
 
 **Damage.** A blob that lives through the roll still takes damage, which comes off its current health. The less ready the blob was, the more damage it takes. If that damage brings its health to nothing, it dies after all, whatever the roll said. At a checkpoint that tests Evasion, a blob with Evasion has a chance to avoid the damage completely.
 
@@ -270,15 +282,14 @@ A blob carries on for as long as it has the strength for the next stretch. It do
 
 - Each stretch between checkpoints adds fatigue. Later stretches add more, and every stretch adds more in a harsher biome.
 - Fatigue can never be more than the blob's limit, which is its Stamina.
-- Below a certain share of that limit, fatigue does nothing. Above it, the blob is tired: it is more likely to die, takes more damage, and is less likely to have a breakthrough or find a wild mate. The nearer the limit, the worse.
+- Below a certain share of that limit, fatigue does nothing. Above it, the blob is tired: it is more likely to die, takes more damage, and is less likely to have a breakthrough. The nearer the limit, the worse.
 - Resting at a checkpoint takes a little fatigue away. Being at home takes it away quickly.
 - When its rest is over, a blob turns back if the next stretch would bring it to its limit. So Stamina decides how deep a blob can go.
 - A blob that is sent out while it is still tired starts its trip with the fatigue it has.
 
-**How a trip ends.** In one of four ways:
+**How a trip ends.** In one of three ways:
 
-- The blob **dies** at a checkpoint.
-- The blob **finds a wild mate** and brings it home.
+- The blob **dies**, at a checkpoint or of old age on the way.
 - The blob **turns back** exhausted and comes home early.
 - The blob **comes home** after its last checkpoint.
 
@@ -288,7 +299,6 @@ A blob that comes home keeps everything it gained on the way. In this version th
 
 - **Growth.** A blob that grows gains a little in each stat the checkpoint tested, as long as it has that stat. It gains most in the stats where it was furthest below the recommended level, and next to nothing in those where it was far above. A child gains more.
 - **Breakthrough.** The same gains, several times larger, and one rank higher.
-- **Wild mate.** The wild blob is the gain. The blob's stats do not grow at that checkpoint.
 - **A new evolved stat.** A blob that lives through a checkpoint with a hazard, without having that hazard's evolved stat, has a chance to gain the stat. It starts low and can grow from then on.
 - **Regen.** A blob that a checkpoint leaves close to death, and that lives, has a chance to gain Regen, if it does not have it yet.
 - **Stamina.** Stamina is not tested by any checkpoint. It grows when the trip ends and the blob is home again. The more checkpoints the blob cleared, the more it grows. A trip that ended with the blob turning back grows it only slightly.
@@ -298,7 +308,7 @@ Health does not grow on expeditions.
 **What shapes the result.** The ten rules below say which way each thing pushes the result. How strongly each one pushes is tuning: every strength, threshold and chance is a number in the config, described in [data-contract.md](data-contract.md).
 
 1. **Stats too low.** A blob below a checkpoint's recommended stats is more likely to die there. If it survives, it is more likely to grow in the stats it was missing.
-2. **Stats too high.** A blob far above the recommended stats is very unlikely to die and learns little. It rarely has a breakthrough, but it is more likely to wander off and find a wild mate.
+2. **Stats too high.** A blob far above the recommended stats is very unlikely to die and learns little. It rarely has a breakthrough.
 3. **Rank.** A higher rank lowers the chance of dying everywhere, and softens the penalty for being below the recommended stats.
 4. **Luck.** A lucky blob gets a small push toward every good outcome. Love adds a little more for as long as it lasts.
 5. **Fatigue.** Fatigue builds with every stretch between checkpoints, and faster in a harsher biome. Past a certain point a tired blob does worse and dies more easily. A blob that would reach its limit, set by its Stamina, on the next stretch turns back. A long trip grows Stamina. A trip that ends in exhaustion grows it only slightly.
@@ -312,6 +322,6 @@ Health does not grow on expeditions.
 
 These are known gaps. Nothing here is to be built until it is settled and written into the sections above.
 
-- **Expeditions:** the simple version is settled in section 12. The full version, the map view, and how a wild blob is made are not. See [ideas/expeditions.md](ideas/expeditions.md).
+- **Expeditions:** the simple version is settled in section 12. The full version, the map view and wild mates are not. See [ideas/expeditions.md](ideas/expeditions.md).
 - **Achievements:** whether to add more than the ones in section 11. Ideas are collected in [ideas/achievements.md](ideas/achievements.md).
-- **Friendships:** what makes one end, other than a death, and how many friends a blob can have.
+- **Family:** whether blobs know who their relatives are, and whether relatives may pair. See [ideas/relationships.md](ideas/relationships.md).
