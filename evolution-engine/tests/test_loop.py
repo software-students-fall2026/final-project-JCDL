@@ -156,9 +156,10 @@ def test_main_refuses_a_tick_of_zero(monkeypatch):
         main_module.main(ticks=1)
 
 
-def test_advance_worlds_counts_the_active_worlds(db):
-    """Advance worlds counts the active worlds."""
-    db.worlds.insert_many(
-        [{"status": "active"}, {"status": "active"}, {"status": "ended"}]
-    )
-    assert loop.advance_worlds(db, NOW, {}, Registry()) == 2
+def test_advance_worlds_counts_the_active_worlds(db, add_world):
+    """Every active world is moved, ended ones are left alone, broken ones not counted."""
+    add_world()
+    add_world()
+    db.worlds.insert_one({"status": "ended"})
+    db.worlds.insert_one({"status": "active"})
+    assert loop.advance_worlds(db, NOW, DEFAULT_CONFIG, Registry()) == 2

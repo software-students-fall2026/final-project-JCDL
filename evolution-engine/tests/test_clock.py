@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from engine import clock
 from engine.clock import plan_advance, split
 from engine.config import DEFAULT_CONFIG
+from engine.rng import rng_for
 from engine.registry import Registry
 
 NOW = datetime(2026, 12, 12, 12, 0, 0)
@@ -13,6 +14,7 @@ TIME = {
     "away_cap_seconds": 2 * 24 * 3600,
     "resume_slack_seconds": 60,
     "max_step_seconds": 3600,
+    "max_steps_per_tick": 50,
 }
 CAP = timedelta(seconds=TIME["away_cap_seconds"])
 
@@ -122,12 +124,12 @@ def test_a_step_gets_game_time_from_the_speed(db, add_world):
 
 
 def test_the_same_seed_and_step_give_the_same_rolls(db, add_world):
-    """Two worlds with one seed roll the same numbers on the same step."""
+    """A step's rolls come from the world's seed, the step number and the step's name."""
     registry = _recording_registry()
     for _ in range(2):
         clock.advance_world(db, add_world(), NOW, DEFAULT_CONFIG, registry)
     first, second = (ctx.rng.random() for ctx in registry.seen)
-    assert first == second
+    assert first == second == rng_for(11, 1, "record").random()
 
 
 def test_different_steps_roll_different_numbers(db, add_world):
@@ -209,3 +211,65 @@ def test_a_world_whose_player_is_gone_does_not_move(db, add_world):
     world = add_world()
     db.users.delete_many({})
     assert clock.advance_world(db, world, NOW, DEFAULT_CONFIG, Registry()) == 0
+
+
+def test_a_clock_running_ahead_never_moves_the_world_into_the_future():
+    """A last_seen_at after now is treated as now."""
+    plan = plan_advance(
+        NOW - timedelta(seconds=2), NOW + timedelta(minutes=5), NOW, TIME
+    )
+    assert plan.end == NOW
+    assert plan.paused == timedelta(0)
+
+
+def test_a_speed_of_zero_freezes_the_world():
+    """A speed of 0 or less moves nothing and divides by nothing."""
+    plan = plan_advance(NOW - timedelta(hours=1), NOW, NOW, {**TIME, "speed": 0})
+    assert plan.start == plan.end
+
+
+def test_a_long_catch_up_is_spread_over_wake_ups(db, add_world):
+    """At most max_steps_per_tick steps per wake-up; the rest come next time."""
+    start = NOW - timedelta(hours=10)
+    world = add_world(last_seen_at=start, last_tick_at=start)
+    config = {
+        **DEFAULT_CONFIG,
+        "time": {**DEFAULT_CONFIG["time"], "max_steps_per_tick": 4},
+    }
+    assert clock.advance_world(db, world, NOW, config, Registry()) == 4
+    stored = db.worlds.find_one()
+    assert stored["last_tick_at"] == start + timedelta(hours=4)
+    assert clock.advance_world(db, stored, NOW, config, Registry()) == 4
+
+
+def test_a_crash_after_the_skip_never_shifts_twice(db, add_world, monkeypatch):
+    """The clock is moved before the timers, so a retry finds no pause."""
+    paused_at = NOW - timedelta(days=4)
+    world = add_world(last_seen_at=NOW - timedelta(seconds=1), last_tick_at=paused_at)
+    bred = paused_at - timedelta(hours=1)
+    db.blobs.insert_one({"world_id": world["_id"], "alive": True, "last_bred_at": bred})
+
+    def crash(*_args):
+        raise RuntimeError("engine stopped")
+
+    monkeypatch.setattr(clock, "shift_timers", crash)
+    try:
+        clock.advance_world(db, world, NOW, DEFAULT_CONFIG, Registry())
+    except RuntimeError:
+        pass
+    monkeypatch.undo()
+    clock.advance_world(db, db.worlds.find_one(), NOW, DEFAULT_CONFIG, Registry())
+    assert db.blobs.find_one()["last_bred_at"] == bred
+
+
+def test_a_step_is_saved_before_it_runs(db, add_world):
+    """A step that crashes the engine is not rolled again with the same numbers."""
+    registry = Registry()
+    seen_steps = []
+
+    @registry.tick_step(order=10)
+    def look(ctx):
+        seen_steps.append(ctx.db.worlds.find_one()["step"])
+
+    clock.advance_world(db, add_world(), NOW, DEFAULT_CONFIG, registry)
+    assert seen_steps == [1]

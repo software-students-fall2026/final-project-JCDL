@@ -14,14 +14,29 @@ after the cap on time away"):
   one burst. TIMERS lists those fields.
 - A world counts as paused only when the player came back more than
   `time.resume_slack_seconds` after its clock stopped. This also covers the
-  engine being down while the player was playing: that time is skipped too.
+  engine being down while the player was playing: that time is skipped too,
+  as if the world had been paused. If the engine is down while the player is
+  away and the player comes back before it restarts, the whole gap is
+  skipped, because only the latest `last_seen_at` is stored.
+- The cap and the slack are real seconds, not game seconds. Changing
+  `time.speed` changes the pace from the next step on. Times already stored
+  keep the real time they were given.
+
+Crash safety: the clock is written before anything that depends on it. The
+paused time is skipped on the world before timers are shifted, so a crash can
+lose a shift but never shift twice. A step's number is saved before its tick
+steps run, so a crash can skip a step's rolls but never apply them twice.
+
+One wake-up runs at most `time.max_steps_per_tick` steps per world, so a long
+catch-up never holds up the action queue or other worlds. The rest follows on
+the next wake-ups.
 
 plan_advance decides how far a world moves. It is pure, so the rule can be
 tested and tuned without a database.
 """
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import NamedTuple
 
 from engine.rng import rng_for
@@ -39,8 +54,8 @@ TIMERS = (
 class Advance(NamedTuple):
     """How far a world moves this wake-up, in real time."""
 
-    start: object
-    end: object
+    start: datetime
+    end: datetime
     paused: timedelta
 
 
@@ -68,8 +83,10 @@ def plan_advance(last_tick_at, last_seen_at, now, time_config):
     last_seen_at is when the player last loaded the world, or None when the
     player is gone (an account being deleted), which freezes the world.
     """
-    if last_seen_at is None:
+    if last_seen_at is None or time_config["speed"] <= 0:
         return Advance(last_tick_at, last_tick_at, timedelta(0))
+    # A clock running ahead must never move the world into the future.
+    last_seen_at = min(last_seen_at, now)
     start = last_tick_at
     paused = timedelta(0)
     gap = last_seen_at - last_tick_at
@@ -82,13 +99,13 @@ def plan_advance(last_tick_at, last_seen_at, now, time_config):
 
 
 def split(start, end, time_config):
-    """Split a stretch of real time into steps of at most max_step_seconds of game time.
+    """Split real time into steps of at most max_step_seconds of game time.
 
-    Returns the end time of each step.
+    Returns the end time of each step, at most max_steps_per_tick of them.
     """
     longest = timedelta(seconds=time_config["max_step_seconds"] / time_config["speed"])
     ends = []
-    while start < end:
+    while start < end and len(ends) < time_config["max_steps_per_tick"]:
         start = min(end, start + longest)
         ends.append(start)
     return ends
@@ -132,20 +149,20 @@ def advance_world(db, world, now, config, registry):
     user = db.users.find_one({"_id": world["user_id"]}, {"last_seen_at": 1})
     last_seen_at = None if user is None else user.get("last_seen_at")
     plan = plan_advance(world["last_tick_at"], last_seen_at, now, config["time"])
-    if plan.paused:
-        shift_timers(db, world["_id"], plan.paused)
     if plan.start != world["last_tick_at"]:
         db.worlds.update_one(
             {"_id": world["_id"]}, {"$set": {"last_tick_at": plan.start}}
         )
+    if plan.paused:
+        shift_timers(db, world["_id"], plan.paused)
     steps = registry.steps()
     step = world["step"]
     previous = plan.start
     for ends in split(plan.start, plan.end, config["time"]):
         step += 1
-        _run_steps(db, world["_id"], (step, previous, ends), config, steps)
         db.worlds.update_one(
             {"_id": world["_id"]}, {"$set": {"last_tick_at": ends, "step": step}}
         )
+        _run_steps(db, world["_id"], (step, previous, ends), config, steps)
         previous = ends
     return step - world["step"]

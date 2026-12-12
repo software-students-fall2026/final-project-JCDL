@@ -19,7 +19,7 @@ LOG = logging.getLogger(__name__)
 
 
 def advance_worlds(db, now, config, registry):
-    """Move every active world's clock forward. Returns how many worlds.
+    """Move every active world's clock forward. Returns how many moved without error.
 
     A world that fails is logged and skipped, so it never stops the others.
     """
@@ -27,9 +27,9 @@ def advance_worlds(db, now, config, registry):
     for world in db.worlds.find({"status": "active"}):
         try:
             advance_world(db, world, now, config, registry)
+            count += 1
         except Exception:  # pylint: disable=broad-exception-caught
             LOG.exception("World %s failed to move forward", world["_id"])
-        count += 1
     return count
 
 

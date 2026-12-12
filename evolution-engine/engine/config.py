@@ -44,6 +44,8 @@ DEFAULT_CONFIG = {
         "resume_slack_seconds": 60,
         # The most game time one step may cover. A longer gap is split.
         "max_step_seconds": HOUR,
+        # The most steps one world takes in one wake-up. The rest waits.
+        "max_steps_per_tick": 50,
     },
     "blobs": {
         "founders": 4,
