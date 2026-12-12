@@ -29,6 +29,7 @@ Run these from inside `evolution-engine/`.
 - A feature registers itself in `engine/registry.py`: `@action_handler("type")` for an action type, `@tick_step(order=N)` for something that runs for each active world on each step (lowest `order` first; leave gaps).
 - Then name the feature's module once in `FEATURES` in `engine/features.py`.
 - A handler gets an `ActionContext` and either returns (the action is `done`) or raises `Rejected("reason the player reads")`. The common rejections (missing world, another user's world, ended world, a named blob not in the world) are already applied before it runs.
+- One engine runs at a time, and an action is marked only after its handler runs. So a handler checks every rule first and writes last, and a `Rejected` never leaves a partial change.
 - Rule code (breeding, inheritance, expedition rules) stays pure: blobs, config, time and a seeded `random.Random` in, values out. Only handlers and tick steps touch MongoDB.
 - Times are UTC without a time zone (`engine/timeutil.utc_now()`), because that is how pymongo reads them back.
 

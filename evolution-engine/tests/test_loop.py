@@ -3,6 +3,7 @@
 from datetime import datetime
 
 import mongomock
+import pytest
 
 from engine import __main__ as main_module
 from engine import loop
@@ -102,6 +103,52 @@ def test_main_starts_the_loop_with_the_tick_from_the_environment(monkeypatch):
     monkeypatch.setattr(main_module, "run_forever", fake_run_forever)
     main_module.main(ticks=1)
     assert seen == {"loaded": True, "db": "the-db", "tick": 0.5, "ticks": 1}
+
+
+def test_a_failing_step_does_not_stop_other_worlds_or_steps(db):
+    """One step failing for one world leaves every other step and world running."""
+    db.worlds.insert_many([{"status": "active", "n": 1}, {"status": "active", "n": 2}])
+    registry = Registry()
+    ran = []
+
+    @registry.tick_step(order=10)
+    def breaks_on_first(ctx):
+        if ctx.world["n"] == 1:
+            raise RuntimeError("bug")
+        ran.append(("first", ctx.world["n"]))
+
+    @registry.tick_step(order=20)
+    def second(ctx):
+        ran.append(("second", ctx.world["n"]))
+
+    loop.advance_worlds(db, NOW, {}, registry)
+    assert sorted(ran) == [("first", 2), ("second", 1), ("second", 2)]
+
+
+def test_each_step_sees_what_the_step_before_changed(db):
+    """A step reads the world fresh, after the earlier steps wrote to it."""
+    db.worlds.insert_one({"status": "active", "step": 0})
+    registry = Registry()
+    seen = []
+
+    @registry.tick_step(order=10)
+    def count(ctx):
+        ctx.db.worlds.update_one({"_id": ctx.world["_id"]}, {"$inc": {"step": 1}})
+
+    @registry.tick_step(order=20)
+    def look(ctx):
+        seen.append(ctx.world["step"])
+
+    loop.advance_worlds(db, NOW, {}, registry)
+    assert seen == [1]
+
+
+def test_main_refuses_a_tick_of_zero(monkeypatch):
+    """A zero or negative tick would spin the loop, so it is refused."""
+    monkeypatch.setenv("TICK_SECONDS", "0")
+    monkeypatch.setattr(main_module, "load_features", lambda: None)
+    with pytest.raises(ValueError):
+        main_module.main(ticks=1)
 
 
 def test_advance_worlds_counts_the_active_worlds(db):

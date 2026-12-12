@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from bson import ObjectId
+from pymongo.errors import PyMongoError
 
 from engine import actions
 from engine.actions import handle_pending
@@ -147,3 +148,47 @@ def test_the_handler_gets_the_world_the_time_and_the_config(db, world, add_actio
         {"time": {}},
         {},
     )
+
+
+@pytest.mark.parametrize("payload", ["blob_id", ["blob_id"], 5])
+def test_a_payload_that_is_not_a_dictionary_is_rejected(
+    db, world, registry, add_action, payload
+):
+    """A malformed payload is rejected and does not block the queue."""
+    bad = add_action(world_id=world["_id"], payload=payload)
+    good = add_action(world_id=world["_id"])
+    handle_pending(db, NOW, {}, registry)
+    assert db.actions.find_one({"_id": bad})["reason"] == actions.NOT_UNDERSTOOD
+    assert registry.seen == [good]
+
+
+def test_an_action_missing_its_type_is_rejected(db, world, registry, add_action):
+    """An action without a type is rejected, not crashed on."""
+    action_id = add_action(world_id=world["_id"])
+    db.actions.update_one({"_id": action_id}, {"$unset": {"type": ""}})
+    handle_pending(db, NOW, {}, registry)
+    assert db.actions.find_one({"_id": action_id})["reason"] == actions.NOT_UNDERSTOOD
+
+
+def test_delete_account_skips_the_world_check(db, add_action):
+    """delete_account names no world, so it reaches its handler."""
+    seen = []
+    recorder = Registry()
+    recorder.action_handler("delete_account")(seen.append)
+    add_action("delete_account", world_id=ObjectId())
+    handle_pending(db, NOW, {}, recorder)
+    assert len(seen) == 1
+
+
+def test_a_database_error_leaves_the_action_pending(db, world, add_action):
+    """A database failure is raised, so the action is tried again next tick."""
+    recorder = Registry()
+
+    @recorder.action_handler("name_blob")
+    def lose_the_database(_ctx):
+        raise PyMongoError("connection lost")
+
+    action_id = add_action(world_id=world["_id"])
+    with pytest.raises(PyMongoError):
+        handle_pending(db, NOW, {}, recorder)
+    assert db.actions.find_one({"_id": action_id})["status"] == "pending"

@@ -21,6 +21,8 @@ def main(ticks=None):
     )
     load_features()
     tick_seconds = float(os.environ.get("TICK_SECONDS", DEFAULT_TICK_SECONDS))
+    if tick_seconds <= 0:
+        raise ValueError("TICK_SECONDS must be more than 0")
     logging.getLogger(__name__).info("Engine started, waking every %ss", tick_seconds)
     run_forever(connect(), tick_seconds, ticks=ticks)
 
