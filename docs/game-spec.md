@@ -131,7 +131,7 @@ How fast a friendship grows and fades, and how much each tier helps pairing, is 
 
 - A blob's life has three stages: a short childhood, a long adulthood and a short elder stage.
 - Base and evolved stats rise through childhood, stay level for the whole of adulthood, and fall through the elder stage. The fall is the player's warning that a blob is near the end of its life.
-- **Health and fatigue as a blob ages.** When age raises a blob's Health, its current health rises by the same amount, so a healthy child stays at full health as it grows. When age lowers its Health, current health drops only if it is now above the new Health. So a blob at 100 of 100 whose Health falls to 80 is at 80 of 80, and one at 70 of 100 stays at 70. Fatigue works the same way against Stamina.
+- **Health and fatigue as a blob ages.** When age raises a blob's Health, its current health rises by the same amount, so a healthy child stays at full health as it grows. When age lowers its Health, current health drops only if it is now above the new Health. So a blob at 100 of 100 whose Health falls to 80 is at 80 of 80, and one at 70 of 100 stays at 70. Fatigue is how tired a blob is, so it works the other way round: when age raises Stamina, fatigue stays where it is, and when age lowers Stamina, fatigue drops only if it is now above the new Stamina. Growing up never tires a blob.
 - A blob ages wherever it is, at home or away. The one exception is a Beloved blob at home (section 8).
 - A blob that reaches the end of its life dies of old age, wherever it is. A blob that dies of old age on an expedition dies out there, and its trip ends.
 - Death is permanent, whether from old age or on an expedition.

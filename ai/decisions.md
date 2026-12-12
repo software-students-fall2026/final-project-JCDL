@@ -485,7 +485,7 @@ The friendship part of a death moved out of `ageing.py` into two functions in `f
 
 ## 2026-12-12: Health and fatigue as age changes Health and Stamina (Julian)
 
-**Decided:** When age raises a blob's Health, `health_now` rises by the same amount. When age lowers Health, `health_now` is only cut down to the new limit if it is above it. Fatigue works the same way against Stamina. A blob at 100 of 100 that ages to a Health of 80 is at 80 of 80. A blob at 80 of 100 that ages to 80 stays at 80 of 80. The rule is in `docs/game-spec.md` section 7 and the `health_now` and `fatigue` notes of `docs/data-contract.md`.
+**Decided:** When age raises a blob's Health, `health_now` rises by the same amount. When age lowers Health, `health_now` is only cut down to the new limit if it is above it. Fatigue is tiredness, so it works the other way round: when age raises Stamina, `fatigue` stays where it is, and when age lowers Stamina, `fatigue` is only cut down to the new limit. A blob at 100 of 100 that ages to a Health of 80 is at 80 of 80. A blob at 80 of 100 that ages to 80 stays at 80 of 80. The rule is in `docs/game-spec.md` section 7 and the `health_now` and `fatigue` notes of `docs/data-contract.md`.
 
 **Problem:** The ageing entry above (#43) keeps each one's share: a blob at half health stays at half as its Health rises and falls. That means an elder at full health stays at full while its Health falls, but a hurt elder also gets less hurt, and a blob at 80 of 100 drops to 64 of 80 just by ageing.
 
@@ -493,7 +493,9 @@ The friendship part of a death moved out of `ageing.py` into two functions in `f
 - Keep the share rule from #43. Rejected: ageing should change how much Health a blob has, not how hurt it is, and the share rule moves a hurt blob's health on its own.
 - Only cap, on the way up as well. Rejected, for the reason the #43 entry gives: a child's Health more than triples in its first day, so every child would grow up looking badly hurt.
 
-**Why this one:** Growing up never hurts a blob, and growing old never heals one. A child at full health stays at full, and a hurt child stays hurt by the same number of points.
+**Why this one:** Growing up never hurts or tires a blob, and growing old never heals one. A child at full health stays at full, and a hurt child stays hurt by the same number of points.
+
+An earlier draft of this entry had fatigue rise with Stamina like health does. Leo caught in review that a rested child would then reach adulthood about 70% tired, because fatigue counts tiredness, not what is left.
 
 **Known limits:** `evolution-engine/engine/ageing.py` still uses the share rule from #43, so the code and the spec disagree until it changes. That change belongs to the owner of #43.
 

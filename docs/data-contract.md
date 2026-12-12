@@ -201,7 +201,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `age` | number | E | Stored, not worked out from `born_at`, because a Beloved blob at home stops ageing. Founders start at different ages early in adulthood |
 | `life_stage` | enum | E | Life stage |
 | `health_now` | number | E | Health left, from 0 up to `stats_now.health`. Kept up to date at home and away. When age raises `stats_now.health`, this rises by the same amount. When age lowers it, this is only cut down to the new limit |
-| `fatigue` | number | E | From 0 up to `stats_now.stamina`. Kept up to date at home and away. When age raises `stats_now.stamina`, this rises by the same amount. When age lowers it, this is only cut down to the new limit |
+| `fatigue` | number | E | From 0 up to `stats_now.stamina`. Kept up to date at home and away. When age raises `stats_now.stamina`, this stays as it is. When age lowers it, this is only cut down to the new limit |
 | `love` | number | E | The blob's current, fading love |
 | `love_level` | enum | E | Love level. Love alone moves it between the first four. `beloved` is set only by a `make_beloved` action |
 | `rank` | enum | E | Rank. A new blob is `rookie` |
