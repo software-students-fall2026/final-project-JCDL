@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-11T15:28:50+00:00",
+  "branches": [
+    "blob-god-logo"
+  ],
+  "tool": "claude",
+  "session_id": "a169c047-e6be-4b24-9f14-c731bb924812",
+  "git_user_name": "carinutza",
+  "git_user_email": "ilie.carina@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
+  "last_saved": "2026-12-11T15:56:23+00:00",
+  "last_event": "Stop",
+  "source_file": "a169c047-e6be-4b24-9f14-c731bb924812.jsonl",
+  "source_sha256": "e9273dfb7de9143c471a457e978e41d10a498d77b7a80c8c77712442e1c364f2",
+  "copy": {
+    "records": 593,
+    "skipped": 312,
+    "shortened": 38,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 12
+}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Log in · Blob god{% endblock %}
+{% block body_class %}fullscreen{% endblock %}
+{% block content %}
+<p class="eyebrow">Welcome back</p>
+<h2>Log in</h2>
+<form method="post">
+  <label>Username <input name="username" required autocomplete="username"></label>
+  <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+  <button class="btn primary" type="submit">Log in</button>
+</form>
+<p class="muted">New here? <a href="{{ url_for('auth.signup') }}">Sign up</a></p>
+{% endblock %}

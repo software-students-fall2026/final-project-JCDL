@@ -126,3 +126,17 @@
 **Why this one:** A mistake fails with a permission error the first time it runs, so it is caught in testing.
 
 **Known limits:** On a developer's machine and in tests a service may connect without these logins. Setting them up is part of deployment.
+
+## 2026-12-11: Four more look genes, from the agreed blob design (Leo)
+
+**Decided:** A blob's look has four more genes: `legs` (a whole number from 0 to 8), `spikes` (a whole number from 0 to 12), `shape` (`mound` or `dome`) and `element` (one of eleven, listed in `docs/data-contract.md`). Of the genes already listed, `hue` is an angle in degrees from 0 to 359 and `eyes` is a whole number from 1 to 5. A gene that is a word is inherited by copying: the child copies one parent's value, a throwback copies an ancestor's, and a big mutation picks a different value at random. `pattern` and `sheen` stay, and size still comes from age.
+
+**Problem:** The team agreed on a blob design that draws each blob from hue, eyes, legs, spikes, shape and element. The spec and the data contract listed only hue, eyes, pattern and sheen, so most of the agreed look would never be stored or inherited.
+
+**Options considered:**
+- Make size a gene, as the design prototype does. Rejected: the spec already says a blob is born small and grows with age.
+- Write the ranges of the number genes in the data contract. Rejected: the contract says every limit is tuning and lives in `config`.
+
+**Why this one:** The stored genes now match what the agreed design draws, so the web app can draw a blob and the engine can pass its look on.
+
+**Known limits:** One teammate agreed that the spec can change when the reason is explained. The list of new genes has not been discussed with the whole team yet. The design does not draw `pattern` or `sheen`, and whether they should be removed is asked in the pull request. The ranges above are recorded only here until the `config` defaults are agreed.
