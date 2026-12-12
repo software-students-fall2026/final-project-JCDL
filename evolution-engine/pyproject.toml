@@ -1,4 +1,4 @@
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = "--cov=engine --cov=genes --cov-report=term-missing --cov-fail-under=80"
+addopts = "--cov=engine --cov=genes --cov=expeditions --cov-report=term-missing --cov-fail-under=80"

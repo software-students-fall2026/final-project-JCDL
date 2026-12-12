@@ -1,10 +1,27 @@
-"""Shared helpers for the breeding and inheritance tests."""
+"""Shared test helpers: config and blob builders, and an action queue to test against."""
 
 import itertools
+from datetime import datetime, timedelta
 
 import pytest
+from bson import ObjectId
 
+from engine.actions import Rejected
+from engine.registry import Registry
 from genes.inheritance import WAYS
+
+NOW = datetime(2026, 12, 12, 12, 0, 0)
+USER = ObjectId()
+
+
+def _apply(blob, changes):
+    """Apply changes to a test blob. A dictionary changes only the keys it names."""
+    for key, value in changes.items():
+        if isinstance(value, dict):
+            blob[key].update(value)
+        else:
+            blob[key] = value
+    return blob
 
 
 @pytest.fixture
@@ -88,11 +105,106 @@ def make_blob():
             "last_bred_at": None,
             "alive": True,
         }
-        for key, value in changes.items():
-            if isinstance(value, dict):
-                blob[key].update(value)
-            else:
-                blob[key] = value
-        return blob
+        return _apply(blob, changes)
+
+    return build
+
+
+@pytest.fixture
+def world(db):
+    """An active world that belongs to USER, with one blob in it."""
+    world_id = db.worlds.insert_one({"user_id": USER, "status": "active"}).inserted_id
+    db.blobs.insert_one({"_id": "blob-1", "world_id": world_id})
+    return db.worlds.find_one({"_id": world_id})
+
+
+@pytest.fixture
+def add_action(db):
+    """Add a pending action, as the web app would, and return its id."""
+    order = iter(range(1000))
+
+    def add(action_type="name_blob", **fields):
+        action = {
+            "user_id": USER,
+            "world_id": None,
+            "type": action_type,
+            "payload": {},
+            "created_at": NOW - timedelta(minutes=10) + timedelta(seconds=next(order)),
+            "status": "pending",
+            "reason": None,
+            "handled_at": None,
+        }
+        action.update(fields)
+        return db.actions.insert_one(action).inserted_id
+
+    return add
+
+
+@pytest.fixture
+def registry():
+    """A registry with a handler that accepts, and one that rejects."""
+    recorder = Registry()
+    recorder.seen = []
+
+    @recorder.action_handler("name_blob")
+    def accept(ctx):
+        recorder.seen.append(ctx.action["_id"])
+
+    @recorder.action_handler("give_love")
+    def reject(_ctx):
+        raise Rejected("The pool is empty.")
+
+    @recorder.action_handler("create_world")
+    def create(ctx):
+        recorder.seen.append(ctx.action["_id"])
+
+    return recorder
+
+
+@pytest.fixture
+def add_world(db):
+    """Add a player who was just here and their active world, and return the world.
+
+    The world's clock last moved at `last_tick_at` (default NOW minus two
+    seconds), so a tick at NOW moves it one short step.
+    """
+
+    def add(last_seen_at=NOW, last_tick_at=NOW - timedelta(seconds=2), **fields):
+        user_id = db.users.insert_one({"last_seen_at": last_seen_at}).inserted_id
+        document = {
+            "user_id": user_id,
+            "status": "active",
+            "seed": 11,
+            "step": 0,
+            "last_tick_at": last_tick_at,
+        }
+        document.update(fields)
+        world_id = db.worlds.insert_one(document).inserted_id
+        return db.worlds.find_one({"_id": world_id})
+
+    return add
+
+
+@pytest.fixture
+def make_explorer():
+    """Build a blob on an expedition, with stats_now as the rules read it."""
+
+    def build(stats=10, **changes):
+        blob = {
+            "stats_now": {
+                "strength": stats,
+                "speed": stats,
+                "health": 10,
+                "stamina": 10,
+            },
+            "health_now": 10,
+            "fatigue": 0,
+            "rank": "rookie",
+            "hidden": {"luck": 0, "talent": 0, "fertility": 5},
+            "love_level": "stranger",
+            "life_stage": "adult",
+            "location": "travelling",
+        }
+        return _apply(blob, changes)
 
     return build
