@@ -26,8 +26,13 @@ def can_breed(blob, now, config, matchmake=False):
         return False
     if matchmake or blob["last_bred_at"] is None:
         return True
+    speed = config["time"]["speed"]
+    if speed <= 0:
+        # A frozen world (engine/clock.py): no game time passes, so the rest
+        # never ends.
+        return False
     # rest_seconds is game time; `now` and last_bred_at are real times.
-    rest = timedelta(seconds=settings["rest_seconds"] / config["time"]["speed"])
+    rest = timedelta(seconds=settings["rest_seconds"] / speed)
     return now - blob["last_bred_at"] >= rest
 
 

@@ -159,3 +159,22 @@ def test_the_rest_is_game_time(make_blob, make_config):
     rested = make_blob(times_bred=1, last_bred_at=NOW - timedelta(seconds=60))
     assert not can_breed(resting, NOW, config)
     assert can_breed(rested, NOW, config)
+
+
+@pytest.mark.parametrize("speed", [0, -1])
+def test_the_rest_never_ends_in_a_frozen_world(make_blob, make_config, speed):
+    """At a speed of 0 or less no game time passes, so a resting blob stays resting."""
+    config = make_config(rest_seconds=3600)
+    config["time"]["speed"] = speed
+    blob = make_blob(times_bred=1, last_bred_at=NOW - timedelta(days=365))
+    assert not can_breed(blob, NOW, config)
+    assert not pair_can_breed((blob, make_blob()), 5, NOW, config)
+
+
+def test_a_frozen_world_changes_only_the_rest(make_blob, make_config):
+    """A blob that never bred, and a Matchmake, do not depend on the speed."""
+    config = make_config()
+    config["time"]["speed"] = 0
+    resting = make_blob(times_bred=1, last_bred_at=NOW)
+    assert can_breed(make_blob(), NOW, config)
+    assert can_breed(resting, NOW, config, matchmake=True)
