@@ -240,3 +240,131 @@ def test_a_wild_mate_trip_counts_in_full(make_explorer):
     full = rewards.stamina_growth(make_explorer(10), 2, "came_home", CONFIG)
     mate = rewards.stamina_growth(make_explorer(10), 2, "wild_mate", CONFIG)
     assert mate == full
+
+
+class SequenceRandom(random.Random):
+    """A generator that hands out the given draws in order."""
+
+    def __init__(self, *draws):
+        super().__init__(0)
+        self.draws = list(draws)
+
+    def random(self):
+        """The next given draw."""
+        return self.draws.pop(0)
+
+
+def test_growth_draws_follow_the_table_order_not_the_config_order(make_explorer):
+    """Checkpoint 3 lists physical_resistance before evasion; draws go evasion first."""
+    blob = make_explorer(10, stats_now={"evasion": 3, "physical_resistance": 3})
+    checkpoint = _checkpoint(3)
+    assert list(checkpoint["recommended"]).index("physical_resistance") < list(
+        checkpoint["recommended"]
+    ).index("evasion")
+    # strength, speed, evasion, physical_resistance
+    gains = rewards.stat_growth(
+        blob, checkpoint, CONFIG, SequenceRandom(0.5, 0.5, 0.0, 1.0)
+    )
+    growth = CONFIG["expeditions"]["growth"]
+
+    def exact(stat, draw):
+        recommended = checkpoint["recommended"][stat]
+        middle = recommended * evaluate(growth["curve"], 3 / recommended)
+        return middle * (1 + growth["spread"] * (2 * draw - 1))
+
+    assert gains["evasion"] == pytest.approx(exact("evasion", 0.0))
+    assert gains["physical_resistance"] == pytest.approx(
+        exact("physical_resistance", 1.0)
+    )
+
+
+def test_a_child_breakthrough_multiplies_both_factors(make_explorer):
+    """Child factor and jump factor stack."""
+    adult = _growth(make_explorer(10))
+    child = _growth(make_explorer(10, life_stage="child"), breakthrough=True)
+    settings = CONFIG["expeditions"]
+    factor = (
+        settings["growth"]["child_factor"] * settings["breakthrough"]["jump_factor"]
+    )
+    assert child["strength"] == pytest.approx(adult["strength"] * factor)
+
+
+def test_the_same_seed_gives_the_same_gains(make_explorer):
+    """Rule 10: a seed repeats exactly."""
+    outcome = {"result": "grew", "damage": 2.0}
+    first, second = (
+        rewards.checkpoint_gains(
+            make_explorer(10), _checkpoint(2), outcome, CONFIG, random.Random(9)
+        )
+        for _ in range(2)
+    )
+    assert first == second
+
+
+def test_a_draw_equal_to_the_gain_chance_gives_nothing(make_explorer):
+    """The gain chance is strict: a draw of exactly the chance misses."""
+    chance = CONFIG["expeditions"]["evolved"]["gain_chance"]
+    gained = rewards.new_evolved_stats(
+        make_explorer(10), _checkpoint(2), 1, CONFIG, CountingRandom(value=chance)
+    )
+    assert not gained
+
+
+def test_regen_edge_cases(make_explorer):
+    """No Regen for a blob that has it, or with no damage; exactly the share gives it."""
+    start = CONFIG["expeditions"]["evolved"]["start_value"]
+    has_regen = make_explorer(10, stats_now={"regen": 2})
+    assert not rewards.new_evolved_stats(
+        has_regen, _checkpoint(1), 8, CONFIG, CountingRandom(value=0.0)
+    )
+    low = make_explorer(10, health_now=1)
+    assert not rewards.new_evolved_stats(
+        low, _checkpoint(1), 0, CONFIG, CountingRandom(value=0.0)
+    )
+    exactly = rewards.new_evolved_stats(
+        make_explorer(10), _checkpoint(1), 7, CONFIG, CountingRandom(value=0.99)
+    )
+    assert exactly == {"regen": start}
+
+
+def test_regen_as_a_hazard_and_a_near_death_takes_the_larger_chance(make_explorer):
+    """A draw above gain_chance still gives Regen when the blob nearly died."""
+    checkpoint = {"recommended": {"strength": 10, "regen": 2}}
+    gained = rewards.new_evolved_stats(
+        make_explorer(10), checkpoint, 8, CONFIG, CountingRandom(value=0.9)
+    )
+    assert gained == {"regen": CONFIG["expeditions"]["evolved"]["start_value"]}
+
+
+def test_a_blob_with_no_health_does_not_crash(make_explorer):
+    """Health 0 with no damage is simply not a near death."""
+    blob = make_explorer(10, stats_now={"health": 0}, health_now=0)
+    assert not rewards.new_evolved_stats(
+        blob, _checkpoint(1), 0, CONFIG, CountingRandom(value=0.0)
+    )
+
+
+def test_a_zero_level_still_draws_but_gives_no_growth(make_explorer):
+    """A recommended level of 0 keeps the draw count and gives nothing."""
+    counter = CountingRandom()
+    checkpoint = {"recommended": {"strength": 0, "speed": 10}}
+    gains = rewards.stat_growth(make_explorer(10), checkpoint, CONFIG, counter)
+    assert set(gains) == {"speed"}
+    assert counter.draws == 2
+
+
+def test_a_grandmaster_breakthrough_keeps_the_rank(make_explorer):
+    """There is no rank above Grandmaster."""
+    gains, _ = _gains(make_explorer(10, rank="grandmaster"), "breakthrough")
+    assert gains["rank"] == "grandmaster"
+
+
+def test_an_unknown_result_is_refused(make_explorer):
+    """A typo in a result must not pass as grew."""
+    with pytest.raises(ValueError):
+        _gains(make_explorer(10), "grewn")
+
+
+def test_a_dead_blob_gains_no_stamina(make_explorer):
+    """Stamina growth is for living blobs."""
+    assert rewards.stamina_growth(make_explorer(10), 2, "died", CONFIG) == 0
