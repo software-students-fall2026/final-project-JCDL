@@ -660,3 +660,37 @@ An earlier draft of this entry had fatigue rise with Stamina like health does. L
 **Why this one:** It turns each checkpoint into a push-your-luck decision with no new rule for the checkpoint itself. The engine already keeps "does the blob go on?" in one function, so the player's choice replaces it there.
 
 **Known limits:** The map's look and animation are open. The sandbox's trip runner follows the old carry-on rule until it is updated.
+
+## 2026-12-13: Friendship tiers in the engine: the numbers and what #115 builds (Leo)
+
+**Decided:** Starting values for `config.friends` and eight rules for `evolution-engine/engine/friends.py`, settled with Leo while building #115.
+
+- **The numbers.** A pair at home has a 0.25 chance each game hour to spend time together (`meet_chance_per_hour`), which adds 1 to its strength (`strength_per_meeting`). A pair that is apart loses 0.05 an hour (`fade_per_hour`). Tiers start at 3 (Acquaintances), 9 (Friends), 16 (Close friends) and 24 (Best friends). The pairing multipliers are 1.0, 1.25, 1.5, 2.0 and 2.5 from Strangers to Best friends (`tier_pairing`). #115 only stores them; #46 applies them.
+- **The chance for a step is the rate times its hours,** held between 0 and 1. It is no longer compounded.
+- **Every pair at home rolls on every step,** not only pairs that are not friends yet.
+- **A pair has an entry from its first meeting,** with tier `strangers` until its strength reaches 3.
+- **A friendship fades whenever the two are not both at home,** so also when both are away.
+- **A list of ids from before tiers is converted without news:** each id becomes an entry at strength 3, tier `acquaintances`.
+- **Sides that disagree are levelled without news.** Before rolling, the step gives both blobs of a pair the higher strength and the higher tier, and adds the missing side of an entry only one of them holds.
+- **An entry for a blob that is not a living blob of the same world is dropped without news,** and a death adds no `friendship_ended` for such a blob.
+- **A death adds no `friendship_ended` for a pair still at `strangers`.** The entry is still removed from both blobs.
+
+This replaces three parts of the #45 entry above ("Making friends at home"): the key `befriend_chance_per_hour`, the compounded chance, and the roll only for pairs that are not friends yet. `config.friends.pairing_bonus` is replaced by `tier_pairing`. The rest of that entry stands: every life stage makes friends, only a death ends a friendship, state is written before news, and the lower id comes first in an event.
+
+**Problem:** The tiers decision above (2026-12-12) left the rates, the tier starts and the pairing bonus as tuning, and #115 names none of them. It also leaves open how a short step is handled, whether a pair below Acquaintances is stored, what happens to lists stored before tiers, and whether a friendship fades when both blobs are away.
+
+**Options considered:**
+- Keep the meeting chance at 0.05 an hour, with tiers at 1, 3, 5 and 8 meetings. Rejected: with about 8 meetings in a life the day a pair reaches a tier swings by more than two days either way. At 0.25 an hour it swings by about one.
+- Tiers at 3, 15, 27 and 39, so Best friends comes near the end of a seven-day life. This was the first proposal. Rejected by Leo: only adults breed, adulthood is five days and founders start as adults, so a founder pair would reach Close friends as breeding ends and never use the top pairing bonus.
+- Keep compounding the chance. Rejected: it was right for a one-off befriending, but when meetings are counted it gives about 6.9 a day on short steps instead of 6.
+- Keep the key `befriend_chance_per_hour`. Rejected: a database that stored 0.05 under it would ignore the new default, and the name no longer says what the roll does.
+- Leave an entry for a dead blob in place, as #45 did. Rejected by Leo: the data contract says `friends` holds only living blobs, so a stale entry should heal itself.
+
+**Why this one:** At 6 meetings a game day a pair that is always home together reaches the tiers after about 0.5, 1.5, 2.7 and 4 days, so a founder pair has about one adult day left as Best friends. Fading is a fifth of the growth rate: a one-day trip costs 1.2 strength, and the 6 the pair did not gain matters more.
+
+**Known limits:**
+- All of these are starting values to tune in the sandbox (#70). Nobody but Leo has agreed them.
+- Fading when both blobs are away, the stored `strangers` entry and no `friendship_ended` for a `strangers` pair are not in the spec, the data contract or the text of #115. They are listed as assumptions in the pull request for #115.
+- An existing database keeps its stored config. Its `befriend_chance_per_hour` and `pairing_bonus` stay in the document unused, and the new keys come from the defaults. A rate someone tuned under the old key is ignored.
+- A crash between the two writes of a step can lose a `befriended` or `friendship_grew` event, and undoes that step's fade for the pair, because the repair keeps the higher side.
+- Strength has no upper limit.
