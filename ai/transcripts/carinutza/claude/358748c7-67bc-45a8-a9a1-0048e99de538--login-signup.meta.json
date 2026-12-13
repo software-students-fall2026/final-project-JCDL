@@ -9,14 +9,14 @@
   "git_user_name": "carinutza",
   "git_user_email": "ilie.carina@gmail.com",
   "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
-  "last_saved": "2026-12-13T01:28:42+00:00",
+  "last_saved": "2026-12-13T15:44:13+00:00",
   "last_event": "Stop",
   "source_file": "358748c7-67bc-45a8-a9a1-0048e99de538.jsonl",
-  "source_sha256": "4fd9323df17206d569619c9c6eeba9837e1d9a8f28d8613c21a18ee270172b86",
+  "source_sha256": "9b3b0ee1b834924ae4744eef610671724bfe9fb394850969161ed3c97a275ab8",
   "copy": {
-    "records": 1351,
-    "skipped": 682,
-    "shortened": 91,
+    "records": 1680,
+    "skipped": 855,
+    "shortened": 96,
     "redacted": 3,
     "unreadable": 0,
     "limits": [
@@ -24,5 +24,5 @@
       1500
     ]
   },
-  "saves": 19
+  "saves": 28
 }
