@@ -1,14 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{% if world %}Your Meadow · {% endif %}Blob god{% endblock %}
-{% block body_class %}{% if world %}meadow-home{% else %}fullscreen{% endif %}{% endblock %}
+{% block body_class %}{% if world or waiting %}meadow-home{% else %}fullscreen{% endif %}{% endblock %}
 {% block stage_blobs %}{{ stage_blobs | default([]) | tojson }}{% endblock %}
 
 {% block page %}
-{% if world %}
+{% if world or waiting %}
 {# The Meadow home screen from the design canvas: the painted meadow fills the window,
    the player's blobs hop around it, and the corners hold the world's numbers and buttons. #}
 <main class="stage meadow" aria-label="The Meadow" data-lane="middle" data-names>
   <h1 class="visually-hidden">Your Meadow</h1>
+  {% if world %}
 
   <div class="corner top-left">
     <div class="chip love" role="img" aria-label="Love pool: {{ world.love_pool }} of {{ world.love_cap }}">
@@ -51,8 +52,18 @@
   {% if not stage_blobs %}
   <p class="meadow-note">Your blobs are all away from home.</p>
   {% endif %}
+  {% else %}
+  {# Signed up, and the engine has not made the founders yet: the Meadow waits for them
+     and looks again every few seconds, so they appear without a manual refresh. #}
+  <div class="corner top-right">
+    <form method="post" action="{{ url_for('auth.logout') }}"><button class="chip small" type="submit">Log out</button></form>
+  </div>
+  <p class="meadow-note" role="status">Your world is being made. Your four founders are on their way…</p>
+  <script>setTimeout(() => window.location.reload(), 3000);</script>
+  {% endif %}
 </main>
 
+{% if world %}
 <dialog class="popup" id="profile" aria-labelledby="profile-title">
   <button class="close" type="button" aria-label="Close" data-close><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg></button>
   <h2 id="profile-title">Profile</h2>
@@ -70,20 +81,16 @@
     popup.querySelector('[data-close]').addEventListener('click', () => popup.close());
   });
 </script>
+{% endif %}
 {% else %}
 {{ super() }}
 {% endif %}
 {% endblock %}
 
 {% block content %}
-{% if waiting %}
-<h2>Almost there</h2>
-<p class="intro">Your world is being made. The founders will appear soon. Refresh the page in a moment.</p>
-{% else %}
 <h2>No world yet</h2>
 <p class="intro">You have no world yet. Start one and four founder blobs arrive in an empty Meadow.</p>
 <form method="post" action="{{ url_for('world.new_world') }}">
   <button class="btn primary" type="submit">Start a world</button>
 </form>
-{% endif %}
 {% endblock %}

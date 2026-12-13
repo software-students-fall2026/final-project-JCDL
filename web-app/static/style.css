@@ -202,3 +202,4 @@ body.fullscreen .pill button { color: var(--ink); text-decoration: underline; fo
   .chip .bar { width: 90px; }
   .tile .face { --tile: 56px !important; }
 }
+button.chip { cursor: pointer; }

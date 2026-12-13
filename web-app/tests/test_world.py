@@ -58,7 +58,9 @@ def test_web_app_never_writes_worlds(db, signup):
 def test_waiting_page_while_pending(client, signup):
     """Waiting page while pending."""
     signup()
-    assert b"Your world is being made" in client.get("/").data
+    page = client.get("/").data
+    assert b"Your world is being made" in page
+    assert b"window.location.reload" in page  # looks again until the founders arrive
 
 
 def test_start_world_does_not_duplicate_pending(client, db, signup):
@@ -214,3 +216,12 @@ def test_note_when_every_blob_is_away(client, db, signup):
     make_world(db, user["_id"])
     db.blobs.update_many({}, {"$set": {"location": "quest"}})
     assert b"Your blobs are all away from home." in client.get("/").data
+
+
+def test_meadow_stops_refreshing_once_the_world_exists(client, db, signup):
+    """The page only reloads itself while it waits for the founders."""
+    signup()
+    user = db.users.find_one()
+    db.actions.update_many({}, {"$set": {"status": "done"}})
+    make_world(db, user["_id"])
+    assert b"window.location.reload" not in client.get("/").data
