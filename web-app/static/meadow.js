@@ -167,5 +167,11 @@ if (loveOpener) loveOpener.addEventListener('click', fillLoveInfo);
 const rosterOpener = document.querySelector('[data-open="blob-list"]');
 if (rosterOpener) rosterOpener.addEventListener('click', fillRoster);
 
+// The Family button opens the tree. Clicking a living blob there opens its card on top.
+const treeOpener = document.querySelector('[data-family-tree]');
+if (treeOpener && window.FamilyTree) {
+  treeOpener.addEventListener('click', () => window.FamilyTree.open({ onPick: (id) => window.BlobCard.open(id, data.cards) }));
+}
+
 window.stageOptions = { onTap: giveLove, onMenu: openCard };
 })();
