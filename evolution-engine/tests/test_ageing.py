@@ -59,6 +59,11 @@ def _add(db, **changes):
     return db.blobs.insert_one(_blob(**changes)).inserted_id
 
 
+def _friend(blob_id, strength=3.0, tier="acquaintances"):
+    """One entry of a blob's `friends`, as the data contract stores it."""
+    return {"blob_id": blob_id, "strength": strength, "tier": tier}
+
+
 def _step(db, world_id="world-1", game_seconds=10, config=None):
     """What a tick step gets for one step of a world."""
     world = db.worlds.find_one({"_id": world_id}) or {"_id": world_id}
@@ -455,15 +460,19 @@ def test_a_death_ends_the_blobs_friendships(db):
     """Both sides lose the friendship, with one friendship_ended event per friend."""
     first = _add(db, age=200)
     second = _add(db, age=200)
-    other = _add(db, age=200, friends=[first])
-    dying = _add(db, age=495, life_stage="elder", friends=[first, second])
-    db.blobs.update_one({"_id": first}, {"$set": {"friends": [dying, other]}})
-    db.blobs.update_one({"_id": second}, {"$set": {"friends": [dying]}})
+    other = _add(db, age=200, friends=[_friend(first)])
+    dying = _add(
+        db, age=495, life_stage="elder", friends=[_friend(first), _friend(second)]
+    )
+    db.blobs.update_one(
+        {"_id": first}, {"$set": {"friends": [_friend(dying), _friend(other)]}}
+    )
+    db.blobs.update_one({"_id": second}, {"$set": {"friends": [_friend(dying)]}})
     ageing.age_blobs(_step(db, game_seconds=10))
     assert db.blobs.find_one({"_id": dying})["friends"] == []
-    assert db.blobs.find_one({"_id": first})["friends"] == [other]
+    assert db.blobs.find_one({"_id": first})["friends"] == [_friend(other)]
     assert db.blobs.find_one({"_id": second})["friends"] == []
-    assert db.blobs.find_one({"_id": other})["friends"] == [first]
+    assert db.blobs.find_one({"_id": other})["friends"] == [_friend(first)]
     assert _events(db) == [
         ("friendship_ended", [dying, first], None),
         ("friendship_ended", [dying, second], None),
@@ -474,8 +483,8 @@ def test_a_death_ends_the_blobs_friendships(db):
 def test_two_friends_dying_together_end_their_friendship_once(db):
     """Friends that die in the same step add one friendship_ended, not two."""
     first = _add(db, age=495, life_stage="elder")
-    second = _add(db, age=495, life_stage="elder", friends=[first])
-    db.blobs.update_one({"_id": first}, {"$set": {"friends": [second]}})
+    second = _add(db, age=495, life_stage="elder", friends=[_friend(first)])
+    db.blobs.update_one({"_id": first}, {"$set": {"friends": [_friend(second)]}})
     ageing.age_blobs(_step(db, game_seconds=10))
     assert _events(db) == [
         ("friendship_ended", [first, second], None),
@@ -487,8 +496,8 @@ def test_two_friends_dying_together_end_their_friendship_once(db):
 def test_a_crash_after_the_death_is_written_never_repeats_the_news(db, monkeypatch):
     """The state is written first, so the next step adds nothing for a dead blob."""
     friend = _add(db, age=200)
-    dying = _add(db, age=495, life_stage="elder", friends=[friend])
-    db.blobs.update_one({"_id": friend}, {"$set": {"friends": [dying]}})
+    dying = _add(db, age=495, life_stage="elder", friends=[_friend(friend)])
+    db.blobs.update_one({"_id": friend}, {"$set": {"friends": [_friend(dying)]}})
 
     def crash(*_args):
         raise RuntimeError("the engine stopped")
@@ -506,8 +515,8 @@ def test_a_crash_after_the_death_is_written_never_repeats_the_news(db, monkeypat
 def test_a_crash_between_the_two_blob_writes_repairs_itself(db, monkeypatch):
     """Friends are cleaned first, so a crash never leaves a dead blob in a list."""
     friend = _add(db, age=200)
-    dying = _add(db, age=495, life_stage="elder", friends=[friend])
-    db.blobs.update_one({"_id": friend}, {"$set": {"friends": [dying]}})
+    dying = _add(db, age=495, life_stage="elder", friends=[_friend(friend)])
+    db.blobs.update_one({"_id": friend}, {"$set": {"friends": [_friend(dying)]}})
 
     update_one = db.blobs.update_one
 
@@ -522,7 +531,7 @@ def test_a_crash_between_the_two_blob_writes_repairs_itself(db, monkeypatch):
     monkeypatch.undo()
     assert db.blobs.find_one({"_id": friend})["friends"] == []
     blob = db.blobs.find_one({"_id": dying})
-    assert (blob["alive"], blob["friends"]) == (True, [friend])
+    assert (blob["alive"], blob["friends"]) == (True, [_friend(friend)])
     assert _events(db) == []
 
     ageing.age_blobs(_step(db, game_seconds=10))
@@ -636,7 +645,7 @@ def test_founders_live_their_whole_lives_and_the_world_ends(db):
         {
             "_id": "config",
             "time": {"speed": 3600},
-            "friends": {"befriend_chance_per_hour": 0},
+            "friends": {"meet_chance_per_hour": 0},
         }
     )
     action = {"_id": ObjectId(), "user_id": user_id, "type": "create_world"}

@@ -101,9 +101,29 @@ DEFAULT_CONFIG = {
         },
     },
     "friends": {
-        "befriend_chance_per_hour": 0.05,
-        # How much likelier two friends are to pair.
-        "pairing_bonus": 2.0,
+        # The chance that one pair of blobs at home spends time together in
+        # a game hour, and the strength their friendship gains when it does.
+        "meet_chance_per_hour": 0.25,
+        "strength_per_meeting": 1,
+        # Strength lost in each game hour the two are apart.
+        "fade_per_hour": 0.05,
+        # Where each tier starts, in a pair's strength. Below the first a
+        # pair is Strangers. At 6 meetings a game day these are reached
+        # after about 0.5, 1.5, 2.7 and 4 days together.
+        "tier_starts": {
+            "acquaintances": 3,
+            "friends": 9,
+            "close_friends": 16,
+            "best_friends": 24,
+        },
+        # How much likelier a pair of each tier is to pair (a multiplier).
+        "tier_pairing": {
+            "strangers": 1.0,
+            "acquaintances": 1.25,
+            "friends": 1.5,
+            "close_friends": 2.0,
+            "best_friends": 2.5,
+        },
     },
     "breeding": {
         # Agreed starting values (ai/decisions.md).
