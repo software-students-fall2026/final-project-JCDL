@@ -636,6 +636,26 @@ An earlier draft of this entry had fatigue rise with Stamina like health does. L
 - A step that crosses two stages uses the net change. A child that turns elder in one step gains only what its Health gained from the start of the step to its end.
 - Healing and fatigue recovery at home are still not built (#106).
 
+## 2026-12-13: Healing and rest at home run after ageing and before trips (Leonid)
+
+**Decided:** A tick step at order 15 heals every living blob at home and takes away its fatigue, with the `heal` and `recover` rules in `expeditions/rules.py` (#106).
+
+- It runs after ageing (order 10), so it uses the limits ageing just set, and a blob that died of old age in the step is skipped.
+- It runs before the trips step (#58), so it only sees blobs that began the step at home. The trips step must be registered above 15.
+- `health_now` and `fatigue` are stored unrounded.
+- Healing adds no news event, and a blob with nothing to change gets no write.
+
+**Problem:** The rules existed but nothing called them, so no blob ever healed or rested.
+
+**Options considered:**
+- Before ageing. Rejected: healing would use last step's limits.
+- After the trips step. Rejected: a blob healed on the road would be healed again at home for the same step.
+- Round to 2 decimals, as ageing does for stats. Rejected: a blob with 10 Health heals 0.000023 a second, so rounding would erase the healing on a short step.
+
+**Why this one:** Each blob is healed once per step, at the limits it has now.
+
+**Known limits:** In a catch-up step of up to one game hour, a blob that arrives home mid-step gets no home-rate rest for the remainder of that step. That is at most 18% of its Stamina limit, once per trip.
+
 ## 2026-12-13: The player decides at each checkpoint, and the simple expedition model is dropped (Julian)
 
 **Decided:** Expeditions have one version, the one where the player decides at each checkpoint. It replaces "The simple expedition model" above and the parts of "Expedition rules confirmed, with a survival target" that assumed the blob runs its trip on its own. What each checkpoint tests, the single roll, damage, healing, fatigue and growth stay as they were.
