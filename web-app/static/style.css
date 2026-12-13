@@ -57,17 +57,35 @@ a { color: var(--accent); }
   background: rgba(255, 255, 255, .05); border-radius: 10px; }
 .blobs li span { color: var(--muted); font-size: .85rem; }
 
-/* Login and signup: the painted meadow fills the whole window. The card keeps the
-   design's own colours: pink eyebrow and links, white heading, muted labels. */
-body.fullscreen { min-height: 100vh; background: #cfdbe6 url("meadow.jpg") center 70% / cover no-repeat fixed; }
+/* Login and signup follow the design canvas in docs/design: the golden-hour meadow fills the
+   window, and the card is cream with a thick ink outline, Fredoka lettering and a yellow button. */
+body.fullscreen { --ink: #3b2a4f; --cream: #fff7e6; --button: #ffd36b; --round: Fredoka, "Trebuchet MS", system-ui, sans-serif;
+  min-height: 100vh; font-family: var(--round); color: var(--ink); color-scheme: light;
+  background: #e9b77a url("meadow-golden.jpg") center / cover no-repeat fixed; }
 body.fullscreen .page { max-width: none; min-height: 100vh; padding: 0; }
 body.fullscreen header { position: absolute; z-index: 50; top: 16px; left: clamp(16px, 4vw, 48px); }
 body.fullscreen .logo { height: 170px; filter: drop-shadow(0 2px 6px rgba(20, 14, 40, .35)); }
-body.fullscreen .stage { flex: 1; aspect-ratio: auto; min-height: 100vh; background: none; border: 0; border-radius: 0; overflow: visible; }
-body.fullscreen .card { left: 11%; transform: translateY(-50%); }
+body.fullscreen .stage { flex: 1; aspect-ratio: auto; min-height: max(100vh, 620px); background: none; border: 0; border-radius: 0; overflow: hidden; }
+body.fullscreen .card { top: 58%; left: 11%; transform: translateY(-50%); width: min(380px, calc(100% - 24px)); padding: 28px; gap: 14px;
+  background: var(--cream); backdrop-filter: none; border: 4px solid var(--ink); border-radius: 26px;
+  box-shadow: 0 8px 0 rgba(59, 42, 79, .5); color: var(--ink); font-size: 16px; }
+body.fullscreen .card h2 { font: 700 40px/1 var(--round); }
+body.fullscreen .card .intro { font-size: 17px; }
+body.fullscreen .card form { gap: 14px; }
+body.fullscreen .card label { gap: 4px; font-size: 16px; font-weight: 600; color: var(--ink); }
+body.fullscreen .card input { min-height: 48px; padding: 8px 14px; border: 3px solid var(--ink); border-radius: 14px;
+  background: #fff; color: var(--ink); font: 500 17px var(--round); }
+body.fullscreen .card a { color: var(--ink); font-weight: 600; }
+body.fullscreen .card .btn.primary { align-self: stretch; min-height: 48px; padding: 8px 20px; background: var(--button);
+  border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 rgba(59, 42, 79, .45);
+  color: var(--ink); font: 600 17px var(--round); }
+body.fullscreen .card .flash { background: #ffe3ec; border: 2px solid var(--ink); color: var(--ink); border-radius: 14px; }
+body.fullscreen input:focus-visible, body.fullscreen a:focus-visible, body.fullscreen button:focus-visible {
+  outline: 3px solid #fff; outline-offset: 2px; border-color: var(--ink); }
 @media (max-width: 720px) {
   body.fullscreen .logo { height: 110px; }
   body.fullscreen .card { left: 50%; top: 60%; transform: translate(-50%, -50%); }
+  body.fullscreen .blob { display: none; }
 }
 
 /* Blobs on the stage, drawn by blob.js. left and bottom say where a blob's feet are, and
