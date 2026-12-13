@@ -267,7 +267,7 @@ A blob has **cleared** a checkpoint when it has faced it and lived.
 
 The player can choose only while the blob waits at a checkpoint. A blob that is travelling cannot be called back. A blob whose player never chooses waits at its checkpoint for as long as it takes. It keeps healing and resting, but it keeps ageing too, so it can die of old age out there. Being badly hurt or tired never makes a blob turn back on its own: that is the player's call, so a blob can die on an expedition.
 
-**Known paths are quicker.** The first time a blob heads for a checkpoint it does not know the way, and the stretch takes longer. Once it has reached a checkpoint, it knows the way there, and every later stretch to that checkpoint, on this trip or a later one, is quicker. Each blob learns its own way. The way home is always known.
+**Known paths are quicker.** The first time a blob heads for a checkpoint it does not know the way, and the stretch takes longer. Once it has reached a checkpoint, it knows the way there, and every later stretch to that checkpoint, on this trip or a later one, is quicker. Each blob learns its own way. The game remembers how many times each blob has reached each checkpoint, and the player can see it. The way home is always known.
 
 **The way home.** Coming home takes time: as long as the stretches back to the Meadow, at the quicker pace of a known path. On the way home the blob heals, gains no fatigue and faces no checkpoint. It can still die of old age.
 

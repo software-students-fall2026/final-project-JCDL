@@ -207,7 +207,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `rank` | enum | E | Rank. A new blob is `rookie` |
 | `location` | enum or null | E | Location. `travelling` is on the way to a checkpoint or on the way home, `resting` is waiting at a checkpoint. Null once the blob is dead |
 | `expedition_id` | id or null | E | The running expedition, while the blob is away |
-| `known_paths` | object | E | Biome to the deepest checkpoint this blob has ever reached there, from 0 to 3. A missing biome is 0. The blob knows the way to every checkpoint up to that one, so stretches to them are quicker (game spec, section 12) |
+| `checkpoint_visits` | object | E | Biome to a list of 3 numbers: how many times this blob has reached each checkpoint of that biome, the first entry for checkpoint 1. A missing biome is all 0. The player can see the counts. A checkpoint with a count above 0 is one the blob knows the way to, so stretches to it are quicker (game spec, section 12) |
 
 **Friends and breeding.**
 
@@ -273,7 +273,7 @@ A blob that lives can keep going, so one log can hold several results. Whether t
 
 - **Setting off.** The engine creates the document with `checkpoint` 0 and `heading` `onward`, sets the blob's `location` to `travelling`, and sets `stretch_started_at` and `next_change_at` to the start and end of the first stretch.
 - **Travelling.** On each wake-up the engine adds the share of the stretch's fatigue that has passed, and heals the blob. Nothing else changes.
-- **Arriving.** At `next_change_at` the engine raises `checkpoint` by one, decides the result, changes the blob, raises the blob's `known_paths` for the biome if this checkpoint is deeper than it knew, and adds the `log` entry. If the blob lives, its `location` becomes `resting`, `heading` becomes null, `stretch_started_at` becomes the time it arrived and `next_change_at` null.
+- **Arriving.** At `next_change_at` the engine raises `checkpoint` by one, decides the result, changes the blob, adds 1 to the blob's `checkpoint_visits` for this checkpoint, and adds the `log` entry. If the blob lives, its `location` becomes `resting`, `heading` becomes null, `stretch_started_at` becomes the time it arrived and `next_change_at` null.
 - **Waiting.** On each wake-up the engine heals the blob and takes away fatigue at the rate for resting at a checkpoint. It waits until the player sends an `expedition_choice`.
 - **Keep going.** The engine sets `heading` to `onward`, the blob's `location` to `travelling`, and the two times to the start and end of the next stretch, as when setting off.
 - **Come home.** The engine sets `heading` to `home`, the blob's `location` to `travelling`, and the two times to the start and end of the way home. On the way home the engine heals the blob and adds no fatigue.
@@ -422,7 +422,7 @@ Each checkpoint:
 | `healing.regen_bonus` | number | How much faster each point of Regen makes that |
 | `travel.speed_curve` | curve | From a blob's Speed to a multiplier on `travel_seconds` |
 | `travel.spread` | number | How far chance can move the travel time up or down, as a share |
-| `travel.known_path_factor` | number | Multiplies the travel time of a stretch to a checkpoint the blob already knows (`blobs.known_paths`), and of every stretch on the way home. Below 1 |
+| `travel.known_path_factor` | number | Multiplies the travel time of a stretch to a checkpoint the blob already knows (one with a count above 0 in `blobs.checkpoint_visits`), and of every stretch on the way home. Below 1 |
 | `growth.curve` | curve | From one stat, as a share of its recommended level, to how much that stat grows, as a share of the recommended level |
 | `growth.spread` | number | How far chance can move each gain up or down, as a share |
 | `growth.child_factor` | number | Multiplies a child's gains |
@@ -520,11 +520,11 @@ Stat keys, used in `base`, `evolved`, `stats_now`, `hidden` and `gains`:
 | 9. Breeding | `blobs.parents`, `found_by`, `mutations`, `times_bred`, `last_bred_at` |
 | 10. Ranks | `blobs.rank` |
 | 11. Deity points | `worlds.deity_points`, `achievements`, `open_biomes`, `love_cap_raises`, `meadow_expansions` |
-| 12. Expeditions | `expeditions`, and the `expedition_choice` action; `blobs.location`, `expedition_id`, `known_paths`, `health_now`, `fatigue`; `worlds.seed`, `step` for repeatable results; the `expeditions` group in `config` for the biomes and checkpoints |
+| 12. Expeditions | `expeditions`, and the `expedition_choice` action; `blobs.location`, `expedition_id`, `checkpoint_visits`, `health_now`, `fatigue`; `worlds.seed`, `step` for repeatable results; the `expeditions` group in `config` for the biomes and checkpoints |
 
 ## 9. Provisional parts
 
-Expeditions are settled (game spec, section 12), and so are the `expeditions` collection, `blobs.known_paths`, the `send_expedition` and `expedition_choice` payloads and the `expeditions` group in `config`.
+Expeditions are settled (game spec, section 12), and so are the `expeditions` collection, `blobs.checkpoint_visits`, the `send_expedition` and `expedition_choice` payloads and the `expeditions` group in `config`.
 
 **Wild blobs are not in the class version** (game spec, section 12). The fields and values for them stay in this file so a later version can use them, but the engine never writes them: `blobs.origin` `wild`, `blobs.found_by`, `expeditions.wild_blob_id`, the `wild_mate` Outcome and Checkpoint result, the `first_wild_mate` achievement, and `odds.wild_mate_curve`, which stays at 0.
 
