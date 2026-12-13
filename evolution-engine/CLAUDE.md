@@ -15,6 +15,7 @@ Run these from inside `evolution-engine/`.
 | Lint | `pipenv run pylint $(git ls-files '*.py')` |
 | Run | `pipenv run python -m engine` (needs `MONGO_URI`, `MONGO_DBNAME`, `TICK_SECONDS`; see `../env.example`) |
 | Build the image | `docker build -t blob-god-evolution-engine .` |
+| Run the whole game in containers | `docker compose up --build` from the repository root. `docker compose logs -f evolution-engine` shows the engine's log |
 
 `pipenv run pytest` fails under 80% coverage. Tests use `mongomock`, never a real database.
 

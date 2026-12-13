@@ -1,10 +1,40 @@
 services:
   mongodb:
     image: mongo
+    # Only this computer can reach the database, for running the services with pipenv.
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web-app:
+    build: ./web-app
+    init: true
+    ports:
+      - "5001:8000"
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      MONGO_DBNAME: ${MONGO_DBNAME:-blob_god}
+      SECRET_KEY: ${SECRET_KEY:?Copy env.example to .env and set SECRET_KEY}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  evolution-engine:
+    build: ./evolution-engine
+    init: true
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      MONGO_DBNAME: ${MONGO_DBNAME:-blob_god}
+      TICK_SECONDS: ${TICK_SECONDS:-2}
+    depends_on:
+      mongodb:
+        condition: service_healthy
 
 volumes:
   mongo-data:
