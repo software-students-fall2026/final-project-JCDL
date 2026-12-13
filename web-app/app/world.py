@@ -28,14 +28,31 @@ def home():
             "born_at", 1
         )
     )
-    shown = {"created_at": world.get("created_at")}
     return render_template(
         "home.html",
-        world=shown,
+        world=meadow_hud(world, blobs),
         blobs=blobs,
         stage_blobs=stage_blobs(blobs),
         waiting=False,
     )
+
+
+def meadow_hud(world, blobs):
+    """The numbers the Meadow's corners show, and nothing else from the world.
+
+    Never the seed or the step (data contract section 5). Room counts every living
+    blob, because blobs away on expeditions keep their place at home.
+    """
+    pool = world.get("love_pool") or 0
+    cap = world.get("love_cap") or 0
+    return {
+        "love_pool": round(pool),
+        "love_cap": round(cap),
+        "love_share": min(100, max(0, round(100 * pool / cap))) if cap else 0,
+        "deity_points": world.get("deity_points") or 0,
+        "living": len(blobs),
+        "capacity": world.get("capacity") or 0,
+    }
 
 
 def stage_blobs(blobs):

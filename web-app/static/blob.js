@@ -349,18 +349,25 @@ function hop(element) {
 }
 
 // Where a blob may stand, in percent of the stage: across, and up from the bottom.
-// The stage's data-lane="right" keeps blobs clear of a card on the left.
+// The stage's data-lane="right" keeps blobs clear of a card on the left, and
+// data-lane="middle" keeps them clear of the buttons in the bottom corners.
 function lane(stage) {
-  const right = stage.dataset.lane === 'right' && window.innerWidth > 720;
+  const wide = window.innerWidth > 720;
+  if (stage.dataset.lane === 'middle') {
+    return wide ? { left: 18, right: 76, low: 14, high: 52 } : { left: 18, right: 82, low: 22, high: 50 };
+  }
+  const right = stage.dataset.lane === 'right' && wide;
   return { left: right ? 42 : 6, right: 94, low: 4, high: 16 };
 }
 
-function place(element, x, y) {
+function place(element, x, y, area) {
   element.style.left = x.toFixed(1) + '%';
   element.style.bottom = y.toFixed(1) + '%';
-  // Blobs further back stand higher up the stage and look smaller.
-  element.style.setProperty('--depth', (1 - (y - 4) / 40).toFixed(3));
-  element.style.zIndex = String(30 - Math.round(y));
+  // Blobs further back stand higher up the stage and look smaller: the back of the
+  // lane is 60% of the front.
+  const back = (y - area.low) / Math.max(1, area.high - area.low);
+  element.style.setProperty('--depth', (1 - 0.4 * back).toFixed(3));
+  element.style.zIndex = String(40 - Math.round(y / 2));
 }
 
 function wander(element, stage) {
@@ -370,7 +377,7 @@ function wander(element, stage) {
   const from = parseFloat(element.style.left);
   element.style.setProperty('--turn', x < from ? '-1' : '1');
   element.classList.add('walking');
-  place(element, x, y);
+  place(element, x, y, area);
   setTimeout(() => {
     element.classList.remove('walking');
     if (Math.random() < 0.8) hop(element);
@@ -391,8 +398,16 @@ function roam(stage, list) {
     }
     const size = blob.size || SIZE_BY_STAGE[blob.life_stage];
     element.innerHTML = '<span class="hopper">' + svg(blob.genes, size) + '</span>';
+    // A stage with data-names writes each blob's name under it.
+    if (blob.name && 'names' in stage.dataset) {
+      const label = document.createElement('span');
+      label.className = 'blob-name';
+      label.setAttribute('aria-hidden', 'true');
+      label.textContent = blob.name;
+      element.appendChild(label);
+    }
     const share = list.length === 1 ? 0.5 : i / (list.length - 1);
-    place(element, area.left + share * (area.right - area.left), area.low + Math.random() * (area.high - area.low));
+    place(element, area.left + share * (area.right - area.left), area.low + Math.random() * (area.high - area.low), area);
     stage.appendChild(element);
     if (stillness.matches) return;
     element.addEventListener('click', () => hop(element));

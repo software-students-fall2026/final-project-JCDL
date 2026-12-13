@@ -145,3 +145,60 @@ body.fullscreen .blob { width: calc(clamp(96px, 13vw, 190px) * var(--depth, 1));
 @keyframes twinkle { from { opacity: .2; } to { opacity: 1; } }
 @keyframes lean { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
 @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+
+/* The Meadow home screen, from the design canvas: the daytime meadow fills the window, the
+   player's blobs hop across it, and cream chips and tiles sit in the four corners. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body.meadow-home, body.fullscreen { --ink: #3b2a4f; --cream: #fff7e6; --button: #ffd36b; --muted-ink: #7a6a8c;
+  --round: Fredoka, "Trebuchet MS", system-ui, sans-serif; }
+body.meadow-home { margin: 0; font-family: var(--round); color: var(--ink); color-scheme: light; background: #7fb86a; }
+.meadow { position: relative; height: 100vh; min-height: 560px; overflow: hidden; aspect-ratio: auto; border: 0; border-radius: 0;
+  background: #7fb86a url("meadow-day.jpg") center / cover no-repeat; }
+.meadow .corner { position: absolute; z-index: 150; display: flex; gap: 10px; }
+.meadow .top-left { left: 20px; top: 18px; flex-direction: column; align-items: flex-start; }
+.meadow .top-right { right: 20px; top: 18px; align-items: center; }
+.meadow .bottom-left { left: 20px; bottom: 20px; }
+.meadow .bottom-right { right: 20px; bottom: 20px; gap: 16px; align-items: flex-end; }
+.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 14px 6px 10px;
+  background: var(--cream); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 5px 0 rgba(59, 42, 79, .45);
+  font: 600 18px var(--round); color: var(--ink); }
+.chip.small { min-height: 40px; padding: 4px 14px; font-size: 15px; }
+.chip .bar { display: block; width: 150px; height: 16px; background: #eadfcd; border: 2.5px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.chip .bar span { display: block; height: 100%; background: #ff8fb3; }
+.round { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; cursor: pointer;
+  background: var(--cream); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 5px 0 rgba(59, 42, 79, .45); }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; background: none; border: 0;
+  cursor: pointer; color: #fff; font: 600 15px var(--round); text-shadow: 0 2px 0 var(--ink), 0 0 6px var(--ink); }
+.tile .face { display: flex; align-items: center; justify-content: center; width: var(--tile); height: var(--tile);
+  background: var(--cream); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 5px 0 rgba(59, 42, 79, .45); }
+.tile:disabled { cursor: default; }
+.tile:disabled .face { filter: saturate(.55); opacity: .85; }
+.tile .soon { position: absolute; top: -8px; right: -10px; padding: 1px 8px; background: var(--button); border: 2.5px solid var(--ink);
+  border-radius: 999px; color: var(--ink); text-shadow: none; font-size: 12px; }
+.meadow-note { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 6px 16px; border-radius: 999px;
+  background: rgba(59, 42, 79, .72); color: #fff; font: 500 15px var(--round); white-space: nowrap; }
+.meadow .blob { width: calc(clamp(130px, 17vw, 250px) * var(--depth, 1)); }
+.blob-name { position: absolute; left: 50%; top: 86%; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font: 600 14px var(--round); color: #fff; text-shadow: 0 2px 0 var(--ink), 0 0 5px var(--ink); }
+.meadow button:focus-visible, .popup button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* Pop-ups over the Meadow: a cream card with a pink close button on its corner. */
+.popup { width: min(460px, calc(100% - 56px)); padding: 24px 26px; overflow: visible; background: var(--cream);
+  border: 4px solid var(--ink); border-radius: 26px; box-shadow: 0 8px 0 rgba(59, 42, 79, .5); color: var(--ink); font: 17px var(--round); }
+.popup::backdrop { background: rgba(46, 32, 66, .5); }
+.popup h2 { margin: 0 0 10px; font: 700 28px/1.1 var(--round); }
+.popup p { margin: 0 0 14px; }
+.popup .close { position: absolute; right: -14px; top: -14px; width: 46px; height: 46px; display: flex; align-items: center; justify-content: center;
+  padding: 0; background: #ffc2d6; border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 4px 0 rgba(59, 42, 79, .45); cursor: pointer; }
+.popup .btn.primary { min-height: 48px; padding: 8px 20px; background: var(--button); border: 3px solid var(--ink); border-radius: 16px;
+  box-shadow: 0 4px 0 rgba(59, 42, 79, .45); color: var(--ink); font: 600 17px var(--round); }
+
+/* The old username pill, when it shows on the full-screen pages, matches the cream chips. */
+body.fullscreen .hud { top: 18px; right: 20px; }
+body.fullscreen .pill { background: var(--cream); border: 3px solid var(--ink); color: var(--ink); font: 600 15px var(--round);
+  padding: 8px 14px; box-shadow: 0 5px 0 rgba(59, 42, 79, .45); backdrop-filter: none; }
+body.fullscreen .pill button { color: var(--ink); text-decoration: underline; font-weight: 600; }
+@media (max-width: 720px) {
+  .chip .bar { width: 90px; }
+  .tile .face { --tile: 56px !important; }
+}
