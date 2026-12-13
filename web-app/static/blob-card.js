@@ -4,8 +4,12 @@
    "About" tab (stats, generation, parents).
 
    Use it from a page as window.BlobCard, after blob.js:
-     BlobCard.open(card)   shows the card for one blob, as the server's blob_cards() makes it
-     BlobCard.update(card) redraws the open card if it shows that blob
+     BlobCard.open(id, cards) shows one blob's card. cards is every living blob's card,
+                              keyed by id, as the server's blob_cards() makes them
+     BlobCard.update(card)    redraws the open card if it shows that blob
+
+   The Relationships button turns the card into the design's relationships view:
+   the blob's love level with the player, then every other living blob, closest first.
 
    Every name is set with textContent, never as HTML, because players name their blobs. */
 (function () {
@@ -17,6 +21,10 @@ const STATS = [
   ['evasion', 'Evasion'], ['heat_resistance', 'Heat resistance'], ['poison_resistance', 'Poison resistance'],
   ['physical_resistance', 'Physical resistance'], ['regen', 'Regen'],
 ];
+const TIERS = ['strangers', 'acquaintances', 'friends', 'close_friends', 'best_friends'];
+const TIER_NAMES = ['Strangers', 'Acquaintances', 'Friends', 'Close friends', 'Best friends'];
+const TIER_COLOURS = ['#eadfcd', '#d9efc4', '#bfe3f5', '#ffd36b', '#ffb8d1'];
+const LOVE_ORDER = ['stranger', 'liked', 'cared_for', 'loved', 'beloved'];
 // A blob is tired once its fatigue passes this share of its stamina, as in the design.
 const TIRED = 0.4;
 
@@ -94,9 +102,80 @@ function aboutTab(card) {
   return box;
 }
 
+function closeButton() {
+  const close = el('button', 'close');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Close');
+  close.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg>';
+  close.addEventListener('click', () => dialog.close());
+  return close;
+}
+
+function heading(text) { return el('div', 'rel-heading', text); }
+
+function withYou(card) {
+  const box = el('div', 'rel-you');
+  const level = Math.max(0, LOVE_ORDER.indexOf(card.love_level));
+  const row = el('div', 'rel-you-row');
+  const hearts = el('span', 'rel-hearts');
+  hearts.setAttribute('role', 'img');
+  hearts.setAttribute('aria-label', 'Love level ' + (level + 1) + ' of 5');
+  LOVE_ORDER.forEach((_, n) => hearts.appendChild(el('span', n <= level ? 'heart on' : 'heart', '♥')));
+  row.append(el('span', 'rel-level', LEVELS[card.love_level] || 'Stranger'), hearts);
+  const note = card.love_level === 'beloved' ? 'Beloved for life.' : 'Click it on the Meadow to give it love.';
+  box.append(heading('With you'), row, el('div', 'rel-note', note));
+  return box;
+}
+
+function friendRow(other, tier) {
+  const row = el('div', 'rel-row');
+  const picture = el('div', 'rel-picture');
+  picture.innerHTML = window.BlobGod.svg(other.genes, 95);
+  const who = el('div', 'rel-who');
+  const where = other.location === 'home' ? 'At home' : 'Away, so this is fading slowly';
+  who.append(el('span', 'rel-name', other.name || 'A blob'), el('span', 'rel-note', where));
+  const level = el('div', 'rel-tier');
+  const pill = el('span', 'rel-pill', TIER_NAMES[tier]);
+  pill.style.background = TIER_COLOURS[tier];
+  const dots = el('span', 'rel-dots');
+  dots.setAttribute('aria-hidden', 'true');
+  [1, 2, 3, 4].forEach((n) => dots.appendChild(el('span', n <= tier ? 'dot on' : 'dot')));
+  level.append(pill, dots);
+  row.append(picture, who, level);
+  return row;
+}
+
+function relationships(card) {
+  const top = el('div', 'card-top');
+  const picture = el('div', 'rel-portrait');
+  picture.innerHTML = window.BlobGod.svg(card.genes, 95);
+  const who = el('div', 'card-who');
+  const name = el('h2', '', (card.name || 'A blob') + "'s relationships");
+  name.id = 'blob-card-name';
+  const back = el('button', 'rel-back', '← Back to ' + (card.name || 'the blob'));
+  back.type = 'button';
+  back.addEventListener('click', () => { view = 'card'; draw(card); });
+  who.append(name, back);
+  top.append(picture, who);
+
+  const friends = card.friends || {};
+  const rows = Object.entries(everyone)
+    .filter(([id]) => id !== shownId)
+    .map(([id, other]) => ({ other, tier: Math.max(0, TIERS.indexOf(friends[id] || 'strangers')) }))
+    .sort((a, b) => b.tier - a.tier || String(a.other.name).localeCompare(String(b.other.name)));
+  const list = el('div', 'rel-list');
+  rows.forEach(({ other, tier }) => list.appendChild(friendRow(other, tier)));
+  if (!rows.length) list.appendChild(el('p', 'card-line', 'No other blobs live in this world yet.'));
+
+  dialog.append(closeButton(), top, withYou(card), heading('With other blobs'), list);
+}
+
 let dialog;
 let shown = null;
+let shownId = null;
+let everyone = {};
 let tab = 'now';
+let view = 'card';
 
 function build() {
   dialog = el('dialog', 'popup blob-card');
@@ -108,11 +187,8 @@ function build() {
 
 function draw(card) {
   dialog.replaceChildren();
-  const close = el('button', 'close');
-  close.type = 'button';
-  close.setAttribute('aria-label', 'Close');
-  close.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg>';
-  close.addEventListener('click', () => dialog.close());
+  if (view === 'rel') { relationships(card); return; }
+  const close = closeButton();
 
   const top = el('div', 'card-top');
   const picture = el('div', 'card-picture');
@@ -121,7 +197,12 @@ function draw(card) {
   const name = el('h2', '', card.name || 'A blob');
   name.id = 'blob-card-name';
   const sub = [words(card.life_stage), words(card.rank)].filter(Boolean).join(' · ');
-  who.append(name, el('div', 'card-sub', sub), el('div', 'card-line', whereabouts(card)));
+  const relButton = el('button', 'rel-open');
+  relButton.type = 'button';
+  relButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="#ffb8d1" stroke="#3b2a4f" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+  relButton.appendChild(el('span', '', 'Relationships'));
+  relButton.addEventListener('click', () => { view = 'rel'; draw(card); });
+  who.append(name, el('div', 'card-sub', sub), el('div', 'card-line', whereabouts(card)), relButton);
   top.append(picture, who);
 
   const tabs = el('div', 'card-tabs');
@@ -138,10 +219,15 @@ function draw(card) {
   dialog.append(close, top, tabs, tab === 'now' ? nowTab(card) : aboutTab(card));
 }
 
-function open(card) {
+function open(id, cards) {
   if (!dialog) build();
+  everyone = cards || {};
+  shownId = id;
+  const card = everyone[id];
+  if (!card) return;
   shown = card;
   tab = 'now';
+  view = 'card';
   draw(card);
   if (!dialog.open) dialog.showModal();
 }
