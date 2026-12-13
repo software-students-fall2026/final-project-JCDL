@@ -290,3 +290,10 @@ button.chip { cursor: pointer; }
 .roster-name { font-size: 17px; font-weight: 600; }
 .roster-sub { font-size: 14px; color: #7a6a8c; }
 .roster-love { font-size: 14px; font-weight: 600; color: #c2577e; white-space: nowrap; }
+
+/* The love pop-up behind the love bar. */
+.love-info { width: min(420px, calc(100% - 56px)); }
+.love-info h2 { margin: 0 0 10px; }
+.love-facts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.love-fact { display: flex; justify-content: space-between; gap: 12px; padding: 8px 14px; background: #ffe3ee;
+  border: 2.5px solid var(--ink); border-radius: 14px; font-size: 16px; }

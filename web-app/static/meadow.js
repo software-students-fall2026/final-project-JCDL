@@ -21,7 +21,7 @@ function showPool() {
   const cap = data.love_cap;
   loveChip.querySelector('[data-love-text]').textContent = pool + ' / ' + cap;
   loveChip.querySelector('[data-love-fill]').style.width = (cap ? Math.min(100, Math.round(100 * pool / cap)) : 0) + '%';
-  loveChip.setAttribute('aria-label', 'Love pool: ' + pool + ' of ' + cap);
+  loveChip.setAttribute('aria-label', 'Love pool: ' + pool + ' of ' + cap + '. Show how fast it fills');
 }
 
 // Text that floats up from a blob and fades. Kind "love" also spreads three hearts.
@@ -136,6 +136,34 @@ function fillRoster() {
     list.appendChild(item);
   });
 }
+// The pop-up behind the love bar: how much love there is, how fast it comes,
+// and how long until the pool is full again.
+const loadedAt = Date.now();
+function duration(seconds) {
+  if (seconds < 60) return 'under a minute';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return minutes + (minutes === 1 ? ' minute' : ' minutes');
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours + (hours === 1 ? ' hour' : ' hours') + (rest ? ' ' + rest + ' min' : '');
+}
+function fillLoveInfo() {
+  const refill = data.refill || {};
+  const perMinute = Number(refill.per_minute) || 0;
+  const perSecond = perMinute / 60;
+  const elapsed = (Date.now() - loadedAt) / 1000;
+  const now = Math.min(data.love_cap, Math.floor(pool + perSecond * elapsed));
+  document.querySelector('[data-love-now]').textContent = now + ' of ' + data.love_cap;
+  const rate = perMinute >= 1 ? perMinute.toFixed(perMinute % 1 ? 1 : 0) + ' love a minute'
+    : perMinute > 0 ? '1 love every ' + duration(1 / perSecond) : 'Not filling';
+  document.querySelector('[data-love-rate]').textContent = rate;
+  const missing = data.love_cap - (pool + perSecond * elapsed);
+  document.querySelector('[data-love-full]').textContent = missing <= 0 ? 'It is full now'
+    : perSecond > 0 ? 'about ' + duration(missing / perSecond) : 'Not on its own';
+}
+const loveOpener = document.querySelector('[data-open="love-info"]');
+if (loveOpener) loveOpener.addEventListener('click', fillLoveInfo);
+
 const rosterOpener = document.querySelector('[data-open="blob-list"]');
 if (rosterOpener) rosterOpener.addEventListener('click', fillRoster);
 

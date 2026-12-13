@@ -36,8 +36,10 @@ BLOB_FIELDS = {
 
 # Love one tap gives, as in the design canvas. Not in the spec or config yet.
 LOVE_PER_TAP = 5
-# Used when the engine has not stored its config yet. Same as its default.
+# Used when the engine has not stored its config yet. Same as its defaults.
 DEFAULT_MOST_LOVE = 100
+DEFAULT_REFILL_PER_HOUR = 10
+DEFAULT_SPEED = 1
 HIDDEN_STATS = {"luck", "talent", "fertility"}
 FRIEND_TIERS = (
     "strangers",
@@ -71,6 +73,7 @@ def home():
         blobs=blobs,
         stage_blobs=stage_blobs(blobs),
         cards=blob_cards(blobs, most_love()),
+        refill=love_refill(world),
         love_per_tap=LOVE_PER_TAP,
         waiting=False,
     )
@@ -235,3 +238,25 @@ def friend_tiers(blob):
         if friend_id is not None and entry.get("tier") in FRIEND_TIERS:
             tiers[str(friend_id)] = entry["tier"]
     return tiers
+
+
+def love_refill(world):
+    """How fast the love pool fills in real time, and how long until it is full.
+
+    The engine adds `love.refill_per_hour` each game hour, up to the cap, and
+    `time.speed` game seconds pass in each real second (data contract, config).
+    """
+    config = get_db().config.find_one({"_id": "config"}, {"love": 1, "time": 1}) or {}
+    per_game_hour = (config.get("love") or {}).get("refill_per_hour")
+    speed = (config.get("time") or {}).get("speed")
+    per_game_hour = DEFAULT_REFILL_PER_HOUR if per_game_hour is None else per_game_hour
+    speed = DEFAULT_SPEED if speed is None else speed
+    per_second = max(0.0, per_game_hour * speed / 3600)
+    missing = max(0.0, (world.get("love_cap") or 0) - (world.get("love_pool") or 0))
+    if missing == 0:
+        seconds_to_full = 0
+    elif per_second == 0:
+        seconds_to_full = None  # never fills on its own
+    else:
+        seconds_to_full = round(missing / per_second)
+    return {"per_minute": round(per_second * 60, 2), "seconds_to_full": seconds_to_full}

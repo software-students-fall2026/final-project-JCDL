@@ -12,11 +12,11 @@
   {% if world %}
 
   <div class="corner top-left">
-    <div class="chip love" role="img" aria-label="Love pool: {{ world.love_pool }} of {{ world.love_cap }}" data-love-chip>
+    <button class="chip love" type="button" aria-label="Love pool: {{ world.love_pool }} of {{ world.love_cap }}. Show how fast it fills" aria-haspopup="dialog" data-open="love-info" data-love-chip>
       <svg viewBox="0 0 32 30" width="26" height="24" aria-hidden="true"><path d="M16 28C5 19 1.5 13.5 1.5 9a7 7 0 0 1 14.5-2.5A7 7 0 0 1 30.5 9c0 4.5-3.5 10-14.5 19z" fill="#ff8fb3" stroke="#3b2a4f" stroke-width="2.5" stroke-linejoin="round"/></svg>
       <span class="bar"><span style="width: {{ world.love_share }}%" data-love-fill></span></span>
       <span data-love-text>{{ world.love_pool }} / {{ world.love_cap }}</span>
-    </div>
+    </button>
     <button class="chip small" type="button" aria-label="Meadow room: {{ world.living }} of {{ world.capacity }}. Show all your blobs" aria-haspopup="dialog" data-open="blob-list">{{ world.living }} / {{ world.capacity }} blobs</button>
   </div>
 
@@ -66,9 +66,19 @@
 </main>
 
 {% if world %}
-<script type="application/json" id="meadow-data">{{ {"cards": cards, "per_tap": love_per_tap, "love_pool": world.love_pool, "love_cap": world.love_cap} | tojson }}</script>
+<script type="application/json" id="meadow-data">{{ {"cards": cards, "per_tap": love_per_tap, "love_pool": world.love_pool, "love_cap": world.love_cap, "refill": refill} | tojson }}</script>
 <script src="{{ url_for('static', filename='blob-card.js') }}"></script>
 <script src="{{ url_for('static', filename='meadow.js') }}"></script>
+<dialog class="popup love-info" id="love-info" aria-labelledby="love-info-title">
+  <button class="close" type="button" aria-label="Close" data-close><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg></button>
+  <h2 id="love-info-title">Your love</h2>
+  <div class="love-facts">
+    <div class="love-fact"><span>In the pool</span><strong data-love-now></strong></div>
+    <div class="love-fact"><span>Filling at</span><strong data-love-rate></strong></div>
+    <div class="love-fact"><span>Full in</span><strong data-love-full></strong></div>
+  </div>
+  <p class="card-line">The pool refills on its own over time, even while you are away, up to its cap. Each click on a blob gives it {{ love_per_tap }} love from the pool.</p>
+</dialog>
 <dialog class="popup blob-list" id="blob-list" aria-labelledby="blob-list-title">
   <button class="close" type="button" aria-label="Close" data-close><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg></button>
   <h2 id="blob-list-title">Your blobs</h2>
