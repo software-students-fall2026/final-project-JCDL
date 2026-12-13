@@ -214,7 +214,7 @@ function build() {
   close.setAttribute('aria-label', 'Close');
   close.innerHTML = CLOSE_ICON;
   close.addEventListener('click', () => dialog.close());
-  const title = el('h2', '', 'Family tree');
+  const title = el('h2', '', 'Blob Tree');
   title.id = 'family-tree-title';
   body = el('div', 'tree-scroll');
   dialog.append(close, title, body);
