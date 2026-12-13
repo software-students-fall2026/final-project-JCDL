@@ -1,6 +1,6 @@
 /* A blob's stats card: the pop-up that opens when the player right-clicks a blob, or
    presses and holds it, on the Meadow. It follows the blob pop-up in the design canvas:
-   the blob and its name on top, then a "Right now" tab (health, energy, love) and an
+   the blob and its name on top, then a "Right now" tab (health, fatigue, love) and an
    "About" tab (stats, generation, parents).
 
    Use it from a page as window.BlobCard, after blob.js:
@@ -61,7 +61,7 @@ function nowTab(card) {
   box.appendChild(meter('Health', whole(card.health_now) + ' / ' + whole(health), share(card.health_now, health), '#8ed36b'));
   const stamina = Number(stats.stamina) || 0;
   const tired = stamina > 0 && (Number(card.fatigue) || 0) / stamina > TIRED;
-  box.appendChild(meter('Energy', tired ? 'Tired' : 'Rested', 1 - share(card.fatigue, stamina), tired ? '#f08a7a' : '#7cc4f0'));
+  box.appendChild(meter('Fatigue', tired ? 'Tired' : 'Rested', share(card.fatigue, stamina), tired ? '#f08a7a' : '#7cc4f0'));
   box.appendChild(meter('Love', LEVELS[card.love_level] || words(card.love_level), share(card.love, card.love_max), '#ff8fb3'));
   return box;
 }
