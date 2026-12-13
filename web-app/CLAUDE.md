@@ -14,6 +14,7 @@ Run these from inside `web-app/`.
 | Format | `pipenv run black .` |
 | Lint | `pipenv run pylint $(git ls-files '*.py')` |
 | Run locally | Start MongoDB with `docker compose up -d mongodb` from the repository root, then `pipenv run flask --app app run`. Settings come from `.env`, see `../env.example` |
+| Build the image | `docker build -t blob-god-web-app .` |
 
 `pipenv run pytest` fails under 80% coverage, so it fails until this subsystem has code and tests. Tests use `mongomock`, never a real database.
 
@@ -30,9 +31,11 @@ Run these from inside `web-app/`.
 - Images, CSS and other files the pages use live in `static/` (served from `/static`). Pages follow the "12-painted-world" blob design: dark page, painted meadow stage, frosted cards.
 - Login sessions are signed cookies (`SECRET_KEY`). `g.user` never carries `password_hash`.
 
-## This file is incomplete
+## Container
 
-There is no `Dockerfile` yet. If your task builds or changes how this subsystem runs, update this file in the same pull request, and tell your teammate that you did.
+- `Dockerfile` installs from `Pipfile.lock` and serves the app with Gunicorn on port 8000. Flask's own server is only for running locally.
+- A new top-level folder the app needs at run time must be copied in `Dockerfile`.
+- If your task changes how this subsystem runs, update this file in the same pull request.
 
 ## Updating this file
 

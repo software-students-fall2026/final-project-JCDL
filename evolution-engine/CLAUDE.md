@@ -14,6 +14,7 @@ Run these from inside `evolution-engine/`.
 | Format | `pipenv run black .` |
 | Lint | `pipenv run pylint $(git ls-files '*.py')` |
 | Run | `pipenv run python -m engine` (needs `MONGO_URI`, `MONGO_DBNAME`, `TICK_SECONDS`; see `../env.example`) |
+| Build the image | `docker build -t blob-god-evolution-engine .` |
 
 `pipenv run pytest` fails under 80% coverage. Tests use `mongomock`, never a real database.
 
@@ -35,9 +36,12 @@ Run these from inside `evolution-engine/`.
 - Rule code (breeding, inheritance, expedition rules) stays pure: blobs, config, time and a seeded `random.Random` in, values out. Only handlers and tick steps touch MongoDB.
 - Times are UTC without a time zone (`engine/timeutil.utc_now()`), because that is how pymongo reads them back.
 
-## Still to add
+## Container
 
-There is no `Dockerfile` yet. If your task builds or changes how this subsystem runs, update this file in the same pull request and tell your teammate.
+- `Dockerfile` installs from `Pipfile.lock` and runs `python -m engine`. It opens no port.
+- A new top-level package must be copied in `Dockerfile`, or the container fails to import it.
+- Never run the container and `python -m engine` at the same time on one database. Only one engine may run.
+- If your task changes how this subsystem runs, update this file in the same pull request.
 
 ## Updating this file
 
