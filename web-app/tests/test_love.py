@@ -189,3 +189,37 @@ def test_cards_look_up_parents_who_are_not_at_home(client, db, signup):
     db.blobs.update_one({"_id": blob["_id"]}, {"$set": {"parents": [gone, ObjectId()]}})
     card = meadow_data(client.get("/").data)["cards"][str(blob["_id"])]
     assert card["parents"] == ["Old Fern", "Unknown"]
+
+
+def test_cards_carry_friendship_tiers_without_strength():
+    """Cards carry friendship tiers without strength."""
+    pal, old, ghost = ObjectId(), ObjectId(), ObjectId()
+    blob = {
+        "_id": ObjectId(),
+        "friends": [
+            {"blob_id": pal, "strength": 42.5, "tier": "close_friends"},
+            {"blob_id": ghost, "strength": 3, "tier": "not_a_tier"},
+            {"strength": 1, "tier": "friends"},
+            old,  # the engine's shape until it stores tiers
+        ],
+    }
+    card = blob_cards([blob], 100)[str(blob["_id"])]
+    assert card["friends"] == {str(pal): "close_friends", str(old): "acquaintances"}
+    assert "42.5" not in json.dumps(card)
+
+
+def test_meadow_page_sends_friends_and_the_relationships_button(client, db, signup):
+    """The page hands each card its friends, and loads the card that shows them."""
+    world_id, pip = own_world(db, signup)
+    mo = db.blobs.find_one({"world_id": world_id, "name": "Mo"})
+    db.blobs.update_one(
+        {"_id": pip["_id"]},
+        {
+            "$set": {
+                "friends": [{"blob_id": mo["_id"], "strength": 9, "tier": "friends"}]
+            }
+        },
+    )
+    cards = meadow_data(client.get("/").data)["cards"]
+    assert cards[str(pip["_id"])]["friends"] == {str(mo["_id"]): "friends"}
+    assert cards[str(mo["_id"])]["friends"] == {}

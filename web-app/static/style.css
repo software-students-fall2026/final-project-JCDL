@@ -221,7 +221,7 @@ button.chip { cursor: pointer; }
   box-shadow: none; color: #fff; font-size: 15px; font-weight: 500; pointer-events: none; }
 
 /* A blob's stats card (blob-card.js). */
-.blob-card { display: flex; flex-direction: column; gap: 14px; }
+.blob-card { width: min(520px, calc(100% - 56px)); display: flex; flex-direction: column; gap: 14px; }
 .blob-card:not([open]) { display: none; }
 .card-top { display: flex; gap: 16px; align-items: center; }
 .card-picture { width: 96px; flex: none; }
@@ -242,3 +242,35 @@ button.chip { cursor: pointer; }
   border: 2.5px solid var(--ink); border-radius: 12px; font-size: 16px; }
 .mutation { margin-left: 4px; color: #b38cf5; }
 @media (prefers-reduced-motion: reduce) { .love-puff, .love-sparks { animation-duration: 2.5s; } }
+
+/* The card's relationships view, from the design canvas. */
+.rel-open { align-self: flex-start; margin-top: 6px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 6px 16px; background: #ffe3ee; border: 3px solid var(--ink); border-radius: 14px;
+  box-shadow: 0 3px 0 rgba(59, 42, 79, .45); color: var(--ink); font: 600 16px Fredoka, "Trebuchet MS", system-ui, sans-serif; cursor: pointer; }
+.card-who { display: flex; flex-direction: column; gap: 2px; }
+.rel-portrait { flex: none; width: 74px; height: 64px; display: flex; align-items: flex-end; justify-content: center;
+  padding: 5px; background: #d9efc4; border: 3px solid var(--ink); border-radius: 16px; }
+.rel-portrait svg, .rel-picture svg { width: 100%; height: 100%; overflow: visible; }
+.rel-back { align-self: flex-start; padding: 0; background: none; border: 0; color: #7a6a8c;
+  font: 600 15px Fredoka, "Trebuchet MS", system-ui, sans-serif; text-decoration: underline; cursor: pointer; }
+.rel-heading { font-size: 14px; font-weight: 600; color: #7a6a8c; text-transform: uppercase; letter-spacing: .06em; }
+.rel-you { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: #ffe3ee;
+  border: 3px solid var(--ink); border-radius: 18px; }
+.rel-you-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rel-level { font-size: 22px; font-weight: 700; }
+.rel-hearts { display: flex; gap: 4px; }
+.rel-hearts .heart { font-size: 20px; line-height: 1; color: #eadfcd; text-shadow: 0 0 1px var(--ink); }
+.rel-hearts .heart.on { color: #ff8fb5; }
+.rel-note { font-size: 14px; color: #7a6a8c; }
+.rel-you .rel-note { font-size: 15px; }
+.rel-list { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow: auto; }
+.rel-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #fff;
+  border: 2.5px solid var(--ink); border-radius: 16px; }
+.rel-picture { width: 46px; height: 40px; flex: none; display: flex; align-items: flex-end; justify-content: center; }
+.rel-who { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.rel-name { font-size: 17px; font-weight: 600; }
+.rel-tier { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.rel-pill { padding: 2px 12px; border: 2.5px solid var(--ink); border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.rel-dots { display: flex; gap: 4px; }
+.rel-dots .dot { width: 10px; height: 10px; border-radius: 999px; border: 2px solid var(--ink); }
+.rel-dots .dot.on { background: var(--ink); }

@@ -31,6 +31,7 @@ BLOB_FIELDS = {
     "love": 1,
     "love_level": 1,
     "mutations": 1,
+    "friends": 1,
 }
 
 # Love one tap gives, as in the design canvas. Not in the spec or config yet.
@@ -38,6 +39,13 @@ LOVE_PER_TAP = 5
 # Used when the engine has not stored its config yet. Same as its default.
 DEFAULT_MOST_LOVE = 100
 HIDDEN_STATS = {"luck", "talent", "fertility"}
+FRIEND_TIERS = (
+    "strangers",
+    "acquaintances",
+    "friends",
+    "close_friends",
+    "best_friends",
+)
 
 
 @bp.route("/")
@@ -141,6 +149,7 @@ def blob_cards(blobs, love_max):
             "love_max": love_max,
             "love_level": blob.get("love_level") or "stranger",
             "location": blob.get("location"),
+            "friends": friend_tiers(blob),
             "mutations": [
                 key for key in blob.get("mutations") or [] if key not in HIDDEN_STATS
             ],
@@ -209,3 +218,23 @@ def action_status(action_id):
             answer["love"] = blob.get("love") or 0
             answer["love_level"] = blob.get("love_level")
     return jsonify(answer)
+
+
+def friend_tiers(blob):
+    """Each friend's id and the pair's friendship tier, without the strength.
+
+    The data contract stores an entry as `blob_id`, `strength` and `tier`. Until
+    the engine stores tiers (#115) an entry is a bare id, which means the two have
+    befriended, so it counts as `acquaintances`, the tier `befriended` marks.
+    A pair with no entry is Strangers, so it is left out.
+    """
+    tiers = {}
+    for entry in blob.get("friends") or []:
+        if isinstance(entry, dict):
+            tier = entry.get("tier")
+            friend_id = entry.get("blob_id")
+        else:
+            tier, friend_id = "acquaintances", entry
+        if friend_id is not None and tier in FRIEND_TIERS:
+            tiers[str(friend_id)] = tier
+    return tiers

@@ -91,8 +91,7 @@ async function giveLove(blob, element) {
 }
 
 function openCard(blob) {
-  const card = data.cards[blob.id];
-  if (card) window.BlobCard.open(card);
+  window.BlobCard.open(blob.id, data.cards);
 }
 
 window.stageOptions = { onTap: giveLove, onMenu: openCard };
