@@ -232,3 +232,14 @@ def test_meadow_stops_refreshing_once_the_world_exists(client, db, signup):
     db.actions.update_many({}, {"$set": {"status": "done"}})
     make_world(db, user["_id"])
     assert b"window.location.reload" not in client.get("/").data
+
+
+def test_room_chip_opens_the_list_of_every_blob(client, db, signup):
+    """The room chip is a button that opens the list of the player's blobs."""
+    signup()
+    user = db.users.find_one({"username": "godzilla"})
+    make_world(db, user["_id"])
+    page = client.get("/").data
+    assert b'data-open="blob-list"' in page
+    assert b'<dialog class="popup blob-list" id="blob-list"' in page
+    assert b"Click a blob to open its card." in page

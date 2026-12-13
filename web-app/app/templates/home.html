@@ -17,7 +17,7 @@
       <span class="bar"><span style="width: {{ world.love_share }}%" data-love-fill></span></span>
       <span data-love-text>{{ world.love_pool }} / {{ world.love_cap }}</span>
     </div>
-    <div class="chip small" aria-label="Meadow room: {{ world.living }} of {{ world.capacity }}">{{ world.living }} / {{ world.capacity }} blobs</div>
+    <button class="chip small" type="button" aria-label="Meadow room: {{ world.living }} of {{ world.capacity }}. Show all your blobs" aria-haspopup="dialog" data-open="blob-list">{{ world.living }} / {{ world.capacity }} blobs</button>
   </div>
 
   <div class="corner top-right">
@@ -69,6 +69,12 @@
 <script type="application/json" id="meadow-data">{{ {"cards": cards, "per_tap": love_per_tap, "love_pool": world.love_pool, "love_cap": world.love_cap} | tojson }}</script>
 <script src="{{ url_for('static', filename='blob-card.js') }}"></script>
 <script src="{{ url_for('static', filename='meadow.js') }}"></script>
+<dialog class="popup blob-list" id="blob-list" aria-labelledby="blob-list-title">
+  <button class="close" type="button" aria-label="Close" data-close><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg></button>
+  <h2 id="blob-list-title">Your blobs</h2>
+  <p class="card-line">{{ world.living }} of {{ world.capacity }} places in the Meadow are taken. Click a blob to open its card.</p>
+  <ul class="roster" data-roster></ul>
+</dialog>
 <dialog class="popup" id="profile" aria-labelledby="profile-title">
   <button class="close" type="button" aria-label="Close" data-close><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg></button>
   <h2 id="profile-title">Profile</h2>

@@ -94,5 +94,50 @@ function openCard(blob) {
   window.BlobCard.open(blob.id, data.cards);
 }
 
+// The list behind the "4 / 8 blobs" chip: every living blob, at home or away,
+// oldest first. Clicking one closes the list and opens that blob's card.
+const LEVELS = { stranger: 'Stranger', liked: 'Liked', cared_for: 'Cared for', loved: 'Loved', beloved: 'Beloved' };
+function words(value) {
+  const text = String(value || '').replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+function fillRoster() {
+  const list = document.querySelector('[data-roster]');
+  if (!list) return;
+  const dialog = list.closest('dialog');
+  list.replaceChildren();
+  Object.entries(data.cards).forEach(([id, card]) => {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'roster-row';
+    const picture = document.createElement('span');
+    picture.className = 'roster-picture';
+    picture.innerHTML = window.BlobGod.svg(card.genes, 95); // drawn from numbers only
+    const who = document.createElement('span');
+    who.className = 'roster-who';
+    const name = document.createElement('span');
+    name.className = 'roster-name';
+    name.textContent = card.name || 'A blob';
+    const sub = document.createElement('span');
+    sub.className = 'roster-sub';
+    sub.textContent = [words(card.life_stage), card.location === 'home' ? 'At home' : 'Away'].filter(Boolean).join(' · ');
+    who.append(name, sub);
+    const love = document.createElement('span');
+    love.className = 'roster-love';
+    love.textContent = '♥ ' + (LEVELS[card.love_level] || 'Stranger');
+    button.append(picture, who, love);
+    button.setAttribute('aria-label', 'Open ' + (card.name || 'this blob') + "'s card");
+    button.addEventListener('click', () => {
+      dialog.close();
+      window.BlobCard.open(id, data.cards);
+    });
+    item.appendChild(button);
+    list.appendChild(item);
+  });
+}
+const rosterOpener = document.querySelector('[data-open="blob-list"]');
+if (rosterOpener) rosterOpener.addEventListener('click', fillRoster);
+
 window.stageOptions = { onTap: giveLove, onMenu: openCard };
 })();

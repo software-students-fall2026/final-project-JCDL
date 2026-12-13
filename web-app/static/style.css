@@ -274,3 +274,19 @@ button.chip { cursor: pointer; }
 .rel-dots { display: flex; gap: 4px; }
 .rel-dots .dot { width: 10px; height: 10px; border-radius: 999px; border: 2px solid var(--ink); }
 .rel-dots .dot.on { background: var(--ink); }
+
+/* The list of every blob, behind the room chip. */
+.blob-list { width: min(520px, calc(100% - 56px)); }
+.blob-list h2 { margin: 0 0 4px; }
+.roster { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px;
+  max-height: 58vh; overflow: auto; }
+.roster-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #fff;
+  border: 2.5px solid var(--ink); border-radius: 16px; color: var(--ink); text-align: left; cursor: pointer;
+  font: 500 16px Fredoka, "Trebuchet MS", system-ui, sans-serif; }
+.roster-row:hover { background: #fffbe9; }
+.roster-picture { width: 52px; height: 46px; flex: none; }
+.roster-picture svg { width: 100%; height: 100%; overflow: visible; }
+.roster-who { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.roster-name { font-size: 17px; font-weight: 600; }
+.roster-sub { font-size: 14px; color: #7a6a8c; }
+.roster-love { font-size: 14px; font-weight: 600; color: #c2577e; white-space: nowrap; }
