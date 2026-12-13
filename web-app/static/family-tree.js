@@ -5,8 +5,9 @@
    generations starts. Dead blobs are greyed out and faded.
 
    Use it from a page as window.FamilyTree, after blob.js:
-     FamilyTree.open(options)   fetches /family and shows the tree. options.onPick(id)
-                                is called when the player clicks a living blob
+     FamilyTree.open(options)   fetches /family and shows the tree. A click on a blob
+                                greys out all but it and its parents; a second click
+                                on a living blob calls options.onPick(id)
      FamilyTree.bandName(n)     the name of the band generation n belongs to
      FamilyTree.layout(blobs)   where each blob, line and divider goes, without drawing.
                                 Kept separate so the layout can be checked on its own
@@ -24,6 +25,7 @@ const PAIR_Y = 40;         // where the line between two parents runs, from the 
 const BUS = 18;            // the line the children hang from, above their row
 const DIVIDER = 42;        // the dashed generation line, above a row
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const HINT = 'Click a blob to see its parents.';
 const CLOSE_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg>';
 
 let dialog = null;
@@ -117,7 +119,9 @@ function layout(blobs) {
     });
   });
 
+  // Each child's own path up to its parents, so a click can light it up alone.
   const lines = [];
+  const paths = new Map();
   let k = 0;
   families.forEach((family) => {
     const [a, b] = family.parents.map((id) => spots.get(id));
@@ -125,38 +129,44 @@ function layout(blobs) {
     // Families that share a row hang from slightly different heights, so their lines stay apart.
     const busY = Math.min(...kids.map((kid) => kid.y)) - BUS - (k % 3) * 7;
     k += 1;
-    let joinX = (a.x + b.x) / 2;
+    const joinX = (a.x + b.x) / 2;
+    const trunk = [];
     let joinY;
     if (a.y === b.y) {
       joinY = a.y + PAIR_Y;
-      lines.push([[a.x, joinY], [b.x, joinY]]);
+      trunk.push([[a.x, joinY], [b.x, joinY]]);
     } else {
-      // Parents from different generations: each drops to the bus on its own.
-      joinY = busY;
-      [a, b].forEach((parent) => lines.push([[parent.x, parent.y + CARD_H], [parent.x, busY]]));
-      joinX = a.x;
+      // Parents from different generations, like a wild blob and its mate: both drop to a
+      // line just under the lower one's row, so the pair is joined before the children.
+      const lower = a.y > b.y ? a : b;
+      joinY = lower.y + CARD_H + 14;
+      [a, b].forEach((parent) => trunk.push([[parent.x, parent.y + CARD_H], [parent.x, joinY]]));
+      trunk.push([[Math.min(a.x, b.x), joinY], [Math.max(a.x, b.x), joinY]]);
     }
-    lines.push([[joinX, joinY], [joinX, busY]]);
+    trunk.push([[joinX, joinY], [joinX, busY]]);
     const xs = kids.map((kid) => kid.x).concat([joinX]);
-    if (a.y !== b.y) xs.push(b.x);
-    lines.push([[Math.min(...xs), busY], [Math.max(...xs), busY]]);
-    kids.forEach((kid) => lines.push([[kid.x, busY], [kid.x, kid.y]]));
+    lines.push(...trunk, [[Math.min(...xs), busY], [Math.max(...xs), busY]]);
+    kids.forEach((kid) => {
+      const drop = [[kid.x, busY], [kid.x, kid.y]];
+      lines.push(drop);
+      paths.set(kid.blob.id, { parents: family.parents, lines: [...trunk, [[joinX, busY], [kid.x, busY]], drop] });
+    });
   });
 
   // A dashed line with the band's name where each band starts, the first one included.
   const dividers = rows.map((row, generation) => generation)
     .filter((generation) => generation === 0 || bandName(generation) !== bandName(generation - 1))
     .map((generation) => ({ label: bandName(generation), y: TOP + generation * ROW - DIVIDER }));
-  return { width, height: TOP + (rows.length - 1) * ROW + CARD_H + 10, spots: [...spots.values()], lines, dividers };
+  return { width, height: TOP + (rows.length - 1) * ROW + CARD_H + 10, spots: [...spots.values()], lines, paths, dividers };
 }
 
-function drawLines(plan) {
+function drawLines(plan, lines, className) {
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('class', 'tree-lines');
+  svg.setAttribute('class', 'tree-lines ' + className);
   svg.setAttribute('width', plan.width);
   svg.setAttribute('height', plan.height);
   svg.setAttribute('aria-hidden', 'true');
-  plan.lines.forEach(([[x1, y1], [x2, y2]]) => {
+  lines.forEach(([[x1, y1], [x2, y2]]) => {
     const line = document.createElementNS(SVG_NS, 'line');
     line.setAttribute('x1', x1); line.setAttribute('y1', y1);
     line.setAttribute('x2', x2); line.setAttribute('y2', y2);
@@ -165,9 +175,11 @@ function drawLines(plan) {
   return svg;
 }
 
-function card(spot) {
+function card(spot, choose) {
   const blob = spot.blob;
-  const node = el(blob.alive ? 'button' : 'div', 'tree-blob' + (blob.alive ? '' : ' gone'));
+  const node = el('button', 'tree-blob' + (blob.alive ? '' : ' gone'));
+  node.type = 'button';
+  node.dataset.id = blob.id;
   node.style.left = (spot.x - CARD_W / 2) + 'px';
   node.style.top = spot.y + 'px';
   const name = blob.name || 'A blob';
@@ -177,15 +189,24 @@ function card(spot) {
   const size = (window.BlobGod.SIZE_BY_STAGE[blob.life_stage] || 85) + 50;
   picture.innerHTML = window.BlobGod.svg(blob.genes, size);
   node.append(picture, el('span', 'tree-name', name), el('span', 'tree-note', note(blob)));
-  if (blob.alive) {
-    node.type = 'button';
-    node.setAttribute('aria-label', 'Open ' + name);
-    node.addEventListener('click', () => { if (pick) pick(blob.id); });
-  } else {
-    node.setAttribute('role', 'img');
-    node.setAttribute('aria-label', name + ', gone');
-  }
+  node.setAttribute('aria-label', 'Show the parents of ' + name + (blob.alive ? '' : ', gone'));
+  node.setAttribute('aria-pressed', 'false');
+  node.addEventListener('click', (event) => { event.stopPropagation(); choose(blob); });
   return node;
+}
+
+function names(ids, plan) {
+  const byId = new Map(plan.spots.map((spot) => [spot.blob.id, spot.blob.name || 'a blob']));
+  return ids.map((id) => byId.get(id)).join(' and ');
+}
+
+// What the line under the title says about the chosen blob.
+function hintFor(blob, plan) {
+  const name = blob.name || 'This blob';
+  const path = plan.paths.get(blob.id);
+  const parents = path ? name + "'s parents are " + names(path.parents, plan) + '.'
+    : name + (blob.origin === 'wild' ? ' came from the wild, so it has no parents here.' : ' is a Primordial, so it has no parents.');
+  return parents + (blob.alive && pick ? ' Click ' + name + ' again to open it.' : '');
 }
 
 function draw(blobs) {
@@ -200,9 +221,35 @@ function draw(blobs) {
     label.style.top = (divider.y - 20) + 'px';
     tree.append(line, label);
   });
-  tree.appendChild(drawLines(plan));
-  plan.spots.forEach((spot) => tree.appendChild(card(spot)));
-  body.replaceChildren(tree);
+  let lit = drawLines(plan, [], 'lit');
+  tree.append(drawLines(plan, plan.lines, 'all'), lit);
+
+  // Clicking a blob greys out everything but it, its parents and the line between them.
+  // Clicking it again opens its card; clicking anywhere else in the tree lets go.
+  let chosen = null;
+  const choose = (blob) => {
+    if (blob && chosen === blob.id) {
+      if (blob.alive && pick) pick(blob.id);
+      return;
+    }
+    chosen = blob ? blob.id : null;
+    const path = blob ? plan.paths.get(blob.id) : null;
+    const keep = new Set(blob ? [blob.id, ...(path ? path.parents : [])] : []);
+    tree.classList.toggle('focus', Boolean(blob));
+    tree.querySelectorAll('.tree-blob').forEach((node) => {
+      node.classList.toggle('lit', keep.has(node.dataset.id));
+      node.setAttribute('aria-pressed', String(node.dataset.id === chosen));
+    });
+    const next = drawLines(plan, path ? path.lines : [], 'lit');
+    lit.replaceWith(next);
+    lit = next;
+    hint.textContent = blob ? hintFor(blob, plan) : HINT;
+  };
+  tree.addEventListener('click', () => { if (chosen) choose(null); });
+  plan.spots.forEach((spot) => tree.appendChild(card(spot, choose)));
+  const hint = el('p', 'tree-hint', HINT);
+  hint.setAttribute('aria-live', 'polite');
+  body.replaceChildren(hint, tree);
 }
 
 function build() {
