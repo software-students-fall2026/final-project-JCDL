@@ -1,10 +1,10 @@
 # Sandbox (dev only)
 
-For optimization and fine-tuning. The plan and architecture are in [PLAN.md](PLAN.md).
+A step-by-step walkthrough for balancing the game, for developers only. It is not part of the game and is not in any Docker image.
 
-A design lab for the engine's rules, for developers only. It is not part of the game and is not in any Docker image.
+It takes the numbers in the engine's config in the order they depend on each other, a few at a time. Each step shows the numbers, a picture of what they do, what that means in plain words, and a recommended value. The last page lists what you changed and lets you copy it out. The sandbox never changes game code or the config: a person takes the copied numbers to the team.
 
-Each decision the engine makes is written as a **model**: named inputs and an ordered list of steps. The page shows every step with its formula, a chart of that formula and a notes box. It runs the model once step by step, showing each roll, and as many times as you choose, charting how often each outcome came up. When a model is right, save it. A saved model is a proposal for `docs/game-spec.md`, not the spec itself. The sandbox never changes game code.
+Every percentage comes from the engine's own code in `evolution-engine/`, run with your numbers.
 
 ## Run it
 
@@ -13,38 +13,57 @@ From inside `sandbox/`:
 | To | Run |
 |---|---|
 | Install | `pipenv sync --dev` |
-| Open the page | `pipenv run streamlit run app.py` |
+| Open the page | `pipenv run python app.py`, then open http://127.0.0.1:5050 |
 | Test with coverage | `pipenv run pytest` |
 | Format | `pipenv run black .` |
-| Lint | `pipenv run pylint app.py expedition_page.py lab adapters tests` |
+| Lint | `pipenv run pylint app.py walk adapters lab tests` |
 
-## The page
+## The steps
 
-| Tab | What it is for |
+| Step | The question it answers |
 |---|---|
-| 1 · Design | Every step in order: its formula, its numbers, a chart and notes. |
-| 2 · Run | One run step by step with every roll, and the chosen number of runs as a chart of outcomes. |
-| 3 · Compare | Your current version against the saved file, or a version you pinned: what you changed, how each outcome's share moved, and how the amounts moved. |
-| Expeditions (engine) | The engine's real expedition rules from `evolution-engine/expeditions/`, run with a config you can change: one checkpoint with every roll, many trips as charts, and a compare against a pinned config. |
-| Formula library | Try any formula on its own. |
+| 1 · Founders | What does a starting blob look like? |
+| 2 · Getting stronger | How fast does a blob get stronger? |
+| 3 · Checkpoint levels | Who is each checkpoint for? |
+| 4 · What ready buys | How much does being ready protect a blob? |
+| 5 · How far a trip goes | How far should one trip get, and what does pushing on cost? |
+| 6 · Pace | How long does a generation take? |
+| 7 · The long game | How long does the game stay interesting? |
+| 8 · Rewards | What do god points buy, and how fast? |
 
-The seed and the number of runs are in the sidebar. Run number i always gets the same random numbers for a given seed, so in Compare a run only comes out differently when your change made it different.
+A later step depends on the earlier ones. When you change a number, the steps you had already decided that could depend on it are marked to look at again.
 
-## Steps
+## Using a step
 
-| Kind | What it does |
-|---|---|
-| `chance` | A curve turns one input into a chance, and one roll decides it. If it happens, the run ends with that outcome. |
-| `choice` | Each outcome gets a score from its own curve. Softmax turns the scores into odds, and one roll picks one. |
-| `amount` | Draws a number from a distribution. With `when`, only after one of those outcomes. |
+- Type a number or drag its slider. A changed number turns gold and gets a **Reset** button with the engine's value.
+- Under each number is where it lives in `DEFAULT_CONFIG`, or a note when it is not a config value.
+- **Show the recommended values** explains a suggestion, and **Use these values** applies it.
+- **Copy this step for a chat** copies the step, your numbers and what they lead to as text, to paste into a chat with an assistant.
+- Your numbers are kept in the browser, so a reload does not lose them.
 
-Curves: linear, exponential, logistic, step. Distributions: uniform, Gaussian. All are in `lab/formulas.py`.
+## The last page
+
+**Your decisions** lists every changed number and has four copy buttons: the config lines (path, the engine's value, yours), the same as a nested block, your decisions in plain words, and every number whether changed or not.
+
+## What is and is not the engine
+
+- Founders' trips in step 5 run the engine's real expedition rules for 1,500 founders. The same founders and the same luck are used every time, so a number only moves when your change moved it.
+- The player's choice to keep going or come home is applied by the sandbox on top of those rules, because the engine does not pause for the player yet. Each founder is run as far as it can go, and coming home after checkpoint 1 or 2 is read off that run.
+- Three kinds of number are not config values, and the page says so under each: the targets in step 5, the assumptions and extra places in step 7, and the bell-curve founder roll in step 1, which the engine cannot do today.
+- Steps 6 to 8 are arithmetic on the config, not a simulation. Step 7 is a straight-line projection of an average family with no deaths and no luck.
 
 ## Files
 
-- `app.py`: the page.
-- `lab/formulas.py`: the formulas a step can use.
-- `lab/model.py`: checking, running, saving and loading models.
-- `lab/compare.py`: what changed between two versions of a model, and what that does to the outcomes.
-- `lab/recorder.py`: a random generator that writes down every roll, so engine functions can be shown step by step without changing them.
-- `models/`: saved models, one JSON file each. `example.json` is made up and only shows how it works.
+- `app.py`: the server. It serves the page and answers its four calls.
+- `static/`: the page. It holds your numbers and draws what the server sends. No game maths lives here.
+- `walk/decisions.py`: the numbers the page asks for and the engine config they make.
+- `walk/founders.py`, `walk/trips.py`: rolling founders and sending them on trips with the engine's rules.
+- `walk/blob_steps.py`, `walk/trip_steps.py`, `walk/world_steps.py`: the eight steps.
+- `walk/steps.py`, `walk/summary.py`: the list of steps, and the last page with its copy-out text.
+- `walk/pictures.py`, `walk/words.py`: the shape of a picture, and how numbers are written.
+- `adapters/expeditions.py`: runs the engine's real expedition functions, read-only.
+- `lab/recorder.py`: a random generator that writes down every roll.
+
+## Adding or changing a step
+
+A step is a dict with its question, its explanation and four functions: `fields`, `picture`, `means` and `recommend`. Add a number to `walk/decisions.py` first, then use it in a step. Every chart names both of its axes, and the tests check that.

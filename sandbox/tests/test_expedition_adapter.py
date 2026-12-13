@@ -222,3 +222,24 @@ def test_new_evolved_stats_are_counted_apart_from_growth(config):
     summary = trips.summarize(trips.run_trips(trips.make_blob(), WOODS, config, 1, 200))
     assert 0 < summary["new_stat_share"]["physical_resistance"] <= 1
     assert summary["average_gains"].get("physical_resistance", 0) == 0
+
+
+def test_a_death_says_whether_the_roll_or_the_damage_caused_it(config):
+    blob = trips.make_blob(strength=4, speed=4, health=6)
+    lines = [
+        line
+        for trip in trips.run_trips(blob, WOODS, config, "cause", 300)
+        for line in trip["checkpoints"]
+    ]
+    dead = [line for line in lines if line["result"] == trips.DIED]
+    assert {line["cause"] for line in dead} == {"roll", "damage"}
+    assert all("cause" not in line for line in lines if line["result"] != trips.DIED)
+    config["expeditions"]["odds"]["death_curve"].update(y0=0, y1=0)
+    spared = trips.run_trips(blob, WOODS, config, "cause", 100)
+    causes = {
+        line["cause"]
+        for trip in spared
+        for line in trip["checkpoints"]
+        if line["result"] == trips.DIED
+    }
+    assert causes <= {"damage"}

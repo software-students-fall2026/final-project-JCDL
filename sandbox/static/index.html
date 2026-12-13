@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blob God balance walkthrough</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="walk.css">
+</head>
+<body>
+<header>
+<svg viewBox="0 0 1440 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26 L160 6 L300 20 L470 0 L640 24 L820 4 L1000 26 L1180 8 L1440 24 L1440 46 L0 46Z" fill="#3B3454"/><path d="M0 38 C260 26 520 42 780 32 C1040 24 1240 40 1440 30 L1440 46 L0 46Z" fill="#1E2A22"/></svg>
+<h1>Blob God balance walkthrough</h1>
+<p>Eight decisions, in the order they depend on each other. Each step shows a few numbers, a picture, and what your choice means.</p>
+</header>
+<div class="wrap">
+<nav aria-label="Steps"><ol id="rail"></ol><button class="btn" id="resetall" style="margin-top:14px;width:100%">Start over with the engine's numbers</button></nav>
+<main id="main">
+<section class="card" id="problem" role="alert" hidden></section>
+<div id="stepview">
+<div style="display:flex;flex-direction:column;gap:16px">
+<div><p id="count"></p><h2 id="q"></h2><p id="how"></p></div>
+<div class="row" id="biomepick" role="group" aria-label="Place" hidden></div>
+<section class="card"><h3>Your numbers</h3><div class="fields" id="fields"></div></section>
+<section class="card"><h3>The picture</h3><div id="picture"></div></section>
+<section class="card"><h3>What this means</h3><ul id="means"></ul></section>
+<div class="row"><button class="btn" id="showrec">Show the recommended values</button></div>
+<section class="card" id="recbox" hidden><h3>Recommended</h3><p id="rectext"></p><button class="btn gold" id="applyrec">Use these values</button></section>
+<div class="row" style="justify-content:space-between"><button class="btn" id="prev">Back</button><button class="btn gold" id="next"></button></div>
+</div>
+</div>
+<div id="sumview" hidden>
+<div style="display:flex;flex-direction:column;gap:16px">
+<div><p style="margin:0;font-size:13px;font-weight:600;color:var(--gold)">The result</p><h2 style="font-size:32px">Your decisions</h2><p id="sumresult" style="margin:6px 0 0;color:#D5D7CC;max-width:68ch"></p><p id="sumtodo" class="note" style="margin-top:6px"></p></div>
+<section class="card"><h3>What you changed</h3><ul id="sumlist"></ul></section>
+<section class="card"><h3>Copy it out</h3><div class="row"><button class="btn gold" data-copy="lines">Copy the config lines</button><button class="btn" data-copy="block">Copy as a config block</button><button class="btn" data-copy="notes">Copy my decisions in plain words</button><button class="btn" data-copy="all">Copy every number, changed or not</button></div><p class="note" id="copied" aria-live="polite" style="margin-top:8px;min-height:1.5em"></p><label for="copybox" class="note" style="display:block">If copying is blocked, select the text here instead</label><textarea id="copybox" class="copybox" readonly></textarea></section>
+<section class="card"><h3>For the config file</h3><p class="note" style="margin-bottom:8px">Each line is a value in DEFAULT_CONFIG in evolution-engine/engine/config.py: the engine's value, then yours. Times are in game seconds and chances run from 0 to 1, as the config stores them.</p><pre id="patch"></pre></section>
+</div>
+</div>
+</main>
+<aside class="card" aria-labelledby="askh">
+<h2 id="askh">Ask an assistant about this step</h2>
+<p class="note" style="margin:8px 0">Copies this step, your numbers and what they lead to as text. Paste it into a chat and add your question.</p>
+<button class="btn gold" id="copystep">Copy this step for a chat</button>
+<p class="note" id="stepcopied" aria-live="polite" style="margin-top:8px;min-height:1.5em"></p>
+<h2 style="margin-top:14px">Where the numbers come from</h2>
+<p class="note" style="margin-top:8px">Every percentage is the engine's own expedition code, run for 1,500 founders with your numbers. The same founders and the same luck are used every time, so a number only moves when your change moved it.</p>
+</aside>
+</div>
+<script src="walk.js"></script>
+</body>
+</html>

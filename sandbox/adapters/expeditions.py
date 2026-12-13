@@ -199,6 +199,12 @@ def _arrive(blob, biome, number, config, rng):
     """
     checkpoint, seconds = _travel(blob, biome, number, config, rng)
     arrived = {"health": blob["health_now"], "fatigue": blob["fatigue"]}
+    # The roll is the first draw face_checkpoint makes. A copy of the generator
+    # makes the same draw, so a death can be told apart: the roll or the damage.
+    peek = random.Random()
+    peek.setstate(rng.getstate())
+    odds = rules.checkpoint_odds(blob, checkpoint, MEADOW_ROOM, config)
+    rolled = rules.roll_result(odds, peek)
     faced = rules.face_checkpoint(blob, checkpoint, MEADOW_ROOM, config, rng)
     gains = rewards.checkpoint_gains(blob, checkpoint, faced, config, rng)
     new = sorted(set(gains["gains"]) - set(blob["stats_now"]))
@@ -206,6 +212,8 @@ def _arrive(blob, biome, number, config, rng):
         blob["health_now"] -= faced["damage"]
         _apply_gains(blob, gains)
     line = {"number": number, **faced, **arrived, "gains": gains["gains"]}
+    if faced["result"] == DIED:
+        line["cause"] = "roll" if rolled == DIED else "damage"
     return {**line, "new_stats": new}, seconds
 
 
