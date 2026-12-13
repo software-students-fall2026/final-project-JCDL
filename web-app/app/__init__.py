@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from flask import Flask
 from pymongo import ASCENDING, MongoClient
 
-from app import auth, family, world
+from app import auth, family, news, world
 
 
 def create_app(test_config=None):
@@ -33,4 +33,5 @@ def create_app(test_config=None):
     flask_app.register_blueprint(auth.bp)
     flask_app.register_blueprint(world.bp)
     flask_app.register_blueprint(family.bp)
+    flask_app.register_blueprint(news.bp)
     return flask_app
