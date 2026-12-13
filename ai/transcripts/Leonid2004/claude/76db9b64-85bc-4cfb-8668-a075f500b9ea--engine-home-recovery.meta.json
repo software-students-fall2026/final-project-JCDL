@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-13T10:19:43+00:00",
+  "branches": [
+    "engine-home-recovery"
+  ],
+  "tool": "claude",
+  "session_id": "76db9b64-85bc-4cfb-8668-a075f500b9ea",
+  "git_user_name": "Leonid2004",
+  "git_user_email": "leophilo7@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
+  "last_saved": "2026-12-13T10:19:43+00:00",
+  "last_event": "Stop",
+  "source_file": "76db9b64-85bc-4cfb-8668-a075f500b9ea.jsonl",
+  "source_sha256": "08866aac98dd21d3c24e3a4bf597a07b329eef3e33ad65e0fbe067f83ff86035",
+  "copy": {
+    "records": 259,
+    "skipped": 79,
+    "shortened": 20,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 1
+}
