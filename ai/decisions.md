@@ -569,3 +569,44 @@ An earlier draft of this entry had fatigue rise with Stamina like health does. L
 **Why this one:** Each matches the spec, and the slower spread makes an evolved stat worth more.
 
 **Known limits:** #104 waits on love itself (#44).
+
+## 2026-12-12: Love: what #44 builds and leaves out (Leo)
+
+**Decided:** Ten rules for `evolution-engine/engine/love.py`, settled with Leo while building #44.
+
+- **#44 only keeps `love` and `love_level` right.** What each level does for a blob (`config.love.level_effects`) is read by the code it helps: lifespan in #104, pairing in #46, luck on trips in #58.
+- **Refill and fade count game hours.** Each step the pool gains `refill_per_hour` and each living blob loses `fade_per_hour`, for the step's game seconds. Both stop while the world is paused. The pool stops at `love_cap` and love stops at 0. A rate below 0 counts as 0.
+- **Love fades everywhere.** A blob that is travelling or resting fades like one at home. Dead blobs are left alone.
+- **The level follows the love.** A level starts exactly at its number in `level_starts`. Love alone moves a blob between Stranger and Loved, and never makes it Beloved.
+- **A Beloved blob's love keeps fading, and its level stays `beloved`.** Only the level is for life.
+- **A gift past `most_per_blob` gives what fits.** The pool must hold the whole `amount`, as the data contract says. The blob then takes only what it can still hold, and the pool pays only for that. A gift to a full blob is `done` and writes nothing.
+- **A bad `give_love` is rejected and writes nothing.** That covers an amount that is zero, negative, not a number or not finite, and a blob that is dead, unknown or in another world. The handler looks the blob up by its id and the action's world together, and does not rely on the check the queue makes first.
+- **A change across two levels is one event,** with the final level as its detail. This holds for a gift and for a long step.
+- **The step runs at order 20,** after ageing (10) and before friends (30) and the planned pairing step (40). It takes blobs in the order of their ids and uses no randomness.
+- **State first, news last.** The step writes the pool, then each blob's `love` and `love_level` in one update, then that blob's `love_level_changed` event. The handler checks everything, then writes the pool, then the blob, then the event.
+
+**Problem:** Issue #44 names the three jobs and leaves the rest open. It asks whether the level effects are needed now. The spec says love fades over time and does not say whether that holds on a trip or for a Beloved blob. `config.love.most_per_blob` exists, but the data contract lists only two reasons to reject a gift: a short pool and a blob that is not at home. Nothing says what a bad amount or a gift across two levels does.
+
+**Options considered:**
+- Helper functions here for lifespan, pairing and luck. Rejected: the numbers are already in config, and each reader is its own issue.
+- Take the full amount from the pool and waste what does not fit. Rejected: the player loses love for nothing.
+- Reject a gift that does not fit. Rejected: it is a reason to reject that the data contract does not list.
+- Love fades only at home. Rejected: the spec names no exception.
+- Freeze a Beloved blob's love. Rejected: the spec promises the level for life and says nothing about the number.
+- Real hours for refill and fade. Rejected: every other rate in the engine counts game time, and a paused world would keep filling its pool.
+- Mark a bad gift `done` and do nothing. Rejected: the player should be told why nothing happened.
+- One event per level crossed. Rejected: the contract's detail is the blob's new love level, which is one value.
+- Write the blob before the pool. Rejected: a crash between the two would give love for free.
+
+**Why this one:** Each rule is the plainest reading of the spec and the data contract, and adds no stored field and no new reason the contract would have to list. Writing the pool first means a crash can only cost the player, never pay them. Writing the event last is the crash-safety rule `engine/clock.py` states: an event can be lost but never added twice.
+
+**Known limits:**
+- A retried `give_love` spends twice. `engine/actions.py` tries an action again if the connection is lost after the handler ran and before the action is marked. `create_world` is safe because its world takes the action's id. A gift has no stored field that could show it was already given, so closing this needs a change to the data contract first.
+- If the engine stops between the pool write and the blob write, the player loses that love and the blob does not get it.
+- A crash can lose a `love_level_changed` event.
+- Love fading on a trip means a long trip lowers a blob's love level, and with it the luck that level adds at later checkpoints (#58). Julian has not confirmed this for expeditions.
+- A gift that only just reaches a level can be undone in the same wake-up. The engine handles actions and then runs the step, so a gift of exactly 20 to a Stranger adds a `liked` event and then a `stranger` event with the same time. The web app cannot order the two by `at` alone. Leo has not decided whether to keep this.
+- A gift is rejected when the pool is short of `amount`, even if the pool would cover the part that fits. A gift to a full blob is `done` and the player is given no reason.
+- `love` and `love_pool` are stored unrounded, so the web app has to format them.
+- Every step writes every living blob that holds any love, because its love changes each step.
+- Fading on a trip, a Beloved blob's fading number, the gift that is cut to fit, the reasons for a bad gift and the single event are not in the spec, the data contract or the text of #44. They are listed as assumptions in the pull request for #44.
