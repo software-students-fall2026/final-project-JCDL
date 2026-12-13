@@ -12,6 +12,7 @@ from app.db import (
     request_love,
     request_world,
 )
+from app.news import new_count
 
 bp = Blueprint("world", __name__)
 
@@ -75,6 +76,7 @@ def home():
         cards=blob_cards(blobs, most_love()),
         refill=love_refill(world),
         love_per_tap=LOVE_PER_TAP,
+        news_new=new_count(g.user, world),
         waiting=False,
     )
 
@@ -132,6 +134,7 @@ def meadow_state():
             "cards": blob_cards(blobs, most_love()),
             "home": [blob["id"] for blob in stage_blobs(blobs)],
             "refill": love_refill(world),
+            "news_new": new_count(g.user, world),
         }
     )
 
