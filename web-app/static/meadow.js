@@ -5,7 +5,12 @@
    Giving love follows the design canvas: the blob hops, "♥ +5" floats up and three
    hearts spread out. The page then adds a give_love action and asks the server every
    second whether the engine has handled it. A rejection takes the love back and shows
-   the engine's reason over the blob. */
+   the engine's reason over the blob.
+
+   The engine keeps changing the world while the page is open, so every few seconds
+   the page asks /meadow/state for the numbers as they are now and updates the corners
+   and any open card in place. When a blob is born, dies, leaves or comes home, the stage
+   has to be drawn again, so the page reloads once no pop-up is open. */
 (function () {
 'use strict';
 
@@ -15,6 +20,9 @@ const POLL_MS = 1000;
 const GIVE_UP_AFTER = 30; // polls; the engine wakes every few seconds
 
 let pool = data.love_pool;
+let poolAt = Date.now(); // when pool was last read, for the refill estimate
+let sending = 0;         // love on its way to the engine; the server's pool lags until it lands
+const REFRESH_MS = 5000;
 
 function showPool() {
   if (!loveChip) return;
@@ -41,6 +49,14 @@ function float(element, text, kind) {
 }
 
 async function follow(actionId, blob, element) {
+  try {
+    await waitFor(actionId, blob, element);
+  } finally {
+    sending -= 1;
+  }
+}
+
+async function waitFor(actionId, blob, element) {
   for (let i = 0; i < GIVE_UP_AFTER; i += 1) {
     await new Promise((done) => setTimeout(done, POLL_MS));
     let answer;
@@ -52,7 +68,7 @@ async function follow(actionId, blob, element) {
       continue; // a dropped request is tried again on the next poll
     }
     if (answer.status === 'done') {
-      if (answer.love_pool !== undefined) { pool = answer.love_pool; data.love_cap = answer.love_cap; showPool(); }
+      if (answer.love_pool !== undefined) { pool = answer.love_pool; poolAt = Date.now(); data.love_cap = answer.love_cap; showPool(); }
       const card = data.cards[blob.id];
       if (card && answer.love_level) {
         card.love = answer.love;
@@ -82,6 +98,7 @@ async function giveLove(blob, element) {
     const response = await fetch('/blobs/' + blob.id + '/love', { method: 'POST', headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error('refused');
     const { action_id: actionId } = await response.json();
+    sending += 1;
     follow(actionId, blob, element);
   } catch (error) {
     pool += data.per_tap;
@@ -138,7 +155,6 @@ function fillRoster() {
 }
 // The pop-up behind the love bar: how much love there is, how fast it comes,
 // and how long until the pool is full again.
-const loadedAt = Date.now();
 function duration(seconds) {
   if (seconds < 60) return 'under a minute';
   const minutes = Math.round(seconds / 60);
@@ -151,7 +167,7 @@ function fillLoveInfo() {
   const refill = data.refill || {};
   const perMinute = Number(refill.per_minute) || 0;
   const perSecond = perMinute / 60;
-  const elapsed = (Date.now() - loadedAt) / 1000;
+  const elapsed = (Date.now() - poolAt) / 1000;
   const now = Math.min(data.love_cap, Math.floor(pool + perSecond * elapsed));
   document.querySelector('[data-love-now]').textContent = now + ' of ' + data.love_cap;
   const rate = perMinute >= 1 ? perMinute.toFixed(perMinute % 1 ? 1 : 0) + ' love a minute'
@@ -172,6 +188,60 @@ const treeOpener = document.querySelector('[data-family-tree]');
 if (treeOpener && window.FamilyTree) {
   treeOpener.addEventListener('click', () => window.FamilyTree.open({ onPick: (id) => window.BlobCard.open(id, data.cards) }));
 }
+
+
+function sameList(a, b) {
+  return a.length === b.length && [...a].sort().join() === [...b].sort().join();
+}
+
+function showCorners(world) {
+  const room = document.querySelector('[data-room-chip]');
+  if (room) {
+    room.textContent = world.living + ' / ' + world.capacity + ' blobs';
+    room.setAttribute('aria-label', 'Meadow room: ' + world.living + ' of ' + world.capacity + '. Show all your blobs');
+  }
+  const deity = document.querySelector('[data-deity-chip]');
+  if (deity) {
+    deity.querySelector('[data-deity-text]').textContent = world.deity_points;
+    deity.setAttribute('aria-label', world.deity_points + ' deity points');
+  }
+}
+
+let reloadWanted = false;
+function reloadWhenFree() {
+  if (document.querySelector('dialog[open]')) { reloadWanted = true; return; }
+  window.location.reload();
+}
+
+async function refresh() {
+  if (document.hidden) return; // no polling from a tab nobody is looking at
+  let state;
+  try {
+    const response = await fetch('/meadow/state', { headers: { Accept: 'application/json' } });
+    if (!response.ok) return;
+    state = await response.json();
+  } catch (error) {
+    return; // tried again on the next round
+  }
+  if (!sending) { pool = state.world.love_pool; poolAt = Date.now(); }
+  data.love_cap = state.world.love_cap;
+  data.refill = state.refill;
+  showPool();
+  showCorners(state.world);
+  // Keep each card object, so a card that is open stays the one being updated.
+  Object.entries(state.cards).forEach(([id, fresh]) => {
+    const card = data.cards[id];
+    if (!card) return;
+    Object.assign(card, fresh);
+    window.BlobCard.update(card);
+  });
+  if (!sameList(Object.keys(state.cards), Object.keys(data.cards)) || !sameList(state.home, data.home)) reloadWhenFree();
+}
+
+setInterval(refresh, REFRESH_MS);
+document.addEventListener('visibilitychange', refresh);
+// A reload that waited for a pop-up happens once the pop-up closes.
+document.addEventListener('close', () => { if (reloadWanted) reloadWhenFree(); }, true);
 
 window.stageOptions = { onTap: giveLove, onMenu: openCard };
 })();
