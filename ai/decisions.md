@@ -635,3 +635,28 @@ An earlier draft of this entry had fatigue rise with Stamina like health does. L
 - `health_now` is not rounded. Health under the old limit gets the rise added as a plain sum, so it can carry a float error in its last digits. The data contract sets no rounding for it.
 - A step that crosses two stages uses the net change. A child that turns elder in one step gains only what its Health gained from the start of the step to its end.
 - Healing and fatigue recovery at home are still not built (#106).
+
+## 2026-12-13: The player decides at each checkpoint, and the simple expedition model is dropped (Julian)
+
+**Decided:** Expeditions have one version, the one where the player decides at each checkpoint. It replaces "The simple expedition model" above and the parts of "Expedition rules confirmed, with a survival target" that assumed the blob runs its trip on its own. What each checkpoint tests, the single roll, damage, healing, fatigue and growth stay as they were.
+
+- A blob that lives through a checkpoint stops there and waits. The player chooses keep going or come home, through a new `expedition_choice` action. A blob whose player never chooses waits for as long as it takes, healing and resting, and still ages, so it can die of old age out there.
+- No blob turns back on its own. A blob may be sent on even when the next stretch takes it to its Stamina limit: its fatigue stops at the limit and it is as tired as it can be. A trip ends in one of two ways, died or came home, so the `turned_back` Outcome goes. A blob that sets off for home at its limit learns less Stamina.
+- The player can choose only at a checkpoint, never while the blob travels.
+- The way home takes time, at the pace of a known path. The blob heals on it, gains no fatigue and faces nothing.
+- Known paths are quicker: once a blob has reached a checkpoint, stretches to it are quicker on every later trip. Each blob learns its own way. `blobs.checkpoint_visits` counts how many times each blob has reached each checkpoint (Julian asked for the counts, so the player can see them), and a checkpoint with a count above 0 is a known path.
+- Checkpoints are met in order: every trip starts at checkpoint 1, and a blob reaches a deeper one only from the one before it. Repeating easy checkpoints is the safe way to grow: send a blob to checkpoint 1, bring it home, and send it again.
+- Expeditions are shown on a map pop-up, one map per biome, as in Julian's prototype in the art direction canvas. Before sending, each checkpoint shows ready, a little low or risky for the chosen blob, and the map warns if it is tired. The player sees energy, the opposite of fatigue. The cut-offs are `readiness.ready_at`, `readiness.low_at` and `fatigue.tired_share` in `config`, so the web app and the engine use the same numbers.
+- Survival targets, replacing the 80% target of Dec 12: an average founder sent straight on, never resting at home in between, is alive after checkpoint 1 about 80% of the time, after checkpoint 2 about 65%, and after checkpoint 3 about 45%, counted from home. Stronger blobs do much better. These are averages for tuning. The game should feel clearly probabilistic, more than a little but not wild: a strong blob can still die and a weak one can still do well, yet stats and choices decide most outcomes, and every result should make sense looking back.
+
+**Problem:** In the simple model the player picks a blob and waits. There is no decision once it leaves, so the risk the game is about is not the player's. Julian's prototype put the trip on a map the player follows, which suits a choice at each checkpoint.
+
+**Options considered:**
+- Keep the simple model, with the map only as a way to follow a trip. Rejected: send-and-wait is the least interesting part of the game.
+- A timeout that brings a waiting blob home by itself. Rejected: the world already pauses while the player is away, and a blob waiting at a checkpoint is a reason to come back.
+- Keep turning back exhausted as a third ending. Rejected: the player now decides when to stop, and fatigue still matters through the odds, the slow recovery while waiting and the smaller Stamina gain.
+- Checkpoint capacity, from the earlier idea. Not taken for the class version; kept in `docs/ideas/expeditions.md`.
+
+**Why this one:** It turns each checkpoint into a push-your-luck decision with no new rule for the checkpoint itself. The engine already keeps "does the blob go on?" in one function, so the player's choice replaces it there.
+
+**Known limits:** The map's look and animation are open. The sandbox's trip runner follows the old carry-on rule until it is updated.

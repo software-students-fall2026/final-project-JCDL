@@ -30,13 +30,13 @@ A bloodline you can watch and care for.
 
 ## 0.3 Expeditions
 
-Risk, and a reason to take it. The simple expedition model in [game-spec.md](game-spec.md), section 12.
+Risk, and a reason to take it. The expedition model in [game-spec.md](game-spec.md), section 12: the player decides at each checkpoint whether a blob keeps going or comes home.
 
-- Sending a blob into the Whispering Woods and getting it back, or not.
-- Checkpoints, what can happen at each one, and how a trip ends.
-- Fatigue and health on a trip.
+- Sending a blob into the Whispering Woods from the map, with each checkpoint marked ready, a little low or risky for it.
+- Checkpoints, what can happen at each one, and the choice to keep going or come home.
+- Fatigue and health on a trip, the way home, and quicker known paths.
 - Stat growth, evolved stats and ranks.
-- Following a blob that is away: where it is, its health and its fatigue, in the simple view. The map view if time allows.
+- Following a blob that is away on the map: where it is, its health and its energy.
 
 ## 0.4 Deity points
 
@@ -59,6 +59,7 @@ The god's own choices.
 Not planned for the class version. Listed so good ideas are not lost.
 
 - Wild mates: meeting a wild blob on an expedition and bringing it home (see [ideas/expeditions.md](ideas/expeditions.md)).
+- Checkpoint capacity: a limit on how many blobs can wait at one checkpoint (see [ideas/expeditions.md](ideas/expeditions.md)).
 - Family: blobs that know their relatives, and rules for who may pair (see [ideas/relationships.md](ideas/relationships.md)).
 - Omen.
 - More achievements (see [ideas/](ideas/)).
