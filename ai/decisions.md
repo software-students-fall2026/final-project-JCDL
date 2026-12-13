@@ -610,3 +610,28 @@ An earlier draft of this entry had fatigue rise with Stamina like health does. L
 - `love` and `love_pool` are stored unrounded, so the web app has to format them.
 - Every step writes every living blob that holds any love, because its love changes each step.
 - Fading on a trip, a Beloved blob's fading number, the gift that is cut to fit, the reasons for a bad gift and the single event are not in the spec, the data contract or the text of #44. They are listed as assumptions in the pull request for #44.
+
+## 2026-12-12: The #43 share rule in the ageing code is replaced (Leo)
+
+**Decided:** `evolution-engine/engine/ageing.py` no longer keeps each blob's share of health and fatigue as it ages. It follows the rule Julian's entry above settled in #114, built in #119:
+
+- **Health.** When age raises `stats_now.health`, `health_now` rises by the same amount. When age lowers it, `health_now` is only cut down to the new limit.
+- **Fatigue.** When age raises `stats_now.stamina`, `fatigue` stays where it is. When age lowers it, `fatigue` is only cut down to the new limit.
+- **What age adds is still worked out from the age.** It is the blob's stats at its age after the step less its stats at its age before it, not the stored `stats_now`. This part of the #43 entry stays.
+- **Health at or above the old limit lands exactly on the new one.** It is not reached by adding the rise.
+
+`keep_share` is removed and `aged_health` takes its place. The line "Health and fatigue keep their share as a blob ages" in the #43 entry no longer holds.
+
+**Problem:** The spec and the data contract changed in #114, and the code still used the share rule from #43. A blob at 80 of 100 whose Health fell to 80 dropped to 64, a hurt elder got less hurt in points, and a child's fatigue rose with its Stamina. The known limit of Julian's entry names this gap.
+
+**Options considered:**
+- Read the old limit from the stored `stats_now`. Rejected, as in #43: a stat gained on a trip since `stats_now` was last written would be counted as a rise from age and heal the blob for free.
+- Add the rise and only hold the result under the new limit. Rejected: both limits are rounded to two decimals, and a sum like 0.05 + (0.21 - 0.05) comes out a hair under 0.21. A child at full health would then be just short of full health after a step.
+- Keep `keep_share` for fatigue. Rejected: fatigue counts tiredness, so a rested child would grow tired by growing up.
+
+**Why this one:** The code now does what spec section 7 says, with no new stored field and no config. Sending health at the old limit straight to the new one keeps a healthy child at exactly full health at every step, which is what the first line of the rule promises.
+
+**Known limits:**
+- `health_now` is not rounded. Health under the old limit gets the rise added as a plain sum, so it can carry a float error in its last digits. The data contract sets no rounding for it.
+- A step that crosses two stages uses the net change. A child that turns elder in one step gains only what its Health gained from the start of the step to its end.
+- Healing and fatigue recovery at home are still not built (#106).

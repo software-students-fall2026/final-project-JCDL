@@ -171,24 +171,37 @@ def test_growing_older_reports_the_end_of_life():
 
 
 @pytest.mark.parametrize(
-    "value, old_limit, new_limit, kept",
+    "value, old_limit, new_limit, health",
     [
         (5, 10, 10, 5),
         (12, 10, 10, 10),
         (3, 3, 6.5, 6.5),
+        (4, 3, 6.5, 6.5),
+        (1.5, 3, 6.5, 5.0),
         (10, 10, 6, 6),
         (11, 10, 6, 6),
-        (5, 10, 6, 3),
+        (7, 10, 6, 6),
+        (5, 10, 6, 5),
         (0, 10, 6, 0),
-        (5, 0, 6, 5),
-        (8, 0, 6, 6),
+        (0, 0, 6, 6),
     ],
 )
-def test_a_value_keeps_its_share_of_a_limit_that_moves(
-    value, old_limit, new_limit, kept
+def test_health_rises_with_its_limit_and_is_only_cut_down_to_it(
+    value, old_limit, new_limit, health
 ):
-    """At the limit stays at the limit, half stays half, and never above the new one."""
-    assert ageing.keep_share(value, old_limit, new_limit) == pytest.approx(kept)
+    """A rise is added in full, a fall only cuts, and never above the new limit."""
+    assert ageing.aged_health(value, old_limit, new_limit) == pytest.approx(health)
+
+
+@pytest.mark.parametrize(
+    "old_limit, new_limit", [(0.05, 0.21), (0.09, 0.34), (0.09, 0.41), (3.7, 4.4)]
+)
+def test_health_at_its_old_limit_lands_exactly_on_the_new_one(old_limit, new_limit):
+    """Full health stays full to the last digit.
+
+    Adding the rise instead leaves the first three pairs a hair under the limit.
+    """
+    assert ageing.aged_health(old_limit, old_limit, new_limit) == new_limit
 
 
 # The tick steps, against the database.
@@ -282,28 +295,77 @@ def test_a_child_at_full_health_stays_at_full_health_as_it_grows(db):
     assert (blob["life_stage"], blob["health_now"]) == ("adult", 10)
 
 
-def test_a_hurt_child_stays_as_hurt_as_it_was_while_it_grows(db):
-    """A child at half health is still at half when its Health has risen."""
+def test_a_hurt_child_stays_hurt_by_the_same_points_while_it_grows(db):
+    """A child 1.5 short of full health is still 1.5 short when its Health has risen."""
     blob_id = _add(db, age=0, life_stage="child", health_now=1.5, fatigue=0.75)
     ageing.age_blobs(_step(db, game_seconds=50))
     blob = db.blobs.find_one({"_id": blob_id})
     assert blob["stats_now"]["health"] == 6.5
-    assert blob["health_now"] == pytest.approx(3.25)
-    assert blob["fatigue"] == pytest.approx(1.625)
+    assert blob["health_now"] == pytest.approx(5.0)
+    assert blob["fatigue"] == 0.75
 
 
-def test_an_elder_keeps_its_share_of_health_and_fatigue_as_it_weakens(db):
-    """An elder at half health and half fatigue stays at half of each."""
-    blob_id = _add(db, age=400, life_stage="elder", health_now=5, fatigue=5)
+def test_growing_up_never_tires_a_child(db):
+    """Through childhood a rested child stays rested and a tired one gets no more tired."""
+    rested = _add(db, age=0, life_stage="child", health_now=3.0, fatigue=0)
+    tired = _add(db, age=0, life_stage="child", health_now=3.0, fatigue=3.0)
+    for _ in range(10):
+        ageing.age_blobs(_step(db, game_seconds=10))
+        assert db.blobs.find_one({"_id": rested})["fatigue"] == 0
+        assert db.blobs.find_one({"_id": tired})["fatigue"] == 3.0
+    assert db.blobs.find_one({"_id": tired})["stats_now"]["stamina"] == 10
+
+
+def test_a_healthy_elder_stays_at_full_health_as_its_health_falls(db):
+    """An elder at 10 of 10 whose Health falls to 8 is at 8 of 8."""
+    blob_id = _add(db, age=400, life_stage="elder", health_now=10, fatigue=0)
     ageing.age_blobs(_step(db, game_seconds=50))
     blob = db.blobs.find_one({"_id": blob_id})
-    assert blob["stats_now"]["health"] == 8.0
-    assert blob["health_now"] == pytest.approx(4.0)
-    assert blob["fatigue"] == pytest.approx(4.0)
+    assert (blob["stats_now"]["health"], blob["health_now"]) == (8.0, 8.0)
+    assert blob["fatigue"] == 0
+
+
+def test_a_hurt_elder_under_its_new_limits_is_left_as_it_was(db):
+    """An elder at 7 of 10 stays at 7 when its Health falls to 8, and so does fatigue."""
+    blob_id = _add(db, age=400, life_stage="elder", health_now=7, fatigue=5)
+    ageing.age_blobs(_step(db, game_seconds=50))
+    blob = db.blobs.find_one({"_id": blob_id})
+    assert (blob["stats_now"]["health"], blob["stats_now"]["stamina"]) == (8.0, 8.0)
+    assert (blob["health_now"], blob["fatigue"]) == (7, 5)
+
+
+def test_a_stat_gained_as_a_child_adds_only_what_age_adds(db):
+    """The rise comes from the age, not the stored stats_now: no heal for a gained stat."""
+    base = {"strength": 10, "speed": 10, "health": 12, "stamina": 12}
+    stored = {"strength": 3.0, "speed": 3.0, "health": 3.0, "stamina": 3.0}
+    blob_id = _add(
+        db,
+        age=0,
+        life_stage="child",
+        base=base,
+        stats_now=stored,
+        health_now=3.0,
+        fatigue=1,
+    )
+    ageing.age_blobs(_step(db, game_seconds=50))
+    blob = db.blobs.find_one({"_id": blob_id})
+    assert blob["stats_now"]["health"] == 7.8
+    assert blob["health_now"] == pytest.approx(3.0 + (7.8 - 3.6))
+    assert blob["fatigue"] == 1
+
+
+def test_a_step_across_two_stages_moves_health_by_the_net_change(db):
+    """A child that turns elder in one step gains what its Health gained overall."""
+    blob_id = _add(db, age=90, life_stage="child", health_now=5, fatigue=9.5)
+    ageing.age_blobs(_step(db, game_seconds=320))
+    blob = db.blobs.find_one({"_id": blob_id})
+    assert (blob["life_stage"], blob["stats_now"]["health"]) == ("elder", 9.6)
+    assert blob["health_now"] == pytest.approx(5.3)
+    assert blob["fatigue"] == 9.5
 
 
 def test_a_stat_gained_since_the_last_step_does_not_heal_the_blob(db):
-    """Only age moves the share: a higher base Health leaves health_now alone."""
+    """Only age moves health: a higher base Health leaves health_now alone."""
     base = {"strength": 10, "speed": 10, "health": 12, "stamina": 12}
     blob_id = _add(db, age=200, base=base, health_now=10, fatigue=4)
     ageing.age_blobs(_step(db, game_seconds=10))
@@ -354,14 +416,14 @@ def test_a_blob_dies_of_old_age_at_the_end_of_its_life(db):
 
 
 def test_a_dead_blob_keeps_health_and_fatigue_inside_its_last_stats(db):
-    """The death write carries the last health and fatigue, at their share."""
+    """The death write cuts health down to the last limit and leaves low fatigue alone."""
     blob_id = _add(db, age=495, life_stage="elder", health_now=6.2, fatigue=3.1)
     ageing.age_blobs(_step(db, game_seconds=10))
     blob = db.blobs.find_one({"_id": blob_id})
     assert blob["alive"] is False
     assert (blob["stats_now"]["health"], blob["stats_now"]["stamina"]) == (6.0, 6.0)
     assert blob["health_now"] == 6.0
-    assert blob["fatigue"] == pytest.approx(3.0)
+    assert blob["fatigue"] == 3.1
 
 
 def test_a_blob_that_dies_of_old_age_on_a_trip_is_no_longer_on_it(db):
