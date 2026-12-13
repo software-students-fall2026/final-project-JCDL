@@ -97,7 +97,10 @@ function aboutTab(card) {
   family.append(el('strong', '', 'Parents: '), document.createTextNode(parents));
   box.appendChild(family);
   const generation = el('p', 'card-line');
-  generation.append(el('strong', '', 'Generation: '), document.createTextNode(String(whole(card.generation))));
+  // The band's name from the family tree (Primordials, Titans...), with the number after it.
+  const number = whole(card.generation);
+  const band = window.FamilyTree ? window.FamilyTree.bandName(number) + ' (' + number + ')' : String(number);
+  generation.append(el('strong', '', 'Generation: '), document.createTextNode(band));
   box.appendChild(generation);
   return box;
 }
