@@ -80,17 +80,17 @@ def is_ageing(blob):
     return not (blob["love_level"] == "beloved" and blob["location"] == "home")
 
 
-def keep_share(value, old_limit, new_limit):
-    """A value that keeps its share of a limit when age moves the limit.
+def aged_health(value, old_limit, new_limit):
+    """A blob's health after age moves its Health from one limit to another.
 
-    A value at its old limit lands exactly on the new one, so a blob at full
-    health stays at full health. The result is never above the new limit.
+    A rise in the limit is added to the health, and a fall adds nothing. The
+    result is then held at or under the new limit. Health at or above the old
+    limit lands exactly on the new one, so that a blob at full health stays
+    at full health with no rounding error from the sum.
     """
-    if old_limit == new_limit or old_limit <= 0:
-        return min(value, new_limit)
     if value >= old_limit:
         return new_limit
-    return min(new_limit, value * new_limit / old_limit)
+    return min(new_limit, value + max(0, new_limit - old_limit))
 
 
 def grow_older(blob, game_seconds, config):
@@ -99,12 +99,17 @@ def grow_older(blob, game_seconds, config):
     Returns the fields that change and whether the blob has reached the end
     of its life.
 
-    Age changes how much health and stamina a blob has, not how hurt or how
-    tired it is. So health and fatigue keep their share of the limit as it
-    rises for a child and falls for an elder. The old limit is worked out
-    from the blob's age before the step, not read from the stored
-    `stats_now`, so that only age moves the share: a stat gained since
-    `stats_now` was last written does not also heal the blob.
+    Growing up never hurts or tires a blob, and growing old never heals one
+    (spec section 7). When age raises Health, health rises by the same
+    amount, so a hurt child stays hurt by the same number of points. When age
+    lowers Health, health is only cut down to the new limit. Fatigue is how
+    tired a blob is, so it never rises with Stamina, and is only cut down to
+    the new limit when age lowers Stamina.
+
+    What age adds is the blob's stats at its age after the step less its
+    stats at its age before it, not the stored `stats_now`. So only age
+    moves health: a stat gained since `stats_now` was last written does not
+    also heal the blob.
     """
     end = lifespan_seconds(blob, config)
     age = min(end, blob["age"] + game_seconds)
@@ -114,8 +119,10 @@ def grow_older(blob, game_seconds, config):
         "age": age,
         "life_stage": life_stage(age, config),
         "stats_now": stats,
-        "health_now": keep_share(blob["health_now"], before["health"], stats["health"]),
-        "fatigue": keep_share(blob["fatigue"], before["stamina"], stats["stamina"]),
+        "health_now": aged_health(
+            blob["health_now"], before["health"], stats["health"]
+        ),
+        "fatigue": min(blob["fatigue"], stats["stamina"]),
     }
     return changes, age >= end
 
