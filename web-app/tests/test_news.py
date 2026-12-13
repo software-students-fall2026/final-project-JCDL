@@ -33,12 +33,12 @@ def event(kind, ids=(), detail=None, minutes=0, world_id=None):
         ("died", [FERN], "old_age", "Fern died of old age."),
         ("died", [FERN], "expedition", "Fern died on an expedition."),
         ("died", [FERN], None, "Fern died."),
-        ("befriended", [PIP, FERN], None, "Pip and Fern got to know each other."),
+        ("befriended", [PIP, FERN], None, "Pip and Fern became acquaintances."),
         (
             "friendship_grew",
             [PIP, FERN],
             "close_friends",
-            "Pip and Fern are now close friends.",
+            "Pip and Fern became close friends.",
         ),
         (
             "friendship_ended",
@@ -103,7 +103,7 @@ def test_a_blob_without_a_name_and_an_unknown_type_still_read():
         "A blob died of old age."
     )
     assert sentence(event("befriended", [PIP]), NAMES) == (
-        "Pip and A blob got to know each other."
+        "Pip and A blob became acquaintances."
     )
     assert sentence(event("volcano", [PIP]), NAMES) == (
         "Something happened in your Meadow."
@@ -148,23 +148,22 @@ def test_news_is_newest_first_and_leaves_out_growing_up(client, db, signup):
     assert [item["text"] for item in news["fresh"]] == [
         "You earned an achievement: A new generation.",
         "Fern died of old age.",
-        "Pip and Fern got to know each other.",
+        "Pip and Fern became acquaintances.",
     ]
     assert news["earlier"] == []
     assert news["seen_until"] == (START + timedelta(minutes=4)).isoformat()
 
 
-def test_each_line_carries_its_blobs_look_and_whether_it_is_gone(client, db, signup):
-    """The first blob of the event is drawn; a dead one is marked gone."""
+def test_each_line_draws_the_blobs_it_is_about(client, db, signup):
+    """A friendship draws both blobs, a death draws one, an achievement none.
+
+    A dead blob is marked gone, so the page can grey it out.
+    """
     news_world(db, signup)
     fresh = client.get("/news").get_json()["fresh"]
-    assert fresh[0]["blob"] is None
-    assert fresh[1]["blob"] == {
-        "genes": {"hue": 120},
-        "life_stage": "adult",
-        "gone": True,
-    }
-    assert fresh[2]["blob"]["gone"] is False
+    assert fresh[0]["blobs"] == []
+    assert fresh[1]["blobs"] == [{"genes": {"hue": 120}, "gone": True}]
+    assert [blob["gone"] for blob in fresh[2]["blobs"]] == [False, True]
 
 
 def test_news_sends_nothing_private(client, db, signup):

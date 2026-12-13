@@ -1,6 +1,7 @@
 /* The News pop-up, opened from the News button on the Meadow. It follows the News screen
    in the design canvas: "While you were away", one line for each thing that happened,
-   newest first, with the blob it is about drawn beside it. Dead blobs are greyed out.
+   newest first, with the blob it is about drawn beside it (both blobs for a friendship).
+   Dead blobs are greyed out.
 
    The server writes the sentences (GET /news). Opening the pop-up marks the news as seen
    (POST /news/seen) up to the newest line shown, and clears the badge on the button.
@@ -48,12 +49,15 @@ function showCount(count) {
 }
 
 function row(item) {
-  const line = el('li', 'news-row' + (item.blob && item.blob.gone ? ' gone' : ''));
-  const picture = el('span', 'news-picture');
-  if (item.blob) {
+  const line = el('li', 'news-row');
+  const picture = el('span', 'news-picture' + (item.blobs.length > 1 ? ' pair' : ''));
+  item.blobs.forEach((blob) => {
     // Drawn from the blob's look genes, which are numbers and fixed words only.
-    picture.innerHTML = window.BlobGod.svg(item.blob.genes, PICTURE_SIZE);
-  } else {
+    const one = el('span', 'news-blob' + (blob.gone ? ' gone' : ''));
+    one.innerHTML = window.BlobGod.svg(blob.genes, PICTURE_SIZE);
+    picture.appendChild(one);
+  });
+  if (!item.blobs.length) {
     picture.classList.add('star');
     picture.textContent = '✦';
   }

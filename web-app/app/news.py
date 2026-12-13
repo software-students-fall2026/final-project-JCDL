@@ -140,9 +140,9 @@ ONE_BLOB = {
     ),
 }
 TWO_BLOBS = {
-    "befriended": lambda one, two, _detail: f"{one} and {two} got to know each other.",
+    "befriended": lambda one, two, _detail: f"{one} and {two} became acquaintances.",
     "friendship_grew": lambda one, two, tier: (
-        f"{one} and {two} are now {words(tier) or 'friends'}."
+        f"{one} and {two} became {words(tier) or 'friends'}."
     ),
     "friendship_ended": lambda one, two, _detail: (
         f"The friendship between {one} and {two} has ended."
@@ -172,8 +172,16 @@ def new_count(user, world):
     )
 
 
+def picture(blob):
+    """What the pop-up needs to draw a blob: its look, and whether it has died."""
+    return {"genes": blob.get("genes") or {}, "gone": blob.get("alive", True) is False}
+
+
 def items(events, world_id):
-    """Each event as the pop-up draws it: its sentence and the blob it is mostly about.
+    """Each event as the pop-up draws it: its sentence and the blobs it is about.
+
+    A friendship draws both blobs. Every other event draws the first blob it names,
+    such as the child of a birth, and an achievement draws none.
 
     Blobs are looked up only in this world, dead ones included, and only for their
     name and look. Nothing else about a blob reaches the browser.
@@ -183,27 +191,22 @@ def items(events, world_id):
         blob["_id"]: blob
         for blob in get_db().blobs.find(
             {"_id": {"$in": list(ids)}, "world_id": world_id},
-            {"name": 1, "genes": 1, "life_stage": 1, "alive": 1},
+            {"name": 1, "genes": 1, "alive": 1},
         )
     }
     names = {blob_id: blob.get("name") for blob_id, blob in blobs.items()}
     answer = []
     for event in events:
-        ids = event.get("blob_ids") or []
-        blob = blobs.get(ids[0]) if ids else None
+        drawn = (event.get("blob_ids") or [])[
+            : 2 if event.get("type") in TWO_BLOBS else 1
+        ]
         answer.append(
             {
                 "text": sentence(event, names),
                 "at": as_utc(event["at"]).isoformat(),
-                "blob": (
-                    {
-                        "genes": blob.get("genes") or {},
-                        "life_stage": blob.get("life_stage"),
-                        "gone": blob.get("alive", True) is False,
-                    }
-                    if blob
-                    else None
-                ),
+                "blobs": [
+                    picture(blobs[blob_id]) for blob_id in drawn if blob_id in blobs
+                ],
             }
         )
     return answer
