@@ -319,7 +319,7 @@ Health does not grow on expeditions.
 7. **Health carries over.** Damage taken at one checkpoint is still there at the next. A blob heals slowly the whole time, faster if it has Regen, but rarely enough to arrive fresh. A blob whose health runs out dies.
 8. **Age.** Children and elders go with the lower stats they have at that age, so they are at more risk. A child grows faster from a good trip.
 9. **Growth fills the gaps.** A blob grows in the stats that a checkpoint tested, and grows most where it fell furthest short. Easy checkpoints teach little.
-10. **Randomness in every roll.** Nothing above is certain. Each is a push on the odds, and two identical blobs at the same checkpoint can come back differently. The game should feel clearly probabilistic, not fixed: a strong blob can still die, a weak one can still come home with big gains, and surprises should be common. The random numbers come from a seeded generator, so a test can repeat an exact result.
+10. **Randomness in every roll.** Nothing above is certain. Each is a push on the odds, and two identical blobs at the same checkpoint can come back differently. The game should feel clearly probabilistic, but not wild: a strong blob can still die and a weak one can still do well, yet stats and the player's choices decide most outcomes. The random numbers come from a seeded generator, so a test can repeat an exact result.
 
 ## 13. Not settled yet
 
