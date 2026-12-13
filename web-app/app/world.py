@@ -111,6 +111,31 @@ def stage_blobs(blobs):
     ]
 
 
+@bp.route("/meadow/state")
+@login_required
+def meadow_state():
+    """The Meadow's numbers as they are now, for the page to ask every few seconds.
+
+    The engine keeps refilling the love pool and changing the blobs while the page is
+    open, so the page polls this instead of showing what it had when it loaded. Only
+    what the page already shows: the corner numbers and each living blob's card.
+    """
+    world = own_world_or_404()
+    blobs = list(
+        get_db()
+        .blobs.find({"world_id": world["_id"], "alive": True}, BLOB_FIELDS)
+        .sort("born_at", 1)
+    )
+    return jsonify(
+        {
+            "world": meadow_hud(world, blobs),
+            "cards": blob_cards(blobs, most_love()),
+            "home": [blob["id"] for blob in stage_blobs(blobs)],
+            "refill": love_refill(world),
+        }
+    )
+
+
 @bp.route("/world/new", methods=("POST",))
 @login_required
 def new_world():
