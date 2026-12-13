@@ -223,18 +223,15 @@ def action_status(action_id):
 def friend_tiers(blob):
     """Each friend's id and the pair's friendship tier, without the strength.
 
-    The data contract stores an entry as `blob_id`, `strength` and `tier`. Until
-    the engine stores tiers (#115) an entry is a bare id, which means the two have
-    befriended, so it counts as `acquaintances`, the tier `befriended` marks.
-    A pair with no entry is Strangers, so it is left out.
+    The engine stores each entry as `blob_id`, `strength` and `tier` (data
+    contract, `blobs.friends`). Only the tier reaches the browser. A pair with
+    no entry is Strangers, and an entry that is not in that shape is skipped.
     """
     tiers = {}
     for entry in blob.get("friends") or []:
-        if isinstance(entry, dict):
-            tier = entry.get("tier")
-            friend_id = entry.get("blob_id")
-        else:
-            tier, friend_id = "acquaintances", entry
-        if friend_id is not None and tier in FRIEND_TIERS:
-            tiers[str(friend_id)] = tier
+        if not isinstance(entry, dict):
+            continue
+        friend_id = entry.get("blob_id")
+        if friend_id is not None and entry.get("tier") in FRIEND_TIERS:
+            tiers[str(friend_id)] = entry["tier"]
     return tiers
