@@ -297,3 +297,23 @@ button.chip { cursor: pointer; }
 .love-facts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .love-fact { display: flex; justify-content: space-between; gap: 12px; padding: 8px 14px; background: #ffe3ee;
   border: 2.5px solid var(--ink); border-radius: 14px; font-size: 16px; }
+
+/* The family tree pop-up (family-tree.js), as in the design canvas's Family tree screen. */
+.family-tree { width: min(760px, calc(100% - 56px)); }
+.family-tree:not([open]) { display: none; }
+.tree-scroll { max-height: calc(100vh - 170px); overflow: auto; }
+.tree { position: relative; margin: 0 auto; }
+.tree-lines { position: absolute; left: 0; top: 0; z-index: 1; overflow: visible; }
+.tree-lines line { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.tree-divider { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--muted-ink); opacity: .7; }
+.tree-generation { position: absolute; left: 0; font: italic 500 13px var(--round); color: var(--muted-ink); white-space: nowrap; }
+.tree-blob { position: absolute; z-index: 2; width: 110px; height: 108px; box-sizing: border-box; display: flex; flex-direction: column;
+  align-items: center; justify-content: flex-end; gap: 1px; padding: 6px 4px; background: #fff; border: 3px solid var(--ink);
+  border-radius: 16px; color: var(--ink); font: inherit; }
+button.tree-blob { cursor: pointer; }
+button.tree-blob:hover { background: #fffbf2; }
+.tree-picture { display: block; height: 58px; }
+.tree-picture svg { height: 100%; width: auto; display: block; overflow: visible; }
+.tree-blob.gone .tree-picture { filter: grayscale(1); opacity: .6; }
+.tree-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font: 600 14px var(--round); white-space: nowrap; }
+.tree-note { font: 500 12px var(--round); color: var(--muted-ink); white-space: nowrap; }
