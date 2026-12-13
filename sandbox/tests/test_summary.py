@@ -55,4 +55,4 @@ def test_notes_list_changed_numbers_and_all_lists_every_number():
 def test_the_result_compares_your_numbers_with_the_engines():
     text = summary.result(with_values(DEFAULTS, wd2=1, wd3=1))
     assert text.startswith("With these decisions")
-    assert "With the engine's numbers today: 97%, 57% and 33%." in text
+    assert "With the engine's numbers today: 97%, 50% and 0%." in text

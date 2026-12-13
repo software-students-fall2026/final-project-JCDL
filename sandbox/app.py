@@ -20,10 +20,15 @@ def create_app():
 
     def asked():
         """The step, biome and decisions a call is about."""
-        body = request.get_json(silent=True) or {}
+        body = request.get_json(silent=True)
+        body = body if isinstance(body, dict) else {}
         decisions = clean(body.get("decisions"))
         problem = check_config(build(decisions))
         return body, decisions, problem
+
+    def known(body):
+        step = body.get("step")
+        return isinstance(step, str) and step in steps.BY_ID
 
     def refuse(message, status=400):
         return jsonify({"error": message}), status
@@ -39,7 +44,7 @@ def create_app():
     @app.post("/api/step")
     def step():
         body, decisions, problem = asked()
-        if body.get("step") not in steps.BY_ID:
+        if not known(body):
             return refuse("There is no such step.", 404)
         if problem:
             return refuse(f"The engine cannot run with these numbers: {problem}")
@@ -50,7 +55,7 @@ def create_app():
     @app.post("/api/recommend")
     def recommend():
         body, decisions, problem = asked()
-        if body.get("step") not in steps.BY_ID:
+        if not known(body):
             return refuse("There is no such step.", 404)
         if problem:
             return refuse(f"The engine cannot run with these numbers: {problem}")

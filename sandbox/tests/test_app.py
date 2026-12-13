@@ -82,3 +82,30 @@ def test_the_summary_lists_changes_and_text_to_copy(client):
 def test_the_summary_copes_without_a_decided_list(client):
     found = client.post("/api/summary", json={"decided": "trip"}).get_json()
     assert "(decided)" not in found["copy"]["notes"]
+
+
+@pytest.mark.parametrize("body", [[1, 2], "a string", 7, None])
+def test_a_body_that_is_not_an_object_is_treated_as_empty(client, body):
+    assert client.post("/api/summary", json=body).status_code == 200
+    assert client.post("/api/step", json=body).status_code == 404
+
+
+@pytest.mark.parametrize("step", [["trip"], {"a": 1}, 5])
+def test_a_step_that_is_not_a_name_is_refused(client, step):
+    assert client.post("/api/step", json={"step": step}).status_code == 404
+    assert client.post("/api/recommend", json={"step": step}).status_code == 404
+
+
+def test_a_biome_that_is_not_a_name_falls_back_to_the_woods(client):
+    reply = client.post("/api/step", json={"step": "levels", "biome": ["d"]})
+    assert reply.status_code == 200
+
+
+def test_absurd_numbers_are_pulled_back_and_answered(client):
+    huge = {key: 1e308 for key in ("p_child", "m_cost", "l_clears", "g_below", "w1")}
+    for step in ("pace", "long", "rewards", "growth", "trip"):
+        reply = client.post("/api/step", json={"step": step, "decisions": huge})
+        assert reply.status_code in (200, 400)
+        assert "Infinity" not in reply.get_data(as_text=True)
+        assert "NaN" not in reply.get_data(as_text=True)
+    assert client.post("/api/summary", json={"decisions": huge}).status_code == 200

@@ -9,9 +9,10 @@ from walk.words import one, pct
 
 WOODS = BIOMES["w"]
 ENGINE_SETTINGS = default_config()["expeditions"]
-SAFE_TARGET = 0.95
 # The numbers the fit may change, and the values it tries for each.
 KNOBS = {
+    "wd1": ("checkpoint 1 damage", (2, 3, 4, 5, 6, 7)),
+    "w1": ("checkpoint 1 level", (9, 10, 11, 12, 13, 14)),
     "wd2": ("checkpoint 2 damage", (1, 1.5, 2, 2.5, 3, 4)),
     "w2": ("checkpoint 2 level", (10, 11, 12, 13)),
     "w2_phys": ("checkpoint 2 Physical resistance", (0, 3, 5)),
@@ -21,6 +22,9 @@ KNOBS = {
     "w3_phys": ("checkpoint 3 Physical resistance", (0, 3, 6, 9)),
     "w3_eva": ("checkpoint 3 Evasion", (0, 3, 6)),
 }
+TARGETS = ("tg1", "tg2", "tg3")
+# How close to each target counts as a hit, as a share of founders.
+CLOSE = 0.04
 FIT_TRIPS = 400
 CHOICE_NAMES = (
     "Home after checkpoint 1",
@@ -40,12 +44,13 @@ def _fields(biome):
                 [3, "never: go for all three"],
             ],
         ),
+        number("tg1", "Target: founders alive after checkpoint 1, %", most=100),
         number(
             "tg2",
-            "Target: founders who survive pushing on to checkpoint 2, %",
+            "Target: founders alive after pushing on to checkpoint 2, %",
             most=100,
         ),
-        number("tg3", "Target: founders who survive going for all three, %", most=100),
+        number("tg3", "Target: founders alive after going for all three, %", most=100),
     ]
     for kind, word in (("d", "damage"), ("f", "fatigue")):
         found += [
@@ -68,11 +73,15 @@ def _fields(biome):
 
 
 def _fatigue_totals(decisions, biome):
-    """A typical founder's fatigue after each checkpoint, if it got that far."""
+    """A typical founder's fatigue on reaching each checkpoint, sent straight on.
+
+    Fatigue never goes past the blob's Stamina: a blob pushed past its limit
+    stays as tired as it can be.
+    """
     rate = build(decisions)["expeditions"]["biomes"][BIOMES[biome]]["fatigue_rate"]
-    total, found = 0, []
+    limit, total, found = founders.typical(decisions), 0, []
     for index in (1, 2, 3):
-        total += decisions[f"{biome}f{index}"] * rate
+        total = min(limit, total + decisions[f"{biome}f{index}"] * rate)
         found.append(total)
     return found
 
@@ -83,7 +92,7 @@ def _choice_rows(decisions, biome):
     rows = []
     for index, choice in enumerate(found):
         picked = decisions["play_stop"] == index + 1
-        target = decisions.get(f"tg{index + 1}") if biome == "w" else None
+        target = decisions[TARGETS[index]] if biome == "w" else None
         rows.append(
             {
                 "label": CHOICE_NAMES[index] + (" (picked)" if picked else ""),
@@ -100,7 +109,7 @@ def _choice_rows(decisions, biome):
                     },
                 ],
                 "value": f"{pct(choice['home'])} come home, "
-                f"+{round(choice['strength'], 2):g} Strength",
+                f"+{round(choice['strength'], 2):g} Strength each",
             }
         )
     return pictures.bars(
@@ -113,7 +122,7 @@ def _choice_rows(decisions, biome):
             },
             {
                 "mark": "gold",
-                "text": "average Strength gained per founder sent, longest bar is the most",
+                "text": "average Strength brought home per founder sent, longest bar is the most",
             },
             note("White mark: your target for that choice (Woods)"),
         ],
@@ -124,10 +133,8 @@ def _checkpoint_rows(decisions, biome):
     found = trips.choices(decisions, BIOMES[biome])[decisions["play_stop"] - 1]
     sent, rows = found["sent"], []
     for index in range(decisions["play_stop"]):
-        parts = [
-            found[key][index] / sent for key in ("past", "roll", "damage", "turned")
-        ]
-        never = 1 - found["reach"][index] / sent - parts[3]
+        parts = [found[key][index] / sent for key in ("past", "roll", "damage")]
+        never = 1 - found["reach"][index] / sent
         rows.append(
             {
                 "label": f"Checkpoint {index + 1}",
@@ -135,17 +142,18 @@ def _checkpoint_rows(decisions, biome):
                     {
                         "segments": [
                             {"share": share, "color": color}
-                            for share, color in zip(
-                                parts, ("good", "roll", "dmg", "turn")
-                            )
+                            for share, color in zip(parts, ("good", "roll", "dmg"))
                         ]
                     }
                 ],
                 "value": f"{pct(parts[0])} get past",
                 "detail": f"{pct(parts[1])} die at the survival roll, "
-                f"{pct(parts[2])} die from damage, {pct(parts[3])} turn back too "
-                "tired to try"
-                + (f", {pct(never)} never got this far." if never > 0.0005 else "."),
+                f"{pct(parts[2])} die from damage"
+                + (
+                    f", {pct(never)} died before this checkpoint."
+                    if never > 0.0005
+                    else "."
+                ),
             }
         )
     return pictures.bars(
@@ -155,10 +163,9 @@ def _checkpoint_rows(decisions, biome):
             {"mark": "good", "text": "got past"},
             {"mark": "roll", "text": "died at the survival roll"},
             {"mark": "dmg", "text": "died from damage"},
-            {"mark": "turn", "text": "turned back tired"},
             note(
                 "Bar length: share of all founders sent, 0% to 100%. Empty "
-                "space: never reached it."
+                "space: died at an earlier checkpoint."
             ),
         ],
     )
@@ -180,7 +187,7 @@ def _picture(decisions, biome):
             {
                 "x": share,
                 "y": evaluate(hurt, share),
-                "label": f"After checkpoint {index + 1}",
+                "label": f"At checkpoint {index + 1}",
             }
         )
     return [
@@ -233,8 +240,9 @@ def _picture(decisions, biome):
                 YOURS,
                 ENGINE,
                 note(
-                    "Circles: a typical founder's fatigue after each checkpoint, "
-                    "if it got that far. At 100% it has already turned back."
+                    "Circles: a typical founder's fatigue on reaching each "
+                    "checkpoint when sent straight on. At 100% it is as tired "
+                    "as it can be."
                 ),
             ],
         ),
@@ -262,7 +270,7 @@ def _means(decisions, biome):
         for index in range(3)
     )
     totals = _fatigue_totals(decisions, biome)
-    stops = next((index + 1 for index in (1, 2) if totals[index] >= middle), None)
+    spent = next((index + 1 for index in range(3) if totals[index] >= middle), None)
     return [
         f"With the choice you picked (the player {pick}), {pct(homes[stop - 1])} "
         f"of founders come home alive from the {BIOME_NAMES[biome]}.",
@@ -273,19 +281,22 @@ def _means(decisions, biome):
         f"A typical founder has about {one(middle)} Health. It takes roughly "
         f"{hits} damage at the three checkpoints, and heals only a little "
         "between them.",
-        f"It has about {one(middle)} Stamina. Fatigue adds up to "
-        f"{', then '.join(one(total) for total in totals)}. "
+        f"It has about {one(middle)} Stamina. Sent straight on, its fatigue is "
+        f"{', then '.join(one(total) for total in totals)} at the three "
+        "checkpoints. "
         + (
-            f"So it turns back before checkpoint {stops}."
-            if stops
-            else "So tiredness never stops it."
+            f"So it reaches checkpoint {spent} with nothing left, and faces it "
+            "as tired as a blob can be."
+            if spent
+            else "So it never runs out."
         ),
         "Damage is not a fixed number. A blob at the level takes "
         f"{one(evaluate(curve, 1))} times the listed damage, a blob at half the "
         f"level {one(evaluate(curve, 0.5))} times, and a blob at one and a half "
         f"times the level {one(evaluate(curve, 1.5))} times.",
-        "Turning back tired is a safe ending. If too many die, lower damage. If "
-        "too many clear everything, raise fatigue or the levels in step 3.",
+        "No blob turns back by itself. Waiting at a checkpoint to recover, or "
+        "coming home to rest and going out again, is the player's way to get "
+        "fatigue back. This page sends founders straight on, the riskiest way.",
     ]
 
 
@@ -295,8 +306,11 @@ def _homes(decisions, times=FIT_TRIPS):
 
 def _miss(homes, targets):
     """How far the three survival shares are from the targets. 0 is a hit."""
-    safe = min(0, homes[0] - targets[0]) ** 2
-    return safe + sum((homes[index] - targets[index]) ** 2 for index in (1, 2))
+    return sum((home - target) ** 2 for home, target in zip(homes, targets))
+
+
+def _targets(decisions):
+    return [decisions[key] / 100 for key in TARGETS]
 
 
 def fit(decisions):
@@ -307,7 +321,7 @@ def fit(decisions):
     try runs the same founders with the same luck, so a change is never kept
     just because of chance.
     """
-    targets = (SAFE_TARGET, decisions["tg2"] / 100, decisions["tg3"] / 100)
+    targets = _targets(decisions)
     best, least = dict(decisions), _miss(_homes(decisions), targets)
     for _ in range(2):
         for key, (_, values) in KNOBS.items():
@@ -329,49 +343,31 @@ def _recommend(decisions, biome):
             "how strong those blobs are. Until then keep the engine's numbers.",
             "set": {},
         }
-    now = _homes(decisions, trips.TRIPS)
-    wanted = (decisions["tg2"] / 100, decisions["tg3"] / 100)
+    now, targets = _homes(decisions, trips.TRIPS), _targets(decisions)
     shares = f"{pct(now[0])}, {pct(now[1])} and {pct(now[2])}"
-    if (
-        now[0] >= SAFE_TARGET - 0.03
-        and abs(now[1] - wanted[0]) < 0.04
-        and abs(now[2] - wanted[1]) < 0.05
-    ):
+    wanted = f"{pct(targets[0])}, {pct(targets[1])} and {pct(targets[2])}"
+    if all(abs(home - target) < CLOSE for home, target in zip(now, targets)):
         return {
             "text": f"Your numbers already hit the targets: {shares} of founders "
-            "come home after checkpoint 1, after pushing to checkpoint 2 and "
-            "going for all three. Leave them.",
+            "are alive after checkpoint 1, after pushing on to checkpoint 2 and "
+            "after going for all three. Leave them.",
             "set": {},
         }
     changes = fit(decisions)
-    fitted = with_values(decisions, **changes)
-    after = trips.choices(fitted, WOODS)
+    after = _homes(with_values(decisions, **changes), trips.TRIPS)
     parts = "; ".join(
         f"{KNOBS[key][0]} from {decisions[key]:g} to {value:g}"
         for key, value in changes.items()
     )
-    cleared = after[2]["past"][2] / after[2]["sent"]
     return {
-        "text": "Your targets for founders in the Woods are about "
-        f"{pct(SAFE_TARGET)} home on the safe choice, {decisions['tg2']:g}% "
-        f"pushing on to checkpoint 2 and {decisions['tg3']:g}% going for all "
-        f"three. Today they are {shares}. Trying each checkpoint 2 and 3 number "
-        "one at a time, the closest fit is: "
-        f"{parts or 'no change'}. That gives about "
-        f"{pct(after[0]['home'])}, {pct(after[1]['home'])} and "
-        f"{pct(after[2]['home'])}. "
-        + (
-            "Be aware that almost no founder actually clears checkpoint 3 here. "
-            "Those who survive going for all three mostly do it by turning "
-            "back tired. For founders to have a real shot at checkpoint 3, its "
-            "level has to come down a lot in step 3. "
-            if cleared < 0.02
-            else f"{pct(cleared)} of founders actually clear checkpoint 3. "
-        )
-        + "Some of these numbers belong to step 3, so that step will be marked "
-        "to look at again. This is one fit of several that would work, so "
-        "treat it as a starting point: to keep the levels high and soften the "
-        "dying curve instead, use step 4.",
+        "text": "Your targets for founders sent straight on in the Woods are "
+        f"{wanted} alive after checkpoints 1, 2 and 3. Today they are {shares}. "
+        "Trying each checkpoint number one at a time, the closest fit is: "
+        f"{parts or 'no change'}. That gives about {pct(after[0])}, "
+        f"{pct(after[1])} and {pct(after[2])}. Some of these numbers belong to "
+        "step 3, so that step will be marked to look at again. This is one fit "
+        "of several that would work, so treat it as a starting point: to keep "
+        "the levels and soften the dying curve instead, use step 4.",
         "set": changes,
     }
 
@@ -380,16 +376,17 @@ TRIP = {
     "id": "trip",
     "nav": "How far a trip goes",
     "q": "How far should one trip get?",
-    "how": "After each checkpoint the blob pauses and the player picks: keep "
-    "going or come home. Going further risks more and grows more. Two things "
-    "wear the blob down, and neither is a fixed number. Damage comes off "
-    "Health at every checkpoint: the listed amount multiplied by a factor "
-    "that depends on readiness, so an unready blob is hurt much more, and it "
-    "dies if Health runs out. Fatigue builds toward Stamina: as more is used, "
-    "tiredness lowers readiness, and a blob that would run out of Stamina "
-    "turns back by itself. Pick a choice below to see the game from that "
-    "player's side. The engine does not pause for the player yet, so this "
-    "page applies the choice itself on top of the engine's rules.",
+    "how": "A blob that lives through a checkpoint waits there, and the player "
+    "picks: keep going or come home. Going further risks more and grows more. "
+    "Two things wear the blob down, and neither is a fixed number. Damage "
+    "comes off Health at every checkpoint: the listed amount multiplied by a "
+    "factor that depends on readiness, so an unready blob is hurt much more, "
+    "and it dies if Health runs out. Fatigue builds toward Stamina: as more "
+    "is used, tiredness lowers readiness. No blob turns back by itself. Pick "
+    "a choice below to see the game from that player's side. The engine does "
+    "not wait for the player yet, so this page applies the choice itself on "
+    "top of the engine's rules, and sends each founder straight on without "
+    "waiting to recover.",
     "biome": True,
     "fields": _fields,
     "picture": _picture,

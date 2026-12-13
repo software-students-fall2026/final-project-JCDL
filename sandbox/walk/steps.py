@@ -54,10 +54,17 @@ def outline():
     }
 
 
+def _biome(step, asked):
+    """The biome to show: the one asked for, if the step has two and it is real."""
+    if step["biome"] and isinstance(asked, str) and asked in BIOMES:
+        return asked
+    return "w"
+
+
 def view(step_id, biome, decisions):
     """One step as the page shows it for these decisions."""
     step = BY_ID[step_id]
-    biome = biome if step["biome"] and biome in BIOMES else "w"
+    biome = _biome(step, biome)
     fields = [
         {**field, "path": config_path(field["k"])} for field in step["fields"](biome)
     ]
@@ -73,8 +80,7 @@ def view(step_id, biome, decisions):
 def recommend(step_id, biome, decisions):
     """The recommended values for a step, and why."""
     step = BY_ID[step_id]
-    biome = biome if step["biome"] and biome in BIOMES else "w"
-    return step["recommend"](decisions, biome)
+    return step["recommend"](decisions, _biome(step, biome))
 
 
 def context(step_id, biome, decisions):
@@ -101,8 +107,9 @@ def context(step_id, biome, decisions):
             "THE GAME: the player is a god over a meadow of blobs. Blobs have "
             "four base stats (Strength, Speed, Health, Stamina), age from child "
             "to adult to elder, breed, and go on expeditions past up to three "
-            "checkpoints. After each checkpoint the player picks keep going or "
-            "come home. At a checkpoint: readiness is the blob's stats over the "
+            "checkpoints. A blob that lives through a checkpoint waits there "
+            "and the player picks keep going or come home. No blob turns back "
+            "by itself. At a checkpoint: readiness is the blob's stats over the "
             "recommended levels, averaged; one survival roll from a curve over "
             "readiness; then damage off Health, more when under-ready; then "
             "the tested stats grow.",
@@ -114,9 +121,9 @@ def context(step_id, biome, decisions):
             f"CURRENT STEP: {number}. {step['q']} How it works: {step['how']}",
             f"THIS STEP'S NUMBERS: {numbers}",
             "WHAT THE WALKTHROUGH WORKED OUT: " + " ".join(shown_step["means"]),
-            f"FOUNDERS ON A FIRST WOODS TRIP: {pct(homes[0])} come home if the "
-            f"player stops after checkpoint 1, {pct(homes[1])} after checkpoint "
-            f"2, {pct(homes[2])} going for all three.",
+            f"FOUNDERS SENT STRAIGHT ON IN THE WOODS: {pct(homes[0])} are alive "
+            f"after checkpoint 1, {pct(homes[1])} after checkpoint 2, "
+            f"{pct(homes[2])} after all three.",
             f"DECISIONS THAT DIFFER FROM THE ENGINE: {changes or 'none'}",
             "MY QUESTION: ",
         ]

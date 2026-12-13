@@ -217,10 +217,14 @@ def _arrive(blob, biome, number, config, rng):
     return {**line, "new_stats": new}, seconds
 
 
-def run_trip(blob, biome, config, seed):
+def run_trip(blob, biome, config, seed, pushed_on=False):
     """One whole trip with the real rules. The blob given is not changed.
 
     Checkpoint n's stretch and arrival use `random.Random(f"{seed}:{n}")`.
+
+    With `pushed_on`, the blob is sent straight on at every checkpoint, the
+    way a player who always picks keep going would send it: it does not stop
+    to rest and never turns back by itself, however tired.
 
     Returns the trip's outcome, how many checkpoints it cleared, a line per
     checkpoint it reached, its total game seconds and its Stamina gain.
@@ -239,8 +243,8 @@ def run_trip(blob, biome, config, seed):
         if line["result"] == WILD_MATE:
             outcome = WILD_MATE
             break
-        if number == CHECKPOINTS:
-            break
+        if number == CHECKPOINTS or pushed_on:
+            continue
         seconds += _rest(blob, config)
         if not rules.carry_on(blob, {"biome": biome, "checkpoint": number}, config):
             outcome = TURNED_BACK

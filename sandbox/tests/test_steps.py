@@ -33,10 +33,12 @@ def test_every_step_draws_with_the_engines_numbers(step_id, biome):
 
 @pytest.mark.parametrize("step_id,biome", EVERY_STEP)
 def test_every_step_survives_the_most_awkward_numbers(step_id, biome):
-    zeros = clean({key: 0 for key in DEFAULTS})
-    view = steps.view(step_id, biome, zeros)
-    json.dumps(view)
-    assert all(math.isfinite(number) for number in numbers_in(view["picture"]))
+    for value in (0, 1e308):
+        awkward = clean({key: value for key in DEFAULTS})
+        view = steps.view(step_id, biome, awkward)
+        json.dumps(view, allow_nan=False)
+        assert all(math.isfinite(number) for number in numbers_in(view))
+        json.dumps(steps.recommend(step_id, biome, awkward), allow_nan=False)
 
 
 @pytest.mark.parametrize("step_id,biome", EVERY_STEP)
@@ -145,14 +147,14 @@ def test_the_trip_step_shows_only_the_checkpoints_the_player_reaches():
 
 def test_the_choice_rows_mark_the_targets_in_the_woods_only():
     woods = steps.view("trip", "w", DEFAULTS)["picture"][1]["rows"]
-    assert [row["bars"][0]["mark"] for row in woods] == [None, 0.65, 0.45]
+    assert [row["bars"][0]["mark"] for row in woods] == [0.8, 0.65, 0.45]
     assert woods[2]["bold"] and "(picked)" in woods[2]["label"]
     desert = steps.view("trip", "d", DEFAULTS)["picture"][1]["rows"]
     assert all(row["bars"][0]["mark"] is None for row in desert)
 
 
 def test_the_fit_moves_survival_toward_the_targets():
-    targets = (0.65, 0.45)
+    targets = (0.8, 0.65, 0.45)
     before = [choice["home"] for choice in trips.choices(DEFAULTS, WOODS)]
     changes = trip_steps.fit(DEFAULTS)
     assert changes and set(changes) <= set(trip_steps.KNOBS)
@@ -162,17 +164,28 @@ def test_the_fit_moves_survival_toward_the_targets():
     ]
 
     def miss(homes):
-        return abs(homes[1] - targets[0]) + abs(homes[2] - targets[1])
+        return sum(abs(home - target) for home, target in zip(homes, targets))
 
-    assert miss(after) < miss(before)
-    assert after[0] >= 0.92
+    assert miss(after) < miss(before) / 3
+    assert all(abs(home - target) < 0.1 for home, target in zip(after, targets))
 
 
 def test_the_trip_recommendation_leaves_numbers_that_already_fit():
-    homes = [choice["home"] for choice in trips.choices(DEFAULTS, WOODS)]
-    on_target = with_values(DEFAULTS, tg2=homes[1] * 100, tg3=homes[2] * 100)
+    homes = [choice["home"] * 100 for choice in trips.choices(DEFAULTS, WOODS)]
+    on_target = with_values(DEFAULTS, tg1=homes[0], tg2=homes[1], tg3=homes[2])
     found = steps.recommend("trip", "w", on_target)
     assert found["set"] == {} and "already hit" in found["text"]
+
+
+def test_a_typical_founders_fatigue_stops_at_its_stamina():
+    means = " ".join(steps.view("trip", "w", DEFAULTS)["means"])
+    assert "its fatigue is 3, then 7, then 10" in means
+    assert "No blob turns back by itself" in means
+
+
+def test_no_pairing_means_no_rounds_of_breeding():
+    means = " ".join(steps.view("pace", "w", with_values(DEFAULTS, p_pair=0))["means"])
+    assert "about 0 rounds of breeding" in means
 
 
 def test_the_desert_trip_recommendation_waits_for_the_woods():

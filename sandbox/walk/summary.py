@@ -37,10 +37,10 @@ def result(decisions):
     yours = trips.choices(decisions, BIOMES["w"])
     engine = trips.choices(DEFAULTS, BIOMES["w"])
     return (
-        "With these decisions, founders on a first trip into the Woods come home "
-        f"alive {pct(yours[0]['home'])} of the time if the player stops after "
-        f"checkpoint 1, {pct(yours[1]['home'])} after checkpoint 2 and "
-        f"{pct(yours[2]['home'])} going for all three. With the engine's numbers "
+        "With these decisions, founders sent straight on into the Woods are "
+        f"alive {pct(yours[0]['home'])} of the time after checkpoint 1, "
+        f"{pct(yours[1]['home'])} after checkpoint 2 and "
+        f"{pct(yours[2]['home'])} after all three. With the engine's numbers "
         f"today: {pct(engine[0]['home'])}, {pct(engine[1]['home'])} and "
         f"{pct(engine[2]['home'])}."
     )

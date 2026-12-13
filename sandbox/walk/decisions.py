@@ -60,6 +60,7 @@ _HAZARDS = {
 _EXTRAS = {
     "f_shape": ("even", "not in the engine yet"),
     "play_stop": (3, "the player's choice, not a config value"),
+    "tg1": (80, "a target you set, not a config value"),
     "tg2": (65, "a target you set, not a config value"),
     "tg3": (45, "a target you set, not a config value"),
     "l_clears": (10, "an assumption about play, not in the config"),
@@ -68,7 +69,17 @@ _EXTRAS = {
 }
 
 # The most a decision may be, where the engine or the maths has a real limit.
-_MOST = {"f_hi": 500, "t_start": 99, "tg2": 100, "tg3": 100, "l_places": 6}
+_MOST = {
+    "f_hi": 500,
+    "t_start": 99,
+    "tg1": 100,
+    "tg2": 100,
+    "tg3": 100,
+    "l_places": 6,
+    "l_clears": 200,
+}
+# No number on the page means anything past this, and the maths stays finite.
+_LARGEST = 1_000_000
 _LEAST = {"f_lo": 1, "p_speed": 0.01, "p_child": 0.01, "l_ratio": 1.01}
 _WHOLE = ("f_lo", "f_hi", "l_clears", "l_places")
 
@@ -156,7 +167,7 @@ def clean(raw):
         if key in _WHOLE:
             value = int(value + 0.5)
         value = max(value, _LEAST.get(key, 0))
-        found[key] = min(value, _MOST.get(key, value))
+        found[key] = min(value, _MOST.get(key, _LARGEST))
     found["f_hi"] = max(found["f_hi"], found["f_lo"])
     found["play_stop"] = min(3, max(1, int(found["play_stop"])))
     return found

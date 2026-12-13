@@ -121,7 +121,7 @@ function loadStep() {
   $('picture').classList.add('busy');
   post('/api/step', { step: s.id, biome: ui.biome, decisions: D }).then(function (view) {
     if (mine !== calls) return;
-    problem(''); lastView = view;
+    problem(''); lastView = view; adopt(view.decisions);
     if (shownStep !== key) { renderFields(view.fields); shownStep = key; }
     markChanged(view.fields);
     $('picture').innerHTML = picture(view.picture);
@@ -129,7 +129,24 @@ function loadStep() {
   }).catch(function (err) { if (mine === calls) problem(err.message); })
     .then(function () { if (mine === calls) $('picture').classList.remove('busy'); });
 }
+// The server tidies numbers it cannot use (a lowest above the highest, say).
+// Take its version, but never change a box while it is being typed in.
+function adopt(tidied) {
+  var moved = false;
+  Object.keys(tidied || {}).forEach(function (k) {
+    if (tidied[k] === D[k]) return;
+    var box = document.querySelector('.field[data-field="' + k + '"]');
+    if (box && box.contains(document.activeElement)) return;
+    D[k] = tidied[k]; moved = true;
+    if (!box) return;
+    var text = box.querySelector('input.num'), range = box.querySelector('input[type=range]');
+    if (text) text.value = shown(tidied[k]);
+    if (range) range.value = tidied[k];
+  });
+  if (moved) { renderRail(); save(); }
+}
 function render() {
+  clearTimeout(timer);
   rec = null; $('recbox').hidden = true; renderRail(); save();
   var n = outline.steps.length, last = ui.step === n;
   $('stepview').hidden = last; $('sumview').hidden = !last; $('copystep').disabled = last;
@@ -168,7 +185,7 @@ function loadSummary() {
   $('sumtodo').textContent = todo.length ? 'Still to decide or look at again: ' + todo.join(', ') + '.' : 'Every step is decided.';
   post('/api/summary', { decisions: D, decided: decided }).then(function (sum) {
     if (mine !== calls) return;
-    problem(''); lastSummary = sum;
+    problem(''); lastSummary = sum; adopt(sum.decisions);
     $('sumresult').textContent = sum.result;
     $('patch').textContent = sum.copy.lines;
     $('sumlist').innerHTML = sum.changes.length ? sum.changes.map(function (c) {
@@ -177,7 +194,8 @@ function loadSummary() {
   }).catch(function (err) { if (mine === calls) problem(err.message); });
 }
 function copyOut(text, box, status, what) {
-  var done = function (ok) { status.textContent = ok ? 'Copied: ' + what + '.' : 'Copying was blocked here. Select the text in the box and copy it.'; };
+  var blocked = box ? 'Copying was blocked here. Select the text in the box and copy it.' : 'Copying was blocked here. Allow this page to use the clipboard and try again.';
+  var done = function (ok) { status.textContent = ok ? 'Copied: ' + what + '.' : blocked; };
   if (box) box.value = text;
   try { navigator.clipboard.writeText(text).then(function () { done(true); }, function () { if (box) box.select(); done(false); }); }
   catch (e) { if (box) box.select(); done(false); }
@@ -191,7 +209,12 @@ document.addEventListener('click', function (e) {
   else if (t.dataset.biome) { ui.biome = t.dataset.biome; render(); }
   else if (t.dataset.reset) {
     var k = t.dataset.reset;
-    if (ui.step === n) { D[k] = outline.defaults[k]; if (ui.decided[outline.owners[k]]) ui.stale[outline.owners[k]] = true; renderRail(); save(); loadSummary(); }
+    if (ui.step === n) {
+      var from = stepIndex(outline.owners[k]);
+      D[k] = outline.defaults[k];
+      outline.steps.forEach(function (s, i) { if (i >= from && ui.decided[s.id]) ui.stale[s.id] = true; });
+      renderRail(); save(); loadSummary();
+    }
     else setValue(k, outline.defaults[k]);
   }
   else if (t.dataset.copy) { if (lastSummary) copyOut(lastSummary.copy[t.dataset.copy], $('copybox'), $('copied'), t.textContent.replace(/^Copy /, '')); }
@@ -200,7 +223,9 @@ document.addEventListener('click', function (e) {
   else if (t.id === 'prev') { ui.step--; render(); }
   else if (t.id === 'showrec') {
     t.disabled = true; t.textContent = 'Working it out…';
+    var askedFor = JSON.stringify([ui.step, ui.biome, D]);
     post('/api/recommend', { step: outline.steps[ui.step].id, biome: ui.biome, decisions: D }).then(function (found) {
+      if (askedFor !== JSON.stringify([ui.step, ui.biome, D])) return;
       rec = found; $('rectext').textContent = found.text;
       $('applyrec').hidden = !Object.keys(found.set).some(function (key) { return D[key] !== found.set[key]; });
       $('recbox').hidden = false; problem('');

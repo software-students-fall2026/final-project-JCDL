@@ -32,12 +32,10 @@ def generation_seconds(decisions):
 
 
 def _woods_trip_hours(decisions):
-    """Game hours for a full Woods trip at a typical pace, with rests."""
-    settings = build(decisions)["expeditions"]
-    checkpoints = settings["biomes"]["whispering_woods"]["checkpoints"]
-    travel = sum(checkpoint["travel_seconds"] for checkpoint in checkpoints)
-    rests = settings["rest_seconds"] * (len(checkpoints) - 1)
-    return (travel + rests) / HOUR
+    """Game hours to walk to the last Woods checkpoint and back, without waiting."""
+    checkpoints = build(decisions)["expeditions"]["biomes"]["whispering_woods"]
+    travel = sum(each["travel_seconds"] for each in checkpoints["checkpoints"])
+    return 2 * travel / HOUR
 
 
 def _pace_fields(_biome):
@@ -54,7 +52,7 @@ def _pace_fields(_biome):
 def _pace_picture(decisions, _biome):
     stages = (
         ("Child", "p_child", "child"),
-        ("Adult, can breed and go on trips", "p_adult", "gold"),
+        ("Adult, the only stage that breeds", "p_adult", "gold"),
         ("Elder", "p_elder", "elder"),
     )
     whole = sum(decisions[key] for _, key, _ in stages)
@@ -86,7 +84,11 @@ def _pace_means(decisions, _biome):
     life = sum(decisions[key] for key in ("p_child", "p_adult", "p_elder")) * DAY
     trip = _woods_trip_hours(decisions)
     adult_hours = decisions["p_adult"] * 24
-    rounds = min(MOST_BREEDINGS, int(adult_hours / (decisions["p_rest"] + wait)) + 1)
+    rounds = 0
+    if decisions["p_pair"] > 0:
+        rounds = min(
+            MOST_BREEDINGS, int(adult_hours / (decisions["p_rest"] + wait)) + 1
+        )
     return [
         f"A whole life takes {duration(_real(decisions, life))} of real time.",
         "A new generation arrives about every "
@@ -96,10 +98,12 @@ def _pace_means(decisions, _biome):
             if decisions["p_pair"] > 0
             else "and then no pairing at all, because the chance is 0."
         ),
-        f"A full Woods trip takes about {duration(_real(decisions, trip * HOUR))} "
-        f"of real time, so an adult has time for roughly {int(adult_hours / trip)} "
-        "full trips in its adult life.",
-        f"An adult can fit in about {rounds} rounds of breeding. The engine caps "
+        "Walking to the last Woods checkpoint and back takes about "
+        f"{duration(_real(decisions, trip * HOUR))} of real time at a typical "
+        f"pace, so there is time for roughly {int(adult_hours / trip)} such "
+        "trips in an adult life.",
+        f"An adult can fit in about {rounds} "
+        f"{'round' if rounds == 1 else 'rounds'} of breeding. The engine caps "
         f"it at {MOST_BREEDINGS}.",
     ]
 
@@ -374,8 +378,8 @@ def _reward_means(decisions, _biome):
         + f", or for {bought} Meadow {'expansion' if bought == 1 else 'expansions'}.",
         f"The Meadow starts with room for {decisions['m_start']:g} and the world "
         f"starts with {FOUNDERS} founders, so there is room for "
-        f"{max(0, decisions['m_start'] - FOUNDERS):g} children before the player "
-        "must expand or lose blobs.",
+        f"{max(0, decisions['m_start'] - FOUNDERS):g} children. After that no "
+        "more are born until the player expands the Meadow.",
         f"New generations also earn {NEW_GENERATION_POINTS} point each, so a "
         "player who only breeds still earns slowly.",
     ]
@@ -398,9 +402,9 @@ PACE = {
     "nav": "Pace",
     "q": "How long does a generation take?",
     "how": "A blob is a child, then an adult, then an elder, then it dies of old "
-    "age. Only adults breed and go on expeditions. After breeding a blob "
-    "rests before it can breed again. The game clock can run faster or "
-    "slower than the real clock.",
+    "age. Only adults breed, and a blob of any age can go on an expedition. "
+    "After breeding a blob rests before it can breed again. The game clock "
+    "can run faster or slower than the real clock.",
     "biome": False,
     "fields": _pace_fields,
     "picture": _pace_picture,
