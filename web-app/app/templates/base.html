@@ -40,7 +40,7 @@
       const list = real || Array.from({ length: 4 }, () => ({
         genes: BlobGod.randomGenes(), size: 70 + Math.floor(Math.random() * 26),
       }));
-      BlobGod.roam(document.querySelector('.stage'), list);
+      BlobGod.roam(document.querySelector('.stage'), list, window.stageOptions);
     })();
   </script>
 </body>

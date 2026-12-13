@@ -152,6 +152,7 @@ def test_stage_blobs_sends_only_what_drawing_needs():
     """Only name, genes and life stage reach the stage, never hidden stats."""
     blobs = [
         {
+            "_id": 1,
             "name": "Pip",
             "genes": {"hue": 5},
             "life_stage": "child",
@@ -159,12 +160,18 @@ def test_stage_blobs_sends_only_what_drawing_needs():
             "hidden": {"luck": 1},
             "stats_now": {"strength": 3},
         },
-        {"name": "Mo", "life_stage": "adult", "location": "home"},
-        {"name": "Bea", "genes": {}, "life_stage": "elder", "location": "quest"},
+        {"_id": 2, "name": "Mo", "life_stage": "adult", "location": "home"},
+        {
+            "_id": 3,
+            "name": "Bea",
+            "genes": {},
+            "life_stage": "elder",
+            "location": "quest",
+        },
     ]
     assert stage_blobs(blobs) == [
-        {"name": "Pip", "genes": {"hue": 5}, "life_stage": "child"},
-        {"name": "Mo", "genes": {}, "life_stage": "adult"},
+        {"id": "1", "name": "Pip", "genes": {"hue": 5}, "life_stage": "child"},
+        {"id": "2", "name": "Mo", "genes": {}, "life_stage": "adult"},
     ]
 
 

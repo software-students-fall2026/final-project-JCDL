@@ -12,10 +12,10 @@
   {% if world %}
 
   <div class="corner top-left">
-    <div class="chip love" role="img" aria-label="Love pool: {{ world.love_pool }} of {{ world.love_cap }}">
+    <div class="chip love" role="img" aria-label="Love pool: {{ world.love_pool }} of {{ world.love_cap }}" data-love-chip>
       <svg viewBox="0 0 32 30" width="26" height="24" aria-hidden="true"><path d="M16 28C5 19 1.5 13.5 1.5 9a7 7 0 0 1 14.5-2.5A7 7 0 0 1 30.5 9c0 4.5-3.5 10-14.5 19z" fill="#ff8fb3" stroke="#3b2a4f" stroke-width="2.5" stroke-linejoin="round"/></svg>
-      <span class="bar"><span style="width: {{ world.love_share }}%"></span></span>
-      <span>{{ world.love_pool }} / {{ world.love_cap }}</span>
+      <span class="bar"><span style="width: {{ world.love_share }}%" data-love-fill></span></span>
+      <span data-love-text>{{ world.love_pool }} / {{ world.love_cap }}</span>
     </div>
     <div class="chip small" aria-label="Meadow room: {{ world.living }} of {{ world.capacity }}">{{ world.living }} / {{ world.capacity }} blobs</div>
   </div>
@@ -51,6 +51,8 @@
 
   {% if not stage_blobs %}
   <p class="meadow-note">Your blobs are all away from home.</p>
+  {% else %}
+  <p class="meadow-note hint">Click a blob to give it love. Right-click it to see its stats.</p>
   {% endif %}
   {% else %}
   {# Signed up, and the engine has not made the founders yet: the Meadow waits for them
@@ -64,6 +66,9 @@
 </main>
 
 {% if world %}
+<script type="application/json" id="meadow-data">{{ {"cards": cards, "per_tap": love_per_tap, "love_pool": world.love_pool, "love_cap": world.love_cap} | tojson }}</script>
+<script src="{{ url_for('static', filename='blob-card.js') }}"></script>
+<script src="{{ url_for('static', filename='meadow.js') }}"></script>
 <dialog class="popup" id="profile" aria-labelledby="profile-title">
   <button class="close" type="button" aria-label="Close" data-close><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg></button>
   <h2 id="profile-title">Profile</h2>

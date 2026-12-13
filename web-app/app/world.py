@@ -1,14 +1,43 @@
 """The player's own world. The web app reads game state and only ever asks for changes."""
 
-from flask import Blueprint, g, redirect, render_template, url_for
+from bson import ObjectId
+from flask import Blueprint, abort, g, jsonify, redirect, render_template, url_for
 
 from app.auth import login_required
-from app.db import active_world, get_db, now, pending_create_world, request_world
+from app.db import (
+    active_world,
+    get_db,
+    now,
+    pending_create_world,
+    request_love,
+    request_world,
+)
 
 bp = Blueprint("world", __name__)
 
 # Only what the page needs. Hidden stats, seed and step never leave the server.
-BLOB_FIELDS = {"name": 1, "genes": 1, "life_stage": 1, "stats_now": 1, "location": 1}
+BLOB_FIELDS = {
+    "name": 1,
+    "genes": 1,
+    "life_stage": 1,
+    "stats_now": 1,
+    "location": 1,
+    "rank": 1,
+    "generation": 1,
+    "parents": 1,
+    "origin": 1,
+    "health_now": 1,
+    "fatigue": 1,
+    "love": 1,
+    "love_level": 1,
+    "mutations": 1,
+}
+
+# Love one tap gives, as in the design canvas. Not in the spec or config yet.
+LOVE_PER_TAP = 5
+# Used when the engine has not stored its config yet. Same as its default.
+DEFAULT_MOST_LOVE = 100
+HIDDEN_STATS = {"luck", "talent", "fertility"}
 
 
 @bp.route("/")
@@ -33,6 +62,8 @@ def home():
         world=meadow_hud(world, blobs),
         blobs=blobs,
         stage_blobs=stage_blobs(blobs),
+        cards=blob_cards(blobs, most_love()),
+        love_per_tap=LOVE_PER_TAP,
         waiting=False,
     )
 
@@ -59,6 +90,7 @@ def stage_blobs(blobs):
     """What blob.js needs to draw the blobs at home on the stage, and nothing more."""
     return [
         {
+            "id": str(blob["_id"]),
             "name": blob.get("name"),
             "genes": blob.get("genes") or {},
             "life_stage": blob.get("life_stage"),
@@ -74,3 +106,106 @@ def new_world():
     """Ask the engine for a world, if the player has none and has not asked yet."""
     request_world(g.user["_id"])
     return redirect(url_for("world.home"))
+
+
+def most_love():
+    """The most love one blob can hold, from the engine's config."""
+    config = get_db().config.find_one({"_id": "config"}, {"love": 1}) or {}
+    return (config.get("love") or {}).get("most_per_blob") or DEFAULT_MOST_LOVE
+
+
+def blob_cards(blobs, love_max):
+    """What each blob's stats card shows, keyed by the blob's id.
+
+    Only fields the player may see: never `hidden`, and hidden stat keys are
+    taken out of `mutations` (data contract section 5).
+    """
+    names = {blob["_id"]: blob.get("name") for blob in blobs}
+    parent_ids = {pid for blob in blobs for pid in blob.get("parents") or []}
+    missing = list(parent_ids - names.keys())
+    if missing:
+        for parent in get_db().blobs.find({"_id": {"$in": missing}}, {"name": 1}):
+            names[parent["_id"]] = parent.get("name")
+    return {
+        str(blob["_id"]): {
+            "name": blob.get("name"),
+            "genes": blob.get("genes") or {},
+            "life_stage": blob.get("life_stage"),
+            "rank": blob.get("rank"),
+            "generation": blob.get("generation"),
+            "parents": [names.get(pid, "Unknown") for pid in blob.get("parents") or []],
+            "stats": blob.get("stats_now") or {},
+            "health_now": blob.get("health_now"),
+            "fatigue": blob.get("fatigue"),
+            "love": blob.get("love") or 0,
+            "love_max": love_max,
+            "love_level": blob.get("love_level") or "stranger",
+            "location": blob.get("location"),
+            "mutations": [
+                key for key in blob.get("mutations") or [] if key not in HIDDEN_STATS
+            ],
+        }
+        for blob in blobs
+    }
+
+
+def own_world_or_404():
+    """The signed-in player's active world. Anything else is not found."""
+    world = active_world(g.user["_id"])
+    if world is None:
+        abort(404)
+    return world
+
+
+def object_id_or_404(text):
+    """An id from the URL, or not found."""
+    if not ObjectId.is_valid(text):
+        abort(404)
+    return ObjectId(text)
+
+
+@bp.route("/blobs/<blob_id>/love", methods=("POST",))
+@login_required
+def give_love(blob_id):
+    """Ask the engine to give love to one of the player's own blobs at home.
+
+    The page checks nothing the engine does not check again: the engine has the
+    final say on the pool and on where the blob is.
+    """
+    world = own_world_or_404()
+    blob = get_db().blobs.find_one(
+        {"_id": object_id_or_404(blob_id), "world_id": world["_id"], "alive": True},
+        {"location": 1},
+    )
+    if blob is None:
+        abort(404)
+    action_id = request_love(g.user["_id"], world["_id"], blob["_id"], LOVE_PER_TAP)
+    return jsonify({"action_id": str(action_id)}), 202
+
+
+@bp.route("/actions/<action_id>")
+@login_required
+def action_status(action_id):
+    """Where one of the player's own actions is up to, for the page to poll."""
+    action = get_db().actions.find_one(
+        {"_id": object_id_or_404(action_id), "user_id": g.user["_id"]},
+        {"status": 1, "reason": 1, "world_id": 1, "payload": 1},
+    )
+    if action is None:
+        abort(404)
+    answer = {"status": action["status"], "reason": action.get("reason")}
+    if action["status"] == "done" and action.get("world_id"):
+        world = get_db().worlds.find_one(
+            {"_id": action["world_id"]}, {"love_pool": 1, "love_cap": 1}
+        )
+        blob = get_db().blobs.find_one(
+            {"_id": (action.get("payload") or {}).get("blob_id")},
+            {"love": 1, "love_level": 1},
+        )
+        if world:
+            answer["love_pool"] = round(world.get("love_pool") or 0)
+            answer["love_cap"] = round(world.get("love_cap") or 0)
+        if blob:
+            answer["love"] = blob.get("love") or 0
+            answer["love_level"] = blob.get("love_level")
+    return jsonify(answer)

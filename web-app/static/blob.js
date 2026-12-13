@@ -384,7 +384,10 @@ function wander(element, stage) {
   }, 2400);
 }
 
-function roam(stage, list) {
+// options.onTap(blob, element) runs after a click's hop, and options.onMenu(blob, element)
+// on a right-click or a press held for half a second. Without them a click only hops.
+function roam(stage, list, options) {
+  const on = options || {};
   addSharedGradients();
   const area = lane(stage);
   list.forEach((blob, i) => {
@@ -409,8 +412,33 @@ function roam(stage, list) {
     const share = list.length === 1 ? 0.5 : i / (list.length - 1);
     place(element, area.left + share * (area.right - area.left), area.low + Math.random() * (area.high - area.low), area);
     stage.appendChild(element);
+    if (on.onTap || on.onMenu) {
+      element.setAttribute('role', 'button');
+      element.tabIndex = 0;
+    }
+    let held = false;
+    let pressTimer;
+    element.addEventListener('click', () => {
+      if (held) { held = false; return; }
+      hop(element);
+      if (on.onTap) on.onTap(blob, element);
+    });
+    element.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); element.click(); }
+      if (event.key === 'ContextMenu' && on.onMenu) { event.preventDefault(); on.onMenu(blob, element); }
+    });
+    if (on.onMenu) {
+      element.addEventListener('contextmenu', (event) => { event.preventDefault(); on.onMenu(blob, element); });
+      element.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
+        held = false;
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(() => { held = true; on.onMenu(blob, element); }, 500);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach((type) =>
+        element.addEventListener(type, () => clearTimeout(pressTimer)));
+    }
     if (stillness.matches) return;
-    element.addEventListener('click', () => hop(element));
     const again = () => {
       if (!document.hidden) {
         if (Math.random() < 0.5) wander(element, stage); else hop(element);
