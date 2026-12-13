@@ -90,6 +90,7 @@ An account. Nothing about the game is stored here.
 | `password_hash` | string | W | Never the password itself |
 | `created_at` | time | W | |
 | `last_seen_at` | time | W | Updated when the player loads their world. The engine reads it to apply the cap on time away |
+| `news_seen_at` | time or null | W | When the player last opened the news. Null until they first do |
 
 **Indexes:** `username`, unique.
 
@@ -287,7 +288,7 @@ A blob that dies of old age during a trip ends it: the engine sets `status`, `en
 
 ### `events`
 
-The news of a world: one short entry each time something worth telling the player happens. The page uses it to show what changed since the player's last visit, by comparing `at` with `users.last_seen_at`. The engine adds entries and never changes them.
+The news of a world: one short entry each time something worth telling the player happens. The page uses it to show what changed since the player last looked: entries with `at` after `users.news_seen_at` are new, and every entry is new while that is null. The engine adds entries and never changes them.
 
 | Field | Type | By | Notes |
 |---|---|---|---|
