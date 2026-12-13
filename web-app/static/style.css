@@ -57,8 +57,6 @@ a { color: var(--accent); }
   background: rgba(255, 255, 255, .05); border-radius: 10px; }
 .blobs li span { color: var(--muted); font-size: .85rem; }
 
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
 /* Login and signup follow the design canvas in docs/design: the golden-hour meadow fills the
    window, and the card is cream with a thick ink outline, Fredoka lettering and a yellow button. */
 body.fullscreen { --ink: #3b2a4f; --cream: #fff7e6; --button: #ffd36b; --round: Fredoka, "Trebuchet MS", system-ui, sans-serif;
