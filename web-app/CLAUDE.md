@@ -15,6 +15,7 @@ Run these from inside `web-app/`.
 | Lint | `pipenv run pylint $(git ls-files '*.py')` |
 | Run locally | Start MongoDB with `docker compose up -d mongodb` from the repository root, then `pipenv run flask --app app run`. Settings come from `.env`, see `../env.example` |
 | Build the image | `docker build -t blob-god-web-app .` |
+| Run the whole game in containers | `docker compose up --build` from the repository root, then open http://localhost:5001. Needs `.env` with `SECRET_KEY` set |
 
 `pipenv run pytest` fails under 80% coverage, so it fails until this subsystem has code and tests. Tests use `mongomock`, never a real database.
 
