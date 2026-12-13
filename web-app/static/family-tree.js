@@ -1,12 +1,13 @@
 /* The family tree pop-up, opened from the Family button on the Meadow. It follows the
    Family tree screen in the design canvas: every blob ever in the world, one row per
    generation with the founders on top, ink lines from each pair of parents down to
-   their children, and a dashed line with the generation's name where each new
-   generation starts. Dead blobs are greyed out and faded.
+   their children, and a dashed line with the band's name where each band of
+   generations starts. Dead blobs are greyed out and faded.
 
    Use it from a page as window.FamilyTree, after blob.js:
      FamilyTree.open(options)   fetches /family and shows the tree. options.onPick(id)
                                 is called when the player clicks a living blob
+     FamilyTree.bandName(n)     the name of the band generation n belongs to
      FamilyTree.layout(blobs)   where each blob, line and divider goes, without drawing.
                                 Kept separate so the layout can be checked on its own
 
@@ -18,7 +19,7 @@ const CARD_W = 110;        // a blob's card, as in the design
 const CARD_H = 108;
 const GAP = 24;            // between cards in a row
 const ROW = 180;           // from one row's top to the next
-const TOP = 10;            // above the founders' row
+const TOP = 64;            // above the founders' row, room for the first band's name
 const PAIR_Y = 40;         // where the line between two parents runs, from the card's top
 const BUS = 18;            // the line the children hang from, above their row
 const DIVIDER = 42;        // the dashed generation line, above a row
@@ -36,7 +37,21 @@ function el(tag, className, text) {
   return node;
 }
 
-function generationName(number) { return 'Generation ' + number; }
+// Generations are grouped into bands named after the generations of the Greek gods
+// (carina's choice; display only, not in the spec): Primordials for generation 0,
+// the founders and wild blobs, Titans for the next 3, Demigods for the next 6, then
+// Heroes 1, Heroes 2 and on without end, 6 generations each.
+const BANDS = [['Primordials', 1], ['Titans', 3], ['Demigods', 6]];
+const HERO_BAND = 6;
+
+function bandName(generation) {
+  let start = 0;
+  for (const [name, size] of BANDS) {
+    if (generation < start + size) return name;
+    start += size;
+  }
+  return 'Heroes ' + (Math.floor((generation - start) / HERO_BAND) + 1);
+}
 
 function note(blob) {
   if (!blob.alive) return 'Gone';
@@ -128,8 +143,11 @@ function layout(blobs) {
     kids.forEach((kid) => lines.push([[kid.x, busY], [kid.x, kid.y]]));
   });
 
-  const dividers = rows.slice(1).map((row, i) => ({ label: generationName(i + 1), y: TOP + (i + 1) * ROW - DIVIDER }));
-  return { width, height: TOP + (rows.length - 1) * ROW + CARD_H + TOP, spots: [...spots.values()], lines, dividers };
+  // A dashed line with the band's name where each band starts, the first one included.
+  const dividers = rows.map((row, generation) => generation)
+    .filter((generation) => generation === 0 || bandName(generation) !== bandName(generation - 1))
+    .map((generation) => ({ label: bandName(generation), y: TOP + generation * ROW - DIVIDER }));
+  return { width, height: TOP + (rows.length - 1) * ROW + CARD_H + 10, spots: [...spots.values()], lines, dividers };
 }
 
 function drawLines(plan) {
@@ -218,5 +236,5 @@ async function open(options) {
   }
 }
 
-window.FamilyTree = { open, layout };
+window.FamilyTree = { open, layout, bandName };
 })();
