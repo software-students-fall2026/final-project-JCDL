@@ -203,3 +203,42 @@ body.fullscreen .pill button { color: var(--ink); text-decoration: underline; fo
   .tile .face { --tile: 56px !important; }
 }
 button.chip { cursor: pointer; }
+
+/* Giving love: the canvas's floating "♥ +5" and spreading hearts. */
+.meadow .blob { cursor: pointer; }
+.meadow .blob:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 40%; }
+.love-puff, .love-sparks { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  pointer-events: none; font-weight: 700; opacity: 0; z-index: 2; }
+.love-puff { bottom: 100%; font-size: 22px; color: #ffb8d1; animation: puff 1.1s ease-out;
+  text-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink),
+    -1.5px -1.5px 0 var(--ink), 1.5px 1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink), 1.5px -1.5px 0 var(--ink); }
+.love-puff.note { font-size: 15px; color: #fff; animation-duration: 2.2s; }
+.love-sparks { bottom: 90%; font-size: 17px; color: #ffc4d9; animation: sparks 1.1s ease-out;
+  text-shadow: -1.5px 0 0 var(--ink), 1.5px 0 0 var(--ink), 0 -1.5px 0 var(--ink), 0 1.5px 0 var(--ink); }
+@keyframes puff { 0% { opacity: 0; margin-bottom: -10px; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; margin-bottom: 26px; } }
+@keyframes sparks { 0% { opacity: 0; margin-bottom: 0; letter-spacing: 2px; } 20% { opacity: 1; } 100% { opacity: 0; margin-bottom: 46px; letter-spacing: 14px; } }
+.meadow-note.hint { top: auto; bottom: 22px; padding: 6px 16px; background: rgba(59, 42, 79, .72); border: 0;
+  box-shadow: none; color: #fff; font-size: 15px; font-weight: 500; pointer-events: none; }
+
+/* A blob's stats card (blob-card.js). */
+.blob-card { display: flex; flex-direction: column; gap: 14px; }
+.blob-card:not([open]) { display: none; }
+.card-top { display: flex; gap: 16px; align-items: center; }
+.card-picture { width: 96px; flex: none; }
+.card-picture svg { width: 100%; height: auto; display: block; overflow: visible; }
+.card-who h2 { margin: 0; font: 700 30px/1.1 Fredoka, "Trebuchet MS", system-ui, sans-serif; color: var(--ink); }
+.card-sub { font-size: 16px; color: #7a6a8c; font-weight: 600; }
+.card-line { margin: 0; font-size: 16px; }
+.card-tabs { display: flex; gap: 8px; }
+.card-tab-button { min-height: 44px; padding: 4px 16px; background: transparent; color: var(--ink);
+  border: 3px solid var(--ink); border-radius: 999px; font: 600 16px Fredoka, sans-serif; cursor: pointer; }
+.card-tab-button[aria-selected="true"] { background: var(--ink); color: var(--cream); }
+.card-tab { display: flex; flex-direction: column; gap: 12px; }
+.meter-head { display: flex; justify-content: space-between; font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.meter-track { height: 16px; background: #eadfcd; border: 2.5px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.meter-fill { height: 100%; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+.stat-row { display: flex; justify-content: space-between; padding: 6px 12px; background: #fff;
+  border: 2.5px solid var(--ink); border-radius: 12px; font-size: 16px; }
+.mutation { margin-left: 4px; color: #b38cf5; }
+@media (prefers-reduced-motion: reduce) { .love-puff, .love-sparks { animation-duration: 2.5s; } }

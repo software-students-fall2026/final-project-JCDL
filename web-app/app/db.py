@@ -48,3 +48,27 @@ def request_world(user_id):
         }
     )
     return True
+
+
+def request_love(user_id, world_id, blob_id, amount):
+    """Ask the engine to move `amount` love from the pool to one blob.
+
+    The engine checks the pool and that the blob is at home, then marks the
+    action done or rejected. Returns the new action's id.
+    """
+    return (
+        get_db()
+        .actions.insert_one(
+            {
+                "user_id": user_id,
+                "world_id": world_id,
+                "type": "give_love",
+                "payload": {"blob_id": blob_id, "amount": amount},
+                "created_at": now(),
+                "status": "pending",
+                "reason": None,
+                "handled_at": None,
+            }
+        )
+        .inserted_id
+    )
