@@ -21,7 +21,7 @@ function showPool() {
   const cap = data.love_cap;
   loveChip.querySelector('[data-love-text]').textContent = pool + ' / ' + cap;
   loveChip.querySelector('[data-love-fill]').style.width = (cap ? Math.min(100, Math.round(100 * pool / cap)) : 0) + '%';
-  loveChip.setAttribute('aria-label', 'Love pool: ' + pool + ' of ' + cap);
+  loveChip.setAttribute('aria-label', 'Love pool: ' + pool + ' of ' + cap + '. Show how fast it fills');
 }
 
 // Text that floats up from a blob and fades. Kind "love" also spreads three hearts.
@@ -93,6 +93,79 @@ async function giveLove(blob, element) {
 function openCard(blob) {
   window.BlobCard.open(blob.id, data.cards);
 }
+
+// The list behind the "4 / 8 blobs" chip: every living blob, at home or away,
+// oldest first. Clicking one closes the list and opens that blob's card.
+const LEVELS = { stranger: 'Stranger', liked: 'Liked', cared_for: 'Cared for', loved: 'Loved', beloved: 'Beloved' };
+function words(value) {
+  const text = String(value || '').replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+function fillRoster() {
+  const list = document.querySelector('[data-roster]');
+  if (!list) return;
+  const dialog = list.closest('dialog');
+  list.replaceChildren();
+  Object.entries(data.cards).forEach(([id, card]) => {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'roster-row';
+    const picture = document.createElement('span');
+    picture.className = 'roster-picture';
+    picture.innerHTML = window.BlobGod.svg(card.genes, 95); // drawn from numbers only
+    const who = document.createElement('span');
+    who.className = 'roster-who';
+    const name = document.createElement('span');
+    name.className = 'roster-name';
+    name.textContent = card.name || 'A blob';
+    const sub = document.createElement('span');
+    sub.className = 'roster-sub';
+    sub.textContent = [words(card.life_stage), card.location === 'home' ? 'At home' : 'Away'].filter(Boolean).join(' · ');
+    who.append(name, sub);
+    const love = document.createElement('span');
+    love.className = 'roster-love';
+    love.textContent = '♥ ' + (LEVELS[card.love_level] || 'Stranger');
+    button.append(picture, who, love);
+    button.setAttribute('aria-label', 'Open ' + (card.name || 'this blob') + "'s card");
+    button.addEventListener('click', () => {
+      dialog.close();
+      window.BlobCard.open(id, data.cards);
+    });
+    item.appendChild(button);
+    list.appendChild(item);
+  });
+}
+// The pop-up behind the love bar: how much love there is, how fast it comes,
+// and how long until the pool is full again.
+const loadedAt = Date.now();
+function duration(seconds) {
+  if (seconds < 60) return 'under a minute';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return minutes + (minutes === 1 ? ' minute' : ' minutes');
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours + (hours === 1 ? ' hour' : ' hours') + (rest ? ' ' + rest + ' min' : '');
+}
+function fillLoveInfo() {
+  const refill = data.refill || {};
+  const perMinute = Number(refill.per_minute) || 0;
+  const perSecond = perMinute / 60;
+  const elapsed = (Date.now() - loadedAt) / 1000;
+  const now = Math.min(data.love_cap, Math.floor(pool + perSecond * elapsed));
+  document.querySelector('[data-love-now]').textContent = now + ' of ' + data.love_cap;
+  const rate = perMinute >= 1 ? perMinute.toFixed(perMinute % 1 ? 1 : 0) + ' love a minute'
+    : perMinute > 0 ? '1 love every ' + duration(1 / perSecond) : 'Not filling';
+  document.querySelector('[data-love-rate]').textContent = rate;
+  const missing = data.love_cap - (pool + perSecond * elapsed);
+  document.querySelector('[data-love-full]').textContent = missing <= 0 ? 'It is full now'
+    : perSecond > 0 ? 'about ' + duration(missing / perSecond) : 'Not on its own';
+}
+const loveOpener = document.querySelector('[data-open="love-info"]');
+if (loveOpener) loveOpener.addEventListener('click', fillLoveInfo);
+
+const rosterOpener = document.querySelector('[data-open="blob-list"]');
+if (rosterOpener) rosterOpener.addEventListener('click', fillRoster);
 
 window.stageOptions = { onTap: giveLove, onMenu: openCard };
 })();

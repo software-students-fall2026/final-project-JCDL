@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from bson import ObjectId
 
-from app.world import meadow_hud, stage_blobs
+from app.world import love_refill, meadow_hud, stage_blobs
 
 
 def make_world(db, user_id):
@@ -232,3 +232,41 @@ def test_meadow_stops_refreshing_once_the_world_exists(client, db, signup):
     db.actions.update_many({}, {"$set": {"status": "done"}})
     make_world(db, user["_id"])
     assert b"window.location.reload" not in client.get("/").data
+
+
+def test_room_chip_opens_the_list_of_every_blob(client, db, signup):
+    """The room chip is a button that opens the list of the player's blobs."""
+    signup()
+    user = db.users.find_one({"username": "godzilla"})
+    make_world(db, user["_id"])
+    page = client.get("/").data
+    assert b'data-open="blob-list"' in page
+    assert b'<dialog class="popup blob-list" id="blob-list"' in page
+    assert b"Click a blob to open its card." in page
+
+
+def test_love_refill_uses_the_engines_pace(app, db):
+    """Love refill uses the engines pace."""
+    with app.app_context():
+        world = {"love_pool": 40, "love_cap": 100}
+        assert love_refill(world) == {"per_minute": 0.17, "seconds_to_full": 21600}
+        db.config.insert_one(
+            {"_id": "config", "love": {"refill_per_hour": 12}, "time": {"speed": 300}}
+        )
+        assert love_refill(world) == {"per_minute": 60.0, "seconds_to_full": 60}
+        assert love_refill({"love_pool": 100, "love_cap": 100})["seconds_to_full"] == 0
+        db.config.update_one({}, {"$set": {"love.refill_per_hour": 0}})
+        assert love_refill(world) == {"per_minute": 0.0, "seconds_to_full": None}
+
+
+def test_love_bar_opens_the_refill_pop_up(client, db, signup):
+    """Love bar opens the refill pop up."""
+    signup()
+    user = db.users.find_one({"username": "godzilla"})
+    world_id = make_world(db, user["_id"])
+    db.worlds.update_one(
+        {"_id": world_id}, {"$set": {"love_pool": 50, "love_cap": 100}}
+    )
+    page = client.get("/").data
+    assert b'data-open="love-info"' in page and b'id="love-info"' in page
+    assert b'"refill": {"per_minute": 0.17, "seconds_to_full": 18000}' in page

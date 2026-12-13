@@ -200,11 +200,11 @@ def test_cards_carry_friendship_tiers_without_strength():
             {"blob_id": pal, "strength": 42.5, "tier": "close_friends"},
             {"blob_id": ghost, "strength": 3, "tier": "not_a_tier"},
             {"strength": 1, "tier": "friends"},
-            old,  # the engine's shape until it stores tiers
+            old,  # not the contract's shape, so skipped
         ],
     }
     card = blob_cards([blob], 100)[str(blob["_id"])]
-    assert card["friends"] == {str(pal): "close_friends", str(old): "acquaintances"}
+    assert card["friends"] == {str(pal): "close_friends"}
     assert "42.5" not in json.dumps(card)
 
 
