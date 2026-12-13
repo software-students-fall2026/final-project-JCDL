@@ -199,6 +199,12 @@ def _arrive(blob, biome, number, config, rng):
     """
     checkpoint, seconds = _travel(blob, biome, number, config, rng)
     arrived = {"health": blob["health_now"], "fatigue": blob["fatigue"]}
+    # The roll is the first draw face_checkpoint makes. A copy of the generator
+    # makes the same draw, so a death can be told apart: the roll or the damage.
+    peek = random.Random()
+    peek.setstate(rng.getstate())
+    odds = rules.checkpoint_odds(blob, checkpoint, MEADOW_ROOM, config)
+    rolled = rules.roll_result(odds, peek)
     faced = rules.face_checkpoint(blob, checkpoint, MEADOW_ROOM, config, rng)
     gains = rewards.checkpoint_gains(blob, checkpoint, faced, config, rng)
     new = sorted(set(gains["gains"]) - set(blob["stats_now"]))
@@ -206,13 +212,19 @@ def _arrive(blob, biome, number, config, rng):
         blob["health_now"] -= faced["damage"]
         _apply_gains(blob, gains)
     line = {"number": number, **faced, **arrived, "gains": gains["gains"]}
+    if faced["result"] == DIED:
+        line["cause"] = "roll" if rolled == DIED else "damage"
     return {**line, "new_stats": new}, seconds
 
 
-def run_trip(blob, biome, config, seed):
+def run_trip(blob, biome, config, seed, pushed_on=False):
     """One whole trip with the real rules. The blob given is not changed.
 
     Checkpoint n's stretch and arrival use `random.Random(f"{seed}:{n}")`.
+
+    With `pushed_on`, the blob is sent straight on at every checkpoint, the
+    way a player who always picks keep going would send it: it does not stop
+    to rest and never turns back by itself, however tired.
 
     Returns the trip's outcome, how many checkpoints it cleared, a line per
     checkpoint it reached, its total game seconds and its Stamina gain.
@@ -231,8 +243,8 @@ def run_trip(blob, biome, config, seed):
         if line["result"] == WILD_MATE:
             outcome = WILD_MATE
             break
-        if number == CHECKPOINTS:
-            break
+        if number == CHECKPOINTS or pushed_on:
+            continue
         seconds += _rest(blob, config)
         if not rules.carry_on(blob, {"biome": biome, "checkpoint": number}, config):
             outcome = TURNED_BACK

@@ -199,6 +199,17 @@ def test_fatigue_never_passes_stamina(config):
     assert all(line["fatigue"] <= 2 for line in trip["checkpoints"])
 
 
+def test_a_blob_that_is_pushed_on_never_turns_back_or_rests(config):
+    blob = trips.make_blob(strength=40, speed=40, stamina=2)
+    alone = trips.run_trip(blob, WOODS, config, 3)
+    pushed = trips.run_trip(blob, WOODS, config, 3, pushed_on=True)
+    assert alone["outcome"] == trips.TURNED_BACK
+    assert pushed["outcome"] in (trips.CAME_HOME, trips.DIED)
+    assert len(pushed["checkpoints"]) > len(alone["checkpoints"])
+    assert all(line["fatigue"] <= 2 for line in pushed["checkpoints"])
+    assert pushed["checkpoints"][0] == alone["checkpoints"][0]
+
+
 def test_no_rest_after_the_last_checkpoint(config):
     blob = trips.make_blob(strength=40, speed=40, stamina=30)
     trip = trips.run_trip(blob, WOODS, config, 2)
@@ -222,3 +233,24 @@ def test_new_evolved_stats_are_counted_apart_from_growth(config):
     summary = trips.summarize(trips.run_trips(trips.make_blob(), WOODS, config, 1, 200))
     assert 0 < summary["new_stat_share"]["physical_resistance"] <= 1
     assert summary["average_gains"].get("physical_resistance", 0) == 0
+
+
+def test_a_death_says_whether_the_roll_or_the_damage_caused_it(config):
+    blob = trips.make_blob(strength=4, speed=4, health=6)
+    lines = [
+        line
+        for trip in trips.run_trips(blob, WOODS, config, "cause", 300)
+        for line in trip["checkpoints"]
+    ]
+    dead = [line for line in lines if line["result"] == trips.DIED]
+    assert {line["cause"] for line in dead} == {"roll", "damage"}
+    assert all("cause" not in line for line in lines if line["result"] != trips.DIED)
+    config["expeditions"]["odds"]["death_curve"].update(y0=0, y1=0)
+    spared = trips.run_trips(blob, WOODS, config, "cause", 100)
+    causes = {
+        line["cause"]
+        for trip in spared
+        for line in trip["checkpoints"]
+        if line["result"] == trips.DIED
+    }
+    assert causes <= {"damage"}

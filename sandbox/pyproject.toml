@@ -1,7 +1,7 @@
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = "--cov=lab --cov=adapters --cov-report=term-missing --cov-fail-under=80"
+addopts = "--cov=app --cov=walk --cov=lab --cov=adapters --cov-report=term-missing --cov-fail-under=80"
 
 [tool.pylint."messages control"]
 # Tests are named for what they check, and pytest fixtures share names with
