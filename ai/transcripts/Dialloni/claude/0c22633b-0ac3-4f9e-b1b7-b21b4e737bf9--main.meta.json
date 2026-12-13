@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-12T06:14:53+00:00",
+  "branches": [
+    "main"
+  ],
+  "tool": "claude",
+  "session_id": "0c22633b-0ac3-4f9e-b1b7-b21b4e737bf9",
+  "git_user_name": "Dialloni",
+  "git_user_email": "dialoabo@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
+  "last_saved": "2026-12-12T06:34:55+00:00",
+  "last_event": "SessionEnd",
+  "source_file": "0c22633b-0ac3-4f9e-b1b7-b21b4e737bf9.jsonl",
+  "source_sha256": "a618a10884aa1aa3d82650944c37cb121c9fe76dedfd0df9f020eb114a2f01e0",
+  "copy": {
+    "records": 92,
+    "skipped": 32,
+    "shortened": 14,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 2
+}
