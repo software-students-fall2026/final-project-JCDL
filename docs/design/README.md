@@ -1,10 +1,70 @@
 # Visual design
 
-Status: placeholder. To be written.
+How the game looks: the art direction, a clickable prototype and the art it uses.
 
-How the game looks: style notes, palettes, mockups and reference art. Large source files stay outside the repository and are linked from here.
+These files are reference for whoever builds the UI. Images the running game uses do not live here. Copy the ones you need into `web-app/static/` with the code that serves them.
 
-Images and other files the running game uses do not belong here. They live with the code that serves them, in `web-app/static/`.
+## Start here
+
+- **Live prototype:** <https://claude.ai/artifact/QTxodtgE1iNEPVpqMXze4Q>. Click around it first. The screenshots below are taken from it.
+- [`art-direction.jpg`](art-direction.jpg): the whole look on one board. The Meadow, what to do and avoid, colours, blobs, biome maps and UI pieces.
+- [`page-flow.png`](page-flow.png): which button opens which pop-up.
+
+## How the game screen works
+
+- **The Meadow is the home screen.** The player looks down on it from above, like a god. Everything else opens as a pop-up over it.
+- **No nav menu.** Game pieces, not web pieces: no nav bar, no page-after-page, no long text panels.
+- **Love budget** is a bar in the top left.
+- **Deity points** are a number in the top right with a button to spend them. Always call them "deity points", never "gems".
+- **Profile** is the round button in the top right corner.
+- **Map** and **Family tree** are big buttons in the bottom corners.
+- **Tap a blob** to give it love. **Press and hold** a blob to open its info pop-up.
+- **The Woods and the Desert are shown as maps**, with a trail and three checkpoints, in the same painted style as the Meadow.
+
+## The feel
+
+- Soft, painted cartoon. Simple, not text-heavy.
+- Soft colours with a little punch. Pastel, but never washed out.
+- It should feel alive: blobs bob, clouds drift, grass sways.
+- No buildings in the Meadow.
+- Blobs are glossy jelly with a dark outline, rosy cheeks and a small smile. A blob's element changes its look, but body, face and outline stay the same family.
+
+## Colours and type
+
+| Use | Colour |
+|---|---|
+| Ink outline and text | `#3b2a4f` |
+| Panel cream | `#fff7e6` |
+| Main button | `#ffd36b` |
+| Love | `#ff8fb3` |
+| Energy | `#7cc4f0` |
+| Health | `#8ed36b` |
+| Deity points | `#b38cf5` |
+
+Lettering is the Fredoka font from Google Fonts.
+
+## Screens
+
+From the prototype, in [`screens/`](screens/):
+
+| File | What it shows |
+|---|---|
+| [`home.jpg`](screens/home.jpg) | The Meadow home screen with the corner buttons |
+| [`blob.jpg`](screens/blob.jpg) | A blob's info pop-up (press and hold) |
+| [`map.jpg`](screens/map.jpg) | The map pop-up |
+| [`tree.jpg`](screens/tree.jpg) | The family tree pop-up |
+| [`deity.jpg`](screens/deity.jpg) | Spending deity points |
+| [`profile.jpg`](screens/profile.jpg) | The profile pop-up |
+
+Numbers, names and prices in the screens are made up for the prototype. The real ones come from `docs/game-spec.md`.
+
+## Art
+
+In [`art/`](art/):
+
+- `meadow.jpg` and `meadow-golden.jpg`: the Meadow from above, by day and at golden hour. Time of day changes the light, never the style.
+- `map-whispering-woods.jpg` and `map-sunscorch-desert.jpg`: the two biome maps.
+- `blob-*.png`: eight blobs with transparent backgrounds.
 
 ## Logo
 
