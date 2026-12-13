@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
+  {% block page %}
   <div class="page">
     <header>
       <img class="logo" src="{{ url_for('static', filename='blob-god-logo.svg') }}" alt="Blob god">
@@ -29,6 +30,7 @@
       </div>
     </section>
   </div>
+  {% endblock %}
   <script src="{{ url_for('static', filename='blob.js') }}"></script>
   <script>
     // Pages with a world list its blobs. Login and signup have no player yet, so a few

@@ -1,25 +1,96 @@
 {% extends "base.html" %}
+{% block title %}{% if world %}Your Meadow · {% endif %}Blob god{% endblock %}
+{% block body_class %}{% if world or waiting %}meadow-home{% else %}fullscreen{% endif %}{% endblock %}
 {% block stage_blobs %}{{ stage_blobs | default([]) | tojson }}{% endblock %}
-{% block content %}
-{% if world %}
-<p class="eyebrow">Your world</p>
-<h2>Your Meadow</h2>
-<ul class="blobs">
-  {% for blob in blobs %}
-  <li><strong>{{ blob.name }}</strong><span>{{ blob.life_stage }} · {{ blob.location }}</span></li>
+
+{% block page %}
+{% if world or waiting %}
+{# The Meadow home screen from the design canvas: the painted meadow fills the window,
+   the player's blobs hop around it, and the corners hold the world's numbers and buttons. #}
+<main class="stage meadow" aria-label="The Meadow" data-lane="middle" data-names>
+  <h1 class="visually-hidden">Your Meadow</h1>
+  {% if world %}
+
+  <div class="corner top-left">
+    <div class="chip love" role="img" aria-label="Love pool: {{ world.love_pool }} of {{ world.love_cap }}">
+      <svg viewBox="0 0 32 30" width="26" height="24" aria-hidden="true"><path d="M16 28C5 19 1.5 13.5 1.5 9a7 7 0 0 1 14.5-2.5A7 7 0 0 1 30.5 9c0 4.5-3.5 10-14.5 19z" fill="#ff8fb3" stroke="#3b2a4f" stroke-width="2.5" stroke-linejoin="round"/></svg>
+      <span class="bar"><span style="width: {{ world.love_share }}%"></span></span>
+      <span>{{ world.love_pool }} / {{ world.love_cap }}</span>
+    </div>
+    <div class="chip small" aria-label="Meadow room: {{ world.living }} of {{ world.capacity }}">{{ world.living }} / {{ world.capacity }} blobs</div>
+  </div>
+
+  <div class="corner top-right">
+    <div class="chip" role="img" aria-label="{{ world.deity_points }} deity points">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 2c1.5 7 5 10.5 14 14-9 3.5-12.5 7-14 14-1.5-7-5-10.5-14-14 9-3.5 12.5-7 14-14z" fill="#b38cf5" stroke="#3b2a4f" stroke-width="2.5" stroke-linejoin="round"/><circle cx="16" cy="16" r="3" fill="#fff7e6" stroke="#3b2a4f" stroke-width="1.5"/></svg>
+      <span>{{ world.deity_points }}</span>
+    </div>
+    <button class="round" type="button" aria-label="Profile" aria-haspopup="dialog" data-open="profile">
+      <svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><circle cx="20" cy="14" r="7" fill="#ffd36b" stroke="#3b2a4f" stroke-width="3"/><path d="M6 36c1-9 7-13 14-13s13 4 14 13z" fill="#ffd36b" stroke="#3b2a4f" stroke-width="3" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+
+  {# News, Family and Map open pages that are not built yet, so they are shown but disabled. #}
+  <div class="corner bottom-left">
+    <button class="tile" type="button" disabled aria-describedby="soon">
+      <span class="face" style="--tile: 64px"><svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><path d="M8 6h20a4 4 0 0 1 4 4v24H12a4 4 0 0 1-4-4z" fill="#fff7e6" stroke="#3b2a4f" stroke-width="3" stroke-linejoin="round"/><path d="M14 14h12M14 20h12M14 26h8" stroke="#3b2a4f" stroke-width="2.5" stroke-linecap="round"/></svg></span>
+      <span>News</span><span class="soon">Soon</span>
+    </button>
+  </div>
+  <div class="corner bottom-right">
+    <button class="tile" type="button" disabled aria-describedby="soon">
+      <span class="face" style="--tile: 76px"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><path d="M20 12v8M20 20H9v6M20 20h11v6" fill="none" stroke="#3b2a4f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="8" r="5.5" fill="#ff8fb3" stroke="#3b2a4f" stroke-width="2.5"/><circle cx="9" cy="31" r="5.5" fill="#8ed36b" stroke="#3b2a4f" stroke-width="2.5"/><circle cx="31" cy="31" r="5.5" fill="#7cc4f0" stroke="#3b2a4f" stroke-width="2.5"/></svg></span>
+      <span>Family</span><span class="soon">Soon</span>
+    </button>
+    <button class="tile" type="button" disabled aria-describedby="soon">
+      <span class="face" style="--tile: 92px"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><path d="M4 9l10-4 12 4 10-4v26l-10 4-12-4-10 4z" fill="#ffe9a8" stroke="#3b2a4f" stroke-width="3" stroke-linejoin="round"/><path d="M14 5v26M26 9v26" stroke="#3b2a4f" stroke-width="2"/><path d="M9 26c4-6 8 0 11-6s6-4 9-8" fill="none" stroke="#e0705a" stroke-width="2.5" stroke-dasharray="3 3" stroke-linecap="round"/></svg></span>
+      <span>Map</span><span class="soon">Soon</span>
+    </button>
+  </div>
+  <p id="soon" class="visually-hidden">Coming soon</p>
+
+  {% if not stage_blobs %}
+  <p class="meadow-note">Your blobs are all away from home.</p>
+  {% endif %}
   {% else %}
-  <li>No living blobs.</li>
-  {% endfor %}
-</ul>
-{% elif waiting %}
-<p class="eyebrow">Almost there</p>
-<h2>Your world is being made</h2>
-<p class="muted">The founders will appear soon. Refresh the page in a moment.</p>
+  {# Signed up, and the engine has not made the founders yet: the Meadow waits for them
+     and looks again every few seconds, so they appear without a manual refresh. #}
+  <div class="corner top-right">
+    <form method="post" action="{{ url_for('auth.logout') }}"><button class="chip small" type="submit">Log out</button></form>
+  </div>
+  <p class="meadow-note" role="status">Your world is being made. Your four founders are on their way…</p>
+  <script>setTimeout(() => window.location.reload(), 3000);</script>
+  {% endif %}
+</main>
+
+{% if world %}
+<dialog class="popup" id="profile" aria-labelledby="profile-title">
+  <button class="close" type="button" aria-label="Close" data-close><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg></button>
+  <h2 id="profile-title">Profile</h2>
+  <p>Playing as <strong>{{ g.user.username }}</strong></p>
+  <form method="post" action="{{ url_for('auth.logout') }}">
+    <button class="btn primary" type="submit">Log out</button>
+  </form>
+</dialog>
+<script>
+  // Corner buttons open their pop-up; the close button, Escape or a click outside closes it.
+  document.querySelectorAll('[data-open]').forEach((button) => {
+    const popup = document.getElementById(button.dataset.open);
+    button.addEventListener('click', () => popup.showModal());
+    popup.addEventListener('click', (event) => { if (event.target === popup) popup.close(); });
+    popup.querySelector('[data-close]').addEventListener('click', () => popup.close());
+  });
+</script>
+{% endif %}
 {% else %}
-<p class="eyebrow">An empty Meadow</p>
-<h2>You have no world yet</h2>
+{{ super() }}
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<h2>No world yet</h2>
+<p class="intro">You have no world yet. Start one and four founder blobs arrive in an empty Meadow.</p>
 <form method="post" action="{{ url_for('world.new_world') }}">
   <button class="btn primary" type="submit">Start a world</button>
 </form>
-{% endif %}
 {% endblock %}

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from bson import ObjectId
 
-from app.world import stage_blobs
+from app.world import meadow_hud, stage_blobs
 
 
 def make_world(db, user_id):
@@ -58,7 +58,9 @@ def test_web_app_never_writes_worlds(db, signup):
 def test_waiting_page_while_pending(client, signup):
     """Waiting page while pending."""
     signup()
-    assert b"Your world is being made" in client.get("/").data
+    page = client.get("/").data
+    assert b"Your world is being made" in page
+    assert b"window.location.reload" in page  # looks again until the founders arrive
 
 
 def test_start_world_does_not_duplicate_pending(client, db, signup):
@@ -170,3 +172,56 @@ def test_no_world_means_no_stage_blobs(client, signup):
     """Before a world exists the home stage stays empty, without random blobs."""
     signup()
     assert "const real = [];" in client.get("/").data.decode()
+
+
+def test_meadow_corners_show_the_worlds_numbers(client, db, signup):
+    """The Meadow shows the love pool, the room taken, deity points and the profile."""
+    signup()
+    user = db.users.find_one()
+    world_id = make_world(db, user["_id"])
+    db.worlds.update_one(
+        {"_id": world_id},
+        {"$set": {"love_pool": 7.6, "love_cap": 20, "deity_points": 3, "capacity": 6}},
+    )
+    db.blobs.update_one({"name": "Zed"}, {"$set": {"location": "quest"}})
+    page = client.get("/").data.decode()
+    assert "Love pool: 8 of 20" in page
+    assert "width: 38%" in page
+    assert "Meadow room: 4 of 6" in page  # the blob away still has its place
+    assert "3 deity points" in page
+    assert "Playing as <strong>godzilla</strong>" in page
+
+
+def test_meadow_hud_handles_missing_numbers():
+    """A world stored before these fields existed still shows a Meadow, not an error."""
+    assert meadow_hud({}, []) == {
+        "love_pool": 0,
+        "love_cap": 0,
+        "love_share": 0,
+        "deity_points": 0,
+        "living": 0,
+        "capacity": 0,
+    }
+
+
+def test_love_bar_never_overflows():
+    """A pool above its cap still draws a full bar, not a longer one."""
+    assert meadow_hud({"love_pool": 30, "love_cap": 20}, [])["love_share"] == 100
+
+
+def test_note_when_every_blob_is_away(client, db, signup):
+    """With nobody at home the Meadow says so instead of looking broken."""
+    signup()
+    user = db.users.find_one()
+    make_world(db, user["_id"])
+    db.blobs.update_many({}, {"$set": {"location": "quest"}})
+    assert b"Your blobs are all away from home." in client.get("/").data
+
+
+def test_meadow_stops_refreshing_once_the_world_exists(client, db, signup):
+    """The page only reloads itself while it waits for the founders."""
+    signup()
+    user = db.users.find_one()
+    db.actions.update_many({}, {"$set": {"status": "done"}})
+    make_world(db, user["_id"])
+    assert b"window.location.reload" not in client.get("/").data
