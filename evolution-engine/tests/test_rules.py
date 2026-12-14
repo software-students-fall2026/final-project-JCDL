@@ -120,10 +120,8 @@ def test_any_blob_may_keep_going_until_the_last_checkpoint():
     assert not rules.can_keep_going({"biome": WOODS, "checkpoint": 3}, CONFIG)
 
 
-def test_tired_and_exhausted(make_explorer):
-    """Tired past 40% of Stamina, exhausted at Stamina itself."""
-    assert not rules.is_tired(make_explorer(10, fatigue=4), CONFIG)
-    assert rules.is_tired(make_explorer(10, fatigue=4.1), CONFIG)
+def test_exhausted_at_stamina(make_explorer):
+    """Exhausted at Stamina itself, not just below it."""
     assert not rules.is_exhausted(make_explorer(10, fatigue=9.9))
     assert rules.is_exhausted(make_explorer(10, fatigue=10))
 

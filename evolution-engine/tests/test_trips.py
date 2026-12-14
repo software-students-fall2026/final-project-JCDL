@@ -546,7 +546,10 @@ def test_damage_that_takes_the_last_health_kills_at_the_checkpoint(db):
     assert (trip["outcome"], trip["checkpoint"]) == ("died", 1)
     assert [entry["result"] for entry in trip["log"]] == ["died"]
     assert stored["checkpoint_visits"] == {WOODS: [1, 0, 0]}
-    assert ("checkpoint_reached", "1:died") in _types(db)
+    news = _types(db)
+    assert news.index(("checkpoint_reached", "1:died")) < news.index(
+        ("died", "expedition")
+    )
 
 
 def test_a_choice_tried_again_after_a_stop_finishes_the_blob(db):
@@ -612,3 +615,75 @@ def test_a_blob_already_home_is_not_given_stamina_twice(db):
     assert _trip(db, blob)["status"] == "finished"
     stored = db.blobs.find_one({"_id": blob["_id"]})
     assert (stored["base"]["stamina"], stored["location"]) == (10, "home")
+
+
+def test_a_breakthrough_brings_news_of_a_new_stat_and_a_rank(db):
+    """At checkpoint 2 a breakthrough teaches a hazard and lifts the rank."""
+    world = _world(db)
+    config = _config(die=False)
+    blob, at = _waiting(db, world, config)
+    _act(
+        db,
+        world,
+        "expedition_choice",
+        now=at,
+        config=config,
+        blob_id=blob["_id"],
+        choice="keep_going",
+    )
+    trip = _trip(db, blob)
+    db.expeditions.update_one(
+        {"_id": trip["_id"]}, {"$set": {"rolled": "breakthrough", "doomed_at": None}}
+    )
+    before = db.blobs.find_one({"_id": blob["_id"]})
+    _run(db, world, at, trip["next_change_at"] + timedelta(hours=1), config)
+    after = db.blobs.find_one({"_id": blob["_id"]})
+    news = _types(db)
+    assert ("checkpoint_reached", "2:breakthrough") in news
+    assert ("rank_up", after["rank"]) in news and after["rank"] != before["rank"]
+    learned = [detail for kind, detail in news if kind == "evolved_stat_gained"]
+    assert learned and all(key in after["evolved"] for key in learned)
+    assert not any(key in before["evolved"] for key in learned)
+
+
+def test_a_different_choice_after_a_stop_is_refused(db):
+    """The blob already set off for home: a later keep going is too late."""
+    world = _world(db)
+    config = _config(die=False)
+    blob, at = _waiting(db, world, config)
+    trip = _trip(db, blob)
+    db.expeditions.update_one(
+        {"_id": trip["_id"]}, {"$set": {"heading": "home", "next_change_at": at}}
+    )
+    with pytest.raises(Rejected, match="already set off"):
+        _act(
+            db,
+            world,
+            "expedition_choice",
+            now=at,
+            config=config,
+            blob_id=blob["_id"],
+            choice="keep_going",
+        )
+    assert db.blobs.find_one({"_id": blob["_id"]})["location"] == "travelling"
+    assert _trip(db, blob)["heading"] == "home"
+
+
+def test_stamina_gained_at_home_is_rounded(db):
+    """The Stamina a trip teaches is kept to 2 decimals, like other gains."""
+    world = _world(db)
+    config = _config(die=False)
+    blob, at = _waiting(db, world, config)
+    _act(
+        db,
+        world,
+        "expedition_choice",
+        now=at,
+        config=config,
+        blob_id=blob["_id"],
+        choice="come_home",
+    )
+    _run(db, world, at, _trip(db, blob)["next_change_at"] + timedelta(hours=1), config)
+    gain = _trip(db, blob)["stamina_gain"]
+    stamina = db.blobs.find_one({"_id": blob["_id"]})["base"]["stamina"]
+    assert gain > 0 and gain == round(gain, 2) and stamina == round(stamina, 2)

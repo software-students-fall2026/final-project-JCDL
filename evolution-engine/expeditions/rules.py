@@ -251,13 +251,6 @@ def recover(blob, seconds, config):
     return max(0.0, blob["fatigue"] - seconds * rate * blob["stats_now"]["stamina"])
 
 
-def is_tired(blob, config):
-    """Whether a blob's fatigue has passed the share where it starts to hurt."""
-    stamina = blob["stats_now"]["stamina"]
-    share = blob["fatigue"] / stamina if stamina > 0 else 1.0
-    return share > settings(config)["fatigue"]["tired_share"]
-
-
 def is_exhausted(blob):
     """Whether a blob's fatigue is at its limit, its Stamina (rule 5)."""
     return blob["fatigue"] >= blob["stats_now"]["stamina"]
