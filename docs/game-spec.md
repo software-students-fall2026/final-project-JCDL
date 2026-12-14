@@ -99,7 +99,7 @@ A state describes a blob right now. It is not a stat. Every state is shown to th
 |---|---|
 | Age and life stage | How old the blob is, and whether it is a child, an adult or an elder (section 7) |
 | Current health | How much of its Health it has left. A blob heals slowly all the time, at home and away |
-| Fatigue | How tired it is. Fatigue builds on expeditions. It goes away quickly at home and slowly while waiting at a checkpoint. The player sees it as **energy**, its opposite: full when the blob is rested, empty at its Stamina limit, and marked tired once fatigue passes the share where it starts to hurt (section 12) |
+| Fatigue | How tired it is. Fatigue builds on expeditions. It goes away quickly at home and slowly while waiting at a checkpoint. Stamina, a base stat, is the most fatigue the blob can carry. The player does not see fatigue as a number: they see **energy**, which is Stamina minus fatigue, shown against Stamina. A rested blob's energy is full and an exhausted one's is empty. A blob is marked tired once its fatigue passes a share of its Stamina set in the config, the point where fatigue starts to hurt (section 12) |
 | Love level | How loved it is right now (section 8) |
 | Rank | Its experience (section 10) |
 | Location | At home in the Meadow, travelling (towards a checkpoint or on the way home), or waiting at a checkpoint |
@@ -225,13 +225,15 @@ More may be added. Ideas for them are collected in [ideas/achievements.md](ideas
 
 **No wild mates in this version.** Meeting a wild blob and bringing it home is not part of the class version. The idea is kept in [ideas/expeditions.md](ideas/expeditions.md).
 
-**The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. Inside the biome the blob meets three checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats. If it lives, it stops there and waits for the player, who chooses whether it keeps going to the next checkpoint or comes home. Every checkpoint further offers bigger gains and a bigger chance of dying, and the player decides when to stop. Everything that happens to a blob on an expedition is decided at a checkpoint, one checkpoint at a time. Nothing is gained on the way between checkpoints. The player sees what happened at a checkpoint when the blob gets there, and its gains, a new rank and any achievements arrive at that moment.
+**The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. Inside the biome the blob meets three checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats. If it lives, it stops there and waits for the player, who chooses whether it keeps going to the next checkpoint or comes home. Every checkpoint further offers bigger gains and a bigger chance of dying, and the player decides when to stop. What happens at a checkpoint is decided by one roll, made in secret when the blob sets off towards it (see One roll). A blob the roll dooms dies somewhere on the way, not at the checkpoint itself, so a death can come at any moment. Nothing is gained on the way between checkpoints. The player sees what happened at a checkpoint when the blob gets there, and its gains, a new rank and any achievements arrive at that moment.
 
-**The map.** Expeditions are shown on a map of each biome, in a pop-up over the Meadow. The map shows the way from the Meadow to the biome's three checkpoints, and each blob that is out there as a token on its way or at the checkpoint where it waits. There is one map per biome. A biome that is not open yet is shown locked, and the player can open it there with deity points (section 11). Several blobs can be out at once, in the same biome or in different ones. The map is where the player sends a blob, and where they choose for a blob that waits at a checkpoint. A blob that is away can also be found on the map from its own card. How a token moves on the map is for show and changes nothing in the rules. How the map looks is described in [ideas/expeditions.md](ideas/expeditions.md).
+**The map.** Expeditions are shown on a map of each biome, in a pop-up over the Meadow. The map shows the way from the Meadow to the biome's three checkpoints, and each blob that is out there as a token on its way or at the checkpoint where it waits. There is one map per biome. A biome that is not open yet is shown locked, and the player can open it there with deity points (section 11). Several blobs can be out at once, in the same biome or in different ones. The map is where the player sends a blob, and where they choose for a blob that waits at a checkpoint. A blob that is away can also be found on the map from its own card. The button that opens the map shows how many blobs are waiting at a checkpoint, exploring (travelling towards one) and coming home, leaving out any count that is 0. How a token moves on the map is for show and changes nothing in the rules. How the map looks is described in [ideas/expeditions.md](ideas/expeditions.md).
 
-**Before sending.** When the player picks a blob on the map, each checkpoint shows how ready that blob is for it, in one of three bands: **ready**, **a little low**, or **risky**. The bands come from the same measure of readiness the roll uses (below), and the cut-offs between them are in the config. If the blob is tired, the map says so. The bands and the warning are advice only: any blob may go.
+**Before sending.** When the player is about to send a blob, a pop-up lists each checkpoint's recommended stats next to the blob's own. Each of the blob's stats is coloured by how it compares: **green** when it meets the recommended level, **gold** when it is somewhat below, and **red** when it is well below. The cut-offs between the colours are in the config. If the blob is tired, the pop-up says so. The colours and the warning are advice only: any blob may go.
 
 **Following an expedition.** While a blob is away, the player can see where it is, what it is doing, and its health and energy as they change (section 5). That is where the tension is: the player watches a blob wear down and does not know how the next checkpoint will go.
+
+**Seeing the gains.** Until a blob is home, its card shows its stats with what this trip has added so far: a green arrow and the amount next to every stat that went up, and its new rank after a breakthrough. After each checkpoint the card shows that checkpoint's gains on top, so the player sees the latest result whenever they open the blob, for as long as it waits. A blob sent on further shows the gains of the whole trip. Once it is home, its card shows its stats as usual.
 
 **Biomes.** This version has two, with three checkpoints each. Any blob can reach the start of an open biome straight from home.
 
@@ -252,18 +254,20 @@ The Sunscorch Desert follows the same pattern: Strength first, then Heat resista
 
 A blob has **cleared** a checkpoint when it has faced it and lived.
 
-**Checkpoints in order.** Every trip starts at the first checkpoint, and a blob goes on to a deeper checkpoint only from the one before it, after clearing it. So no blob can skip a checkpoint. To grow safely, a player can send a blob to the first checkpoint, bring it home, and send it again: each visit can still teach it something while its stats are below or near the recommended levels.
+**Checkpoints in order.** The player sends a blob to a checkpoint of their choice, but only to one whose previous checkpoint the blob has reached on an earlier trip. Checkpoint 1 is always allowed. On the way, the blob passes every earlier checkpoint without stopping: it faces each one as usual (one roll, damage, and gains), but it does not wait there and the player is not asked. So no blob ever skips a checkpoint. To grow safely, a player can send a blob to the first checkpoint, bring it home, and send it again: each visit can still teach it something while its stats are below or near the recommended levels.
 
-**The trip.** The player chooses the blob and the biome, and then decides at each checkpoint:
+**The trip.** The player chooses the blob, the biome and the checkpoint to go to, and then decides at each checkpoint where it stops:
 
 1. The blob sets off from home towards the first checkpoint.
-2. It travels. Travelling takes time, and less for a faster blob. Fatigue builds on the way.
-3. It arrives and faces the checkpoint. What happens is decided there and then, and the player can see it at once.
-4. If it died, the trip is over.
-5. If it lived, it stops at the checkpoint and waits. While it waits it slowly heals and loses fatigue, and it still ages.
-6. The player chooses: **keep going** to the next checkpoint, or **come home**. After the third checkpoint there is nowhere further, so the only choice is to come home.
-7. If it keeps going, it travels to the next checkpoint, and the trip goes on from step 2.
-8. If it comes home, it walks back to the Meadow, and the trip ends when it gets there.
+2. As it sets off, the roll for the checkpoint ahead is made in secret.
+3. It travels. Travelling takes time, and less for a faster blob. Later stretches take longer. Fatigue builds on the way.
+4. If the roll doomed it, it dies at a random moment on the way, and the trip is over.
+5. Otherwise it arrives and faces the checkpoint: the result of the roll, its damage and its gains. The player can see it at once. If the damage takes the last of its health, it dies there, and the trip is over.
+6. If this checkpoint is before the one the player sent it to, it goes straight on, and the trip goes on from step 2.
+7. Otherwise it stops at the checkpoint and waits. While it waits it slowly heals and loses fatigue, and it still ages.
+8. The player chooses: **keep going** to the next checkpoint, or **come home**. After the third checkpoint there is nowhere further, so the only choice is to come home.
+9. If it keeps going, it sets off for the next checkpoint, and the trip goes on from step 2.
+10. If it comes home, it walks back to the Meadow, and the trip ends when it gets there.
 
 The player can choose only while the blob waits at a checkpoint. A blob that is travelling cannot be called back. A blob whose player never chooses waits at its checkpoint for as long as it takes. It keeps healing and resting, but it keeps ageing too, so it can die of old age out there. Being badly hurt or tired never makes a blob turn back on its own: that is the player's call, so a blob can die on an expedition.
 
@@ -277,7 +281,7 @@ The player can choose only while the blob waits at a checkpoint. A blob that is 
 - **Grows.** Some of the blob's stats rise a little. This is the common result.
 - **Breakthrough.** A big jump in stats, and one rank higher. Uncommon, and rarer at each rank. A Grandmaster has no rank left to reach, so it cannot have one.
 
-**One roll.** The result comes from a single roll. The blob's stats are compared with the checkpoint's recommended levels, which gives one measure of how ready the blob is for that checkpoint. An evolved stat the blob does not have counts as none at all. That measure sets the chance of each of the three results. Rank, luck, love and fatigue then shift those chances, as the ten rules below describe.
+**One roll.** The result comes from a single roll, made in secret when the blob sets off towards the checkpoint, with the fatigue it will have when it gets there. Nothing about it is shown before the blob arrives, or before it dies on the way. The blob's stats are compared with the checkpoint's recommended levels, which gives one measure of how ready the blob is for that checkpoint. An evolved stat the blob does not have counts as none at all. That measure sets the chance of each of the three results. Rank, luck, love and fatigue then shift those chances, as the ten rules below describe.
 
 **Damage.** A blob that lives through the roll still takes damage, which comes off its current health. The less ready the blob was, the more damage it takes. If that damage brings its health to nothing, it dies after all, whatever the roll said. At a checkpoint that tests Evasion, a blob with Evasion has a chance to avoid the damage completely.
 
