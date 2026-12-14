@@ -32,3 +32,11 @@ jobs:
       - name: Run the tests
         # pyproject.toml makes this fail under 80% coverage.
         run: pipenv run pytest
+
+  build:
+    name: Build the image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build -t blob-god-web-app ./web-app
