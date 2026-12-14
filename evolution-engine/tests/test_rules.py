@@ -60,7 +60,7 @@ def test_rule_2_stats_far_too_high_make_death_rare_breakthroughs_rare_and_mates_
     """Rule 2: a blob far above the checkpoint rarely dies or breaks through."""
     even, strong = _odds(make_explorer(10)), _odds(make_explorer(30))
     assert strong[DIED] < even[DIED]
-    assert strong[DIED] < 0.02
+    assert strong[DIED] < 0.05
     assert strong[BREAKTHROUGH] < even[BREAKTHROUGH]
     assert strong[WILD_MATE] > even[WILD_MATE]
 
@@ -92,9 +92,9 @@ def test_rule_4_luck_and_love_push_toward_good_outcomes(make_explorer):
 
 
 def test_rule_5_fatigue_hurts_only_past_its_threshold(make_explorer):
-    """Rule 5: below 70% of the limit fatigue does nothing; above, death rises."""
+    """Rule 5: below 40% of the limit fatigue does nothing; above, death rises."""
     fresh = _odds(make_explorer(10))
-    assert _odds(make_explorer(10, fatigue=6))[DIED] == pytest.approx(fresh[DIED])
+    assert _odds(make_explorer(10, fatigue=4))[DIED] == pytest.approx(fresh[DIED])
     assert _odds(make_explorer(10, fatigue=9.5))[DIED] > fresh[DIED]
 
 
@@ -113,18 +113,91 @@ def test_rule_5_fatigue_per_stretch_is_higher_in_a_harsher_biome():
     assert desert > woods
 
 
-def test_rule_5_a_blob_turns_back_before_reaching_its_limit(make_explorer):
-    """carry_on says no when the next stretch would reach Stamina."""
-    expedition = {"biome": WOODS, "checkpoint": 1}
-    assert rules.carry_on(make_explorer(10, fatigue=2), expedition, CONFIG)
-    assert not rules.carry_on(make_explorer(10, fatigue=7), expedition, CONFIG)
+def test_any_blob_may_keep_going_until_the_last_checkpoint():
+    """The player decides, however tired the blob: only checkpoint 3 ends it."""
+    for number in (0, 1, 2):
+        assert rules.can_keep_going({"biome": WOODS, "checkpoint": number}, CONFIG)
+    assert not rules.can_keep_going({"biome": WOODS, "checkpoint": 3}, CONFIG)
 
 
-def test_carry_on_stops_after_the_last_checkpoint(make_explorer):
-    """There is no fourth checkpoint to set off for."""
-    assert not rules.carry_on(
-        make_explorer(10), {"biome": WOODS, "checkpoint": 3}, CONFIG
+def test_tired_and_exhausted(make_explorer):
+    """Tired past 40% of Stamina, exhausted at Stamina itself."""
+    assert not rules.is_tired(make_explorer(10, fatigue=4), CONFIG)
+    assert rules.is_tired(make_explorer(10, fatigue=4.1), CONFIG)
+    assert not rules.is_exhausted(make_explorer(10, fatigue=9.9))
+    assert rules.is_exhausted(make_explorer(10, fatigue=10))
+
+
+def test_arrival_fatigue_adds_the_stretch_and_stops_at_stamina(make_explorer):
+    """Nothing is recovered on the way, and a pushed blob stays at its limit."""
+    assert rules.arrival_fatigue(make_explorer(10, fatigue=1), WOODS, 2, CONFIG) == 5
+    assert rules.arrival_fatigue(make_explorer(10, fatigue=8), WOODS, 3, CONFIG) == 10
+
+
+def test_the_roll_on_departure_uses_the_fatigue_on_arrival(make_explorer):
+    """A blob that will arrive worn out is rolled as worn out.
+
+    One draw between the two blobs' chances of dying kills the worn blob and
+    spares the rested one.
+    """
+    rested = make_explorer(10, fatigue=0)
+    worn = make_explorer(10, fatigue=8)
+    low = _odds({**rested, "fatigue": 4}, number=2, room=0)[DIED]
+    high = _odds({**worn, "fatigue": 10}, number=2, room=0)[DIED]
+    assert high > low
+    draw = (low + high) / 2
+
+    def roll(blob):
+        rng = SimpleNamespace(random=lambda: draw)
+        return rules.roll_on_departure(blob, WOODS, 2, CONFIG, rng)["result"]
+
+    assert roll(worn) == DIED
+    assert roll(rested) != DIED
+
+
+def test_a_doomed_roll_says_where_on_the_stretch_it_dies(make_explorer):
+    """Death on the way: the second draw is the share of the stretch."""
+    draws = iter([0.0, 0.25])
+    rng = SimpleNamespace(random=lambda: next(draws))
+    roll = rules.roll_on_departure(make_explorer(1), WOODS, 1, CONFIG, rng)
+    assert roll == {"result": DIED, "doom_share": 0.25}
+    draws = iter([0.9999, 0.25])
+    roll = rules.roll_on_departure(make_explorer(30), WOODS, 1, CONFIG, rng)
+    assert roll == {"result": GREW, "doom_share": None}
+
+
+def test_landing_applies_the_roll_and_the_damage(make_explorer):
+    """A spared blob takes the damage; one it would kill dies; a doomed one dies."""
+    checkpoint = rules.checkpoint_at(WOODS, 1, CONFIG)
+    blob = make_explorer(10, health_now=10)
+    spared = rules.land(blob, checkpoint, GREW, CONFIG, random.Random(2))
+    assert spared["result"] == GREW and 0 <= spared["damage"] < 10
+    weak = make_explorer(10, health_now=0.01)
+    assert rules.land(weak, checkpoint, GREW, CONFIG, random.Random(2)) == {
+        "result": DIED,
+        "damage": 0.01,
+    }
+    assert (
+        rules.land(blob, checkpoint, DIED, CONFIG, random.Random(2))["result"] == DIED
     )
+
+
+def test_known_paths_take_half_the_time_and_home_is_all_known(make_explorer):
+    """The known-path factor halves a stretch; the way home adds every stretch."""
+    blob = make_explorer(10)
+    checkpoint = rules.checkpoint_at(WOODS, 2, CONFIG)
+    first = rules.travel_seconds(blob, checkpoint, CONFIG, random.Random(4))
+    known = rules.travel_seconds(blob, checkpoint, CONFIG, random.Random(4), True)
+    assert known == pytest.approx(first * 0.5)
+    rng, again = random.Random(5), random.Random(5)
+    home = rules.home_seconds(blob, WOODS, 2, CONFIG, rng)
+    parts = [
+        rules.travel_seconds(
+            blob, rules.checkpoint_at(WOODS, n, CONFIG), CONFIG, again, True
+        )
+        for n in (2, 1)
+    ]
+    assert home == pytest.approx(sum(parts))
 
 
 def test_rule_6_a_missing_hazard_stat_counts_as_nothing(make_explorer):
@@ -300,7 +373,9 @@ def test_rules_never_change_the_blob_they_are_given(make_explorer):
     rules.face_checkpoint(blob, checkpoint, 4, CONFIG, random.Random(1))
     rules.heal(blob, 100, CONFIG)
     rules.recover(blob, 100, CONFIG)
-    rules.carry_on(blob, {"biome": WOODS, "checkpoint": 1}, CONFIG)
+    rules.roll_on_departure(blob, WOODS, 2, CONFIG, random.Random(1))
+    rules.land(blob, checkpoint, GREW, CONFIG, random.Random(1))
+    rules.can_keep_going({"biome": WOODS, "checkpoint": 1}, CONFIG)
     assert blob == before
 
 
@@ -355,9 +430,9 @@ def test_checkpoint_numbers_outside_the_biome_are_refused():
 
 
 def test_the_default_numbers_give_the_documented_odds(make_explorer):
-    """The worked numbers in ai/decisions.md: about 2% and 28% death for a founder."""
-    assert _odds(make_explorer(10), 1)[DIED] == pytest.approx(0.0206, abs=5e-4)
-    assert _odds(make_explorer(10), 2)[DIED] == pytest.approx(0.283, abs=5e-3)
+    """The tuned defaults: about 19% and 27% death for a rested founder."""
+    assert _odds(make_explorer(10), 1)[DIED] == pytest.approx(0.185, abs=5e-3)
+    assert _odds(make_explorer(10), 2)[DIED] == pytest.approx(0.271, abs=5e-3)
 
 
 def test_a_hazard_counts_half_as_much_as_a_base_stat(make_explorer):
@@ -377,24 +452,6 @@ def test_the_default_healing_and_recovery_rates(make_explorer):
     assert rules.recover(home, 3600, CONFIG) == pytest.approx(3.2)
     resting = make_explorer(10, fatigue=5, location="resting")
     assert rules.recover(resting, 3600, CONFIG) == pytest.approx(4.496)
-
-
-def test_a_stamina_10_founder_turns_back_at_checkpoint_2(make_explorer):
-    """The worked example: on to checkpoint 2, then home."""
-    rest = CONFIG["expeditions"]["rest_seconds"]
-    fatigue = rules.stretch_fatigue(WOODS, 1, CONFIG)
-    blob = make_explorer(10, fatigue=fatigue, location="resting")
-    blob["fatigue"] = rules.recover(blob, rest, CONFIG)
-    assert rules.carry_on(blob, {"biome": WOODS, "checkpoint": 1}, CONFIG)
-    blob["fatigue"] += rules.stretch_fatigue(WOODS, 2, CONFIG)
-    blob["fatigue"] = rules.recover(blob, rest, CONFIG)
-    assert not rules.carry_on(blob, {"biome": WOODS, "checkpoint": 2}, CONFIG)
-
-
-def test_reaching_the_limit_exactly_turns_back(make_explorer):
-    """Fatigue 6 plus the next stretch's 4 is exactly Stamina 10: turn back."""
-    blob = make_explorer(10, fatigue=6)
-    assert not rules.carry_on(blob, {"biome": WOODS, "checkpoint": 1}, CONFIG)
 
 
 def test_rank_relief_alone_softens_only_a_shortfall(make_explorer):

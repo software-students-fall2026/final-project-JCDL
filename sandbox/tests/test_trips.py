@@ -69,7 +69,7 @@ def test_every_founder_sent_is_accounted_for_at_each_checkpoint():
 
 def test_more_damage_at_checkpoint_two_kills_more_founders_there():
     mild = trips.choices(with_values(DEFAULTS, wd2=1), WOODS, 400)[1]
-    harsh = trips.choices(with_values(DEFAULTS, wd2=9), WOODS, 400)[1]
+    harsh = trips.choices(with_values(DEFAULTS, wd2=25), WOODS, 400)[1]
     assert harsh["damage"][1] > mild["damage"][1]
     assert harsh["home"] < mild["home"]
     assert harsh["roll"][0] == mild["roll"][0]

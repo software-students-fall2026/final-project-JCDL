@@ -48,7 +48,7 @@ A later step depends on the earlier ones. When you change a number, the steps yo
 ## What is and is not the engine
 
 - Founders' trips in step 5 run the engine's real expedition rules for 1,500 founders. The same founders and the same luck are used every time, so a number only moves when your change moved it.
-- Step 5 follows the expedition rules where the player decides at each checkpoint and no blob turns back by itself. The engine does not wait for the player yet, so the sandbox applies the choice on top of the engine's rules: each founder is sent straight on through all three checkpoints without stopping to recover, and coming home after checkpoint 1 or 2 is read off that run.
+- Step 5 follows the expedition rules where the player decides at each checkpoint and no blob turns back by itself. The sandbox has no world clock, so it plays the player who always keeps going: each founder is sent straight on through all three checkpoints without stopping to recover, and coming home after checkpoint 1 or 2 is read off that run.
 - Left out of step 5 because they change how long a trip takes, not who survives a push straight on: known paths, the walk home, and waiting at a checkpoint to recover.
 - Three kinds of number are not config values, and the page says so under each: the survival targets in step 5 (80%, 65% and 45% alive after checkpoints 1, 2 and 3), the assumptions and extra places in step 7, and the bell-curve founder roll in step 1, which the engine cannot do today.
 - Steps 6 to 8 are arithmetic on the config, not a simulation. Step 7 is a straight-line projection of an average family with no deaths and no luck.

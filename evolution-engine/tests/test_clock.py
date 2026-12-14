@@ -310,3 +310,10 @@ def test_a_world_that_ends_runs_no_more_steps(db, add_world):
     )
     assert clock.advance_world(db, world, NOW, DEFAULT_CONFIG, registry) == 1
     assert seen == [1]
+
+
+def test_the_cap_on_time_away_counts_game_time():
+    """#82: at speed 300 the two game days run out after 576 real seconds."""
+    seen = NOW - timedelta(days=1)
+    plan = plan_advance(seen, seen, NOW, {**TIME, "speed": 300})
+    assert plan.end == seen + timedelta(seconds=2 * 24 * 3600 / 300)

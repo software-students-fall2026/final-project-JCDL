@@ -227,16 +227,16 @@ def test_stamina_grows_with_each_checkpoint_cleared(make_explorer):
     assert rewards.stamina_growth(blob, 0, "came_home", CONFIG) == 0
 
 
-def test_turning_back_exhausted_gives_a_share(make_explorer):
-    """Rule 5: a blob that turned back gains only exhausted_factor of it."""
+def test_setting_off_home_exhausted_gives_a_share(make_explorer):
+    """Rule 5: a blob that set off home at its limit gains only exhausted_factor."""
     settings = CONFIG["expeditions"]["stamina"]
-    gain = rewards.stamina_growth(make_explorer(10), 2, "turned_back", CONFIG)
+    gain = rewards.stamina_growth(make_explorer(10), 2, "came_home", CONFIG, True)
     expected = 2 * settings["per_checkpoint"] * settings["exhausted_factor"]
     assert gain == pytest.approx(expected)
 
 
 def test_a_wild_mate_trip_counts_in_full(make_explorer):
-    """A wild mate trip is not cut like a turned back one."""
+    """A wild mate trip is not cut like an exhausted one."""
     full = rewards.stamina_growth(make_explorer(10), 2, "came_home", CONFIG)
     mate = rewards.stamina_growth(make_explorer(10), 2, "wild_mate", CONFIG)
     assert mate == full
