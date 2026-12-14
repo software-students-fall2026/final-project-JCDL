@@ -163,14 +163,13 @@ def expedition_choice(ctx):
         trip = ctx.db.expeditions.find_one(
             {"_id": blob["expedition_id"], "status": RUNNING}
         )
-    waiting = (
-        trip is not None
-        and blob.get("alive")
-        and blob["location"] == RESTING
-        and trip["heading"] is None
-    )
-    if not waiting:
+    if trip is None or not blob.get("alive") or blob["location"] != RESTING:
         raise Rejected(NOT_WAITING)
+    if trip["heading"] is not None:
+        # The trip was written but the engine stopped before the blob was:
+        # this is the same action tried again, so finish it.
+        _set_location(ctx, blob, TRAVELLING)
+        return
     choice = payload.get("choice")
     rng = action_rng(ctx)
     if choice == KEEP_GOING:
@@ -190,8 +189,16 @@ def expedition_choice(ctx):
         }
     else:
         raise Rejected(NOT_UNDERSTOOD)
+    # The trip first: if the engine stops before the blob is written, the
+    # retry and the next step both finish it from the trip.
     ctx.db.expeditions.update_one({"_id": trip["_id"]}, {"$set": changes})
-    ctx.db.blobs.update_one({"_id": blob["_id"]}, {"$set": {"location": TRAVELLING}})
+    _set_location(ctx, blob, TRAVELLING)
+
+
+def _set_location(ctx, blob, location):
+    """Write a blob's location."""
+    blob["location"] = location
+    ctx.db.blobs.update_one({"_id": blob["_id"]}, {"$set": {"location": location}})
 
 
 def apply_gains(blob, gains, rank, config):
@@ -270,7 +277,15 @@ def _die(ctx, blob, trip, at):
 
 
 def _come_home(ctx, blob, trip, at):
-    """A blob reaches the Meadow, and the trip ends with the Stamina it taught."""
+    """A blob reaches the Meadow, and the trip ends with the Stamina it taught.
+
+    The blob is written before the trip is closed. If the engine stops in
+    between, the next step finds the blob already home and only closes the
+    trip, so the Stamina is never given twice.
+    """
+    if blob.get("expedition_id") != trip["_id"]:
+        _close(ctx, trip, CAME_HOME, at, trip.get("stamina_gain"))
+        return
     exhausted = rules.is_exhausted(blob)
     gain = rewards.stamina_growth(
         blob, trip["checkpoint"], CAME_HOME, ctx.config, exhausted
@@ -298,6 +313,44 @@ def _news_of_arrival(ctx, blob, number, outcome, gained):
         add_event(ctx, "rank_up", blob_id, gained["rank"])
 
 
+def _log_entry(number, outcome, gained, at):
+    """The trip's log entry for a checkpoint, with values as the player sees them."""
+    return {
+        "checkpoint": number,
+        "result": outcome["result"],
+        "damage": round(outcome["damage"], DECIMALS),
+        "gains": {
+            key: round(value, DECIMALS) for key, value in gained["gains"].items()
+        },
+        "at": at,
+    }
+
+
+def _die_at_checkpoint(ctx, blob, trip, entry):
+    """The damage at a checkpoint takes the last of a blob's health.
+
+    The death comes first, and it closes the trip, so a stop part-way can
+    lose the log entry but never move the trip on.
+    """
+    _die(ctx, blob, trip, entry["at"])
+    ctx.db.expeditions.update_one(
+        {"_id": trip["_id"]},
+        {"$set": {"checkpoint": entry["checkpoint"]}, "$push": {"log": entry}},
+    )
+    _save(ctx, blob, ("checkpoint_visits",))
+    detail = f"{entry['checkpoint']}:{rewards.DIED}"
+    add_event(
+        ctx._replace(now=entry["at"]), "checkpoint_reached", [blob["_id"]], detail
+    )
+
+
+def _count_visit(blob, biome, number, config):
+    """Add 1 to a blob's visits to a checkpoint (not yet written)."""
+    counts = visits(blob, biome, config)
+    counts[number - 1] += 1
+    blob["checkpoint_visits"] = {**(blob.get("checkpoint_visits") or {}), biome: counts}
+
+
 def _arrive(ctx, blob, trip, at, rng):
     """A blob reaches the checkpoint ahead. Returns whether the trip goes on.
 
@@ -309,47 +362,38 @@ def _arrive(ctx, blob, trip, at, rng):
     checkpoint = rules.checkpoint_at(biome, number, ctx.config)
     outcome = rules.land(blob, checkpoint, trip["rolled"], ctx.config, rng)
     gained = rewards.checkpoint_gains(blob, checkpoint, outcome, ctx.config, rng)
-    counts = visits(blob, biome, ctx.config)
-    counts[number - 1] += 1
-    entry = {
-        "checkpoint": number,
-        "result": outcome["result"],
-        "damage": round(outcome["damage"], DECIMALS),
-        "gains": {
-            key: round(value, DECIMALS) for key, value in gained["gains"].items()
-        },
-        "at": at,
-    }
-    moment = ctx._replace(now=at)
-    _news_of_arrival(moment, blob, number, outcome, gained)
-    blob["checkpoint_visits"] = {**(blob.get("checkpoint_visits") or {}), biome: counts}
-    trip_changes = {"checkpoint": number, "rolled": None, "doomed_at": None}
+    entry = _log_entry(number, outcome, gained, at)
+    _count_visit(blob, biome, number, ctx.config)
     if outcome["result"] == rewards.DIED:
-        _save(ctx, blob, ("checkpoint_visits", "fatigue"))
-        ctx.db.expeditions.update_one(
-            {"_id": trip["_id"]}, {"$set": trip_changes, "$push": {"log": entry}}
-        )
-        _die(ctx, blob, trip, at)
+        _die_at_checkpoint(ctx, blob, trip, entry)
         return False
-    blob.update(apply_gains(blob, gained["gains"], gained["rank"], ctx.config))
-    blob["health_now"] = max(0.0, blob["health_now"] - outcome["damage"])
+    fields = apply_gains(blob, gained["gains"], gained["rank"], ctx.config)
+    fields["health_now"] = max(0.0, blob["health_now"] - outcome["damage"])
+    changes = {"checkpoint": number, "rolled": None, "doomed_at": None}
     if number < trip["target"]:
-        trip_changes.update(set_off(blob, (biome, number + 1), at, ctx.config, rng))
+        changes.update(
+            set_off({**blob, **fields}, (biome, number + 1), at, ctx.config, rng)
+        )
     else:
-        blob["location"] = RESTING
-        trip_changes.update(
+        fields["location"] = RESTING
+        changes.update(
             {"heading": None, "stretch_started_at": at, "next_change_at": None}
         )
+    # The trip, then the blob, then the news. A stop part-way can lose the
+    # gains but never give them twice: the next step finds the trip moved on.
+    ctx.db.expeditions.update_one(
+        {"_id": trip["_id"]}, {"$set": changes, "$push": {"log": entry}}
+    )
+    before = {**blob}
+    blob.update(fields)
     _save(
         ctx,
         blob,
         ("base", "evolved", "stats_now", "rank", "health_now", "fatigue")
         + ("checkpoint_visits", "location"),
     )
-    ctx.db.expeditions.update_one(
-        {"_id": trip["_id"]}, {"$set": trip_changes, "$push": {"log": entry}}
-    )
-    trip.update(trip_changes)
+    _news_of_arrival(ctx._replace(now=at), before, number, outcome, gained)
+    trip.update(changes)
     return True
 
 
@@ -381,6 +425,9 @@ def move_trip(ctx, trip, start, rng):
         died_at = (blob or {}).get("died_at") or ctx.now
         _close(ctx, trip, rewards.DIED, died_at)
         return
+    expected = RESTING if trip["heading"] is None else TRAVELLING
+    if blob.get("expedition_id") == trip["_id"] and blob["location"] != expected:
+        _set_location(ctx, blob, expected)
     cursor = start
     while True:
         since = max(cursor, trip["stretch_started_at"])

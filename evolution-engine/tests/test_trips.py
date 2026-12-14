@@ -512,3 +512,103 @@ def test_founders_go_straight_on_and_most_live_to_the_first_checkpoint(db):
         outcomes.append(trip["outcome"] or "waiting")
     assert set(outcomes) <= {"died", "waiting"}
     assert outcomes.count("waiting") >= 10
+
+
+# Stopping part-way, and dying of damage
+
+
+def test_damage_that_takes_the_last_health_kills_at_the_checkpoint(db):
+    """The roll spared it, but it arrived too hurt: it dies there, logged."""
+    world = _world(db)
+    blob = _blob(db, world, health_now=0.001)
+    config = _config(die=False)
+    config["expeditions"]["healing"]["per_second"] = 0
+    config["expeditions"]["damage"]["curve"] = {
+        "shape": "linear",
+        "x0": 0,
+        "y0": 1,
+        "x1": 1,
+        "y1": 1,
+    }
+    config["expeditions"]["damage"]["evasion_curve"]["y1"] = 0
+    _act(
+        db,
+        world,
+        "send_expedition",
+        config=config,
+        blob_id=blob["_id"],
+        biome=WOODS,
+        checkpoint=1,
+    )
+    _run(db, world, NOW, NOW + timedelta(days=1), config)
+    trip = _trip(db, blob)
+    stored = db.blobs.find_one({"_id": blob["_id"]})
+    assert (trip["outcome"], trip["checkpoint"]) == ("died", 1)
+    assert [entry["result"] for entry in trip["log"]] == ["died"]
+    assert stored["checkpoint_visits"] == {WOODS: [1, 0, 0]}
+    assert ("checkpoint_reached", "1:died") in _types(db)
+
+
+def test_a_choice_tried_again_after_a_stop_finishes_the_blob(db):
+    """The trip was written but not the blob: the retry finishes it, once."""
+    world = _world(db)
+    config = _config(die=False)
+    blob, at = _waiting(db, world, config)
+    trip = _trip(db, blob)
+    db.expeditions.update_one(
+        {"_id": trip["_id"]}, {"$set": {"heading": "home", "next_change_at": at}}
+    )
+    _act(
+        db,
+        world,
+        "expedition_choice",
+        now=at,
+        config=config,
+        blob_id=blob["_id"],
+        choice="come_home",
+    )
+    assert db.blobs.find_one({"_id": blob["_id"]})["location"] == "travelling"
+    assert _trip(db, blob)["next_change_at"] == at
+
+
+def test_the_step_mends_a_blob_whose_location_was_not_written(db):
+    """A travelling trip with its blob still marked resting is set right."""
+    world = _world(db)
+    config = _config(die=False)
+    blob, at = _waiting(db, world, config)
+    _act(
+        db,
+        world,
+        "expedition_choice",
+        now=at,
+        config=config,
+        blob_id=blob["_id"],
+        choice="keep_going",
+    )
+    db.blobs.update_one({"_id": blob["_id"]}, {"$set": {"location": "resting"}})
+    _step(db, world, at + timedelta(minutes=1), 60, config)
+    assert db.blobs.find_one({"_id": blob["_id"]})["location"] == "travelling"
+
+
+def test_a_blob_already_home_is_not_given_stamina_twice(db):
+    """If the blob was written home but the trip not closed, only the trip closes."""
+    world = _world(db)
+    config = _config(die=False)
+    blob, at = _waiting(db, world, config)
+    _act(
+        db,
+        world,
+        "expedition_choice",
+        now=at,
+        config=config,
+        blob_id=blob["_id"],
+        choice="come_home",
+    )
+    trip = _trip(db, blob)
+    db.blobs.update_one(
+        {"_id": blob["_id"]}, {"$set": {"location": "home", "expedition_id": None}}
+    )
+    _run(db, world, at, trip["next_change_at"] + timedelta(hours=1), config)
+    assert _trip(db, blob)["status"] == "finished"
+    stored = db.blobs.find_one({"_id": blob["_id"]})
+    assert (stored["base"]["stamina"], stored["location"]) == (10, "home")
