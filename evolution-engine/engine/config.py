@@ -142,18 +142,6 @@ DEFAULT_CONFIG = {
         "max_children": 3,
         "child_chance": 0.5,
         # The rest are as Leo's tests use them.
-        #
-        # Notes for pairing at home (#46), from the first-version simulations.
-        # Not built here; whoever builds #46 decides:
-        # - Make the first pairing of a world quick, as a tutorial, so the
-        #   player sees a birth early: for example, the founders pair about
-        #   15 game minutes after the player first gives one of them love,
-        #   and that pairing always has at least one child. Every pairing
-        #   after it runs at the normal pace.
-        # - With child_chance 0.5 and max_children 3, one pairing in eight has
-        #   no children at all, which reads as a bug to a player.
-        # - At 0.1 an hour the Meadow fills within the first two days. About
-        #   0.03 kept it filling over a week in the simulations.
         "pair_chance_per_hour": 0.1,
         "fertility_bonus": 0.01,
         "odds": {"blend": 90, "throwback": 8, "mutation": 2},
