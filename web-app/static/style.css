@@ -213,6 +213,10 @@ button.chip { cursor: pointer; }
   text-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink),
     -1.5px -1.5px 0 var(--ink), 1.5px 1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink), 1.5px -1.5px 0 var(--ink); }
 .love-puff.note { font-size: 15px; color: #fff; animation-duration: 2.2s; }
+/* A tap with no love left points at the love bar. */
+.chip.love.nudge { animation: nudge 0.5s ease-in-out; }
+@keyframes nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .chip.love.nudge { animation: none; } }
 .love-sparks { bottom: 90%; font-size: 17px; color: #ffc4d9; animation: sparks 1.1s ease-out;
   text-shadow: -1.5px 0 0 var(--ink), 1.5px 0 0 var(--ink), 0 -1.5px 0 var(--ink), 0 1.5px 0 var(--ink); }
 @keyframes puff { 0% { opacity: 0; margin-bottom: -10px; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; margin-bottom: 26px; } }
