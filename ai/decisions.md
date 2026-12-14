@@ -741,7 +741,7 @@ This replaces three parts of the #45 entry above ("Making friends at home"): the
 | Setting | Value |
 |---|---|
 | Love one tap gives | 1 |
-| Most love a blob holds | 50. Liked at 5, Cared for at 20, Loved at 40 |
+| Most love a blob holds | 50. Liked at 4, Cared for at 20, Loved at 40 |
 | Love pool | Starts at 5, refills 1.25 a game hour (empty to full in 4 hours), cap raise 5 |
 | Love fading | 0.05 a game hour |
 | Deity points at the start | 1 |

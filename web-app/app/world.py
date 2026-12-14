@@ -300,4 +300,6 @@ def love_refill(world):
         seconds_to_full = None  # never fills on its own
     else:
         seconds_to_full = round(missing / per_second)
-    return {"per_minute": round(per_second * 60, 2), "seconds_to_full": seconds_to_full}
+    # Four places, so a slow pace such as 1.25 an hour (0.0208 a minute) is
+    # not cut short enough to throw off the page's countdown.
+    return {"per_minute": round(per_second * 60, 4), "seconds_to_full": seconds_to_full}
