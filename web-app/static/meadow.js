@@ -189,6 +189,10 @@ if (treeOpener && window.FamilyTree) {
   treeOpener.addEventListener('click', () => window.FamilyTree.open({ onPick: (id) => window.BlobCard.open(id, data.cards) }));
 }
 
+// The News button opens what happened since the player last looked.
+const newsOpener = document.querySelector('[data-news]');
+if (newsOpener && window.News) newsOpener.addEventListener('click', () => window.News.open());
+
 
 function sameList(a, b) {
   return a.length === b.length && [...a].sort().join() === [...b].sort().join();
@@ -228,6 +232,7 @@ async function refresh() {
   data.refill = state.refill;
   showPool();
   showCorners(state.world);
+  if (window.News && state.news_new !== undefined) window.News.showCount(state.news_new);
   // Keep each card object, so a card that is open stays the one being updated.
   Object.entries(state.cards).forEach(([id, fresh]) => {
     const card = data.cards[id];

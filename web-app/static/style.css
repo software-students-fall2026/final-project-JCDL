@@ -325,3 +325,23 @@ button.tree-blob:hover { background: #fffbf2; }
 .tree.focus .tree-blob:not(.lit) { opacity: .3; }
 .tree.focus .tree-blob.lit { box-shadow: 0 4px 0 rgba(59, 42, 79, .45); }
 .tree-blob[aria-pressed="true"] { background: #fff3c4; }
+
+/* The News pop-up, from the design canvas: a red badge on the News tile counts what is
+   new, and each line of news has the blob it is about drawn beside it. */
+.tile .badge { position: absolute; right: -8px; top: -8px; min-width: 26px; height: 26px; padding: 0 6px; display: flex;
+  align-items: center; justify-content: center; background: #f0705a; border: 2.5px solid var(--ink); border-radius: 999px;
+  color: #fff; text-shadow: none; font: 700 14px var(--round); }
+.tile .badge[hidden] { display: none; }
+.popup.news { width: min(520px, calc(100% - 56px)); }
+.news-scroll { max-height: calc(100vh - 240px); overflow: auto; margin-bottom: 14px; }
+.news-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.news-row { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 2px dashed #e2d3bd; font-size: 17px; }
+.news-picture { width: 64px; height: 56px; flex: none; display: flex; align-items: center; justify-content: center; }
+.news-blob { width: 100%; height: 100%; display: block; }
+.news-blob svg { width: 100%; height: 100%; overflow: visible; }
+.news-blob.gone { filter: grayscale(1); opacity: .6; }
+.news-picture.pair .news-blob { width: 72%; height: 90%; }
+.news-picture.pair .news-blob + .news-blob { margin-left: -40%; }
+.news-picture.star { font-size: 28px; color: #b38cf5; }
+.news-when { display: block; font-size: 13px; color: var(--muted-ink); }
+.news-earlier { margin: 14px 0 0; font: italic 500 14px var(--round); color: var(--muted-ink); }
