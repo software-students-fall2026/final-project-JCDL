@@ -730,4 +730,6 @@ This replaces three parts of the #45 entry above ("Making friends at home"): the
 
 **Why.** Dying anywhere on the way is more believable. Skipping the stops saves the player clicks on checkpoints the blob already knows. The pop-up shows which stats fall short, not just that something does.
 
+**Tuning.** With the engine's new defaults, an average founder sent straight on is alive after checkpoints 1, 2 and 3 about 83%, 63% and 47% of the time (3,000 simulated trips), against the targets of 80%, 65% and 45%. The death curve now runs from 0.35 for an unready blob down to 0.02 for a very ready one, centred on readiness 1.0, so a rested founder at checkpoint 1 has about a 19% chance of dying and a blob at twice the recommended stats about 4%. Checkpoint damage is lower, so health wears down but rarely kills on its own. A blob is tired past 40% of its Stamina, and a known path takes half the time.
+
 **Known limits.** The roll uses the fatigue the blob will have on arrival, so it is decided before the stretch is walked. Opening the Desert with deity points needs `open_biome` and the expedition achievements, which are Leo's (#146).
