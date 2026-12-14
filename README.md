@@ -1,8 +1,11 @@
 # Blob God
 
+[![web-app](https://github.com/software-students-fall2026/final-project-JCDL/actions/workflows/web-app.yml/badge.svg?branch=main)](https://github.com/software-students-fall2026/final-project-JCDL/actions/workflows/web-app.yml)
+[![evolution-engine](https://github.com/software-students-fall2026/final-project-JCDL/actions/workflows/evolution-engine.yml/badge.svg?branch=main)](https://github.com/software-students-fall2026/final-project-JCDL/actions/workflows/evolution-engine.yml)
+
 A god game about a tiny world of slimes. You raise a bloodline of blobs at home in the Meadow, breed them, show them love, and send them on risky expeditions from which they may come back stronger, come back with a mate, or not come back at all. Each generation is a little different from the last.
 
-This repository is the class version: a small, playable slice of the game. It is being rebuilt from an earlier prototype, so the application code is not here yet. The plan and rules live in [docs/](docs/README.md).
+This repository is the class version: a small, playable slice of the game. The plan and rules live in [docs/](docs/README.md).
 
 ## Team
 
@@ -18,6 +21,10 @@ This repository is the class version: a small, playable slice of the game. It is
 | Web app | `web-app/` | Flask site. Shows a player their world and takes their actions. |
 | Evolution engine | `evolution-engine/` | Python worker. Moves each world forward in time: ageing, breeding and expeditions. |
 | Database | none (official `mongo` image) | Stores the worlds. The two services only communicate through it. |
+
+## Automated checks
+
+Each service has its own GitHub Actions workflow: [web-app.yml](.github/workflows/web-app.yml) and [evolution-engine.yml](.github/workflows/evolution-engine.yml). Both run on every push and pull request to `main`. They check the code with black and pylint, run the tests, which must cover at least 80% of the code, and build the Docker image. The badges at the top show the latest result on `main`.
 
 ## Documentation
 
