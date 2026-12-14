@@ -5,7 +5,7 @@
 
 A god game about a tiny world of slimes. You raise a bloodline of blobs at home in the Meadow, breed them, show them love, and send them on risky expeditions from which they may come back stronger, come back with a mate, or not come back at all. Each generation is a little different from the last.
 
-This repository is the class version: a small, playable slice of the game. The plan and rules live in [docs/](docs/README.md).
+This repository is the class version: a small, playable slice of the game. It is being rebuilt from an earlier prototype, so the application code is not here yet. The plan and rules live in [docs/](docs/README.md).
 
 ## Team
 
