@@ -41,3 +41,15 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build the image
         run: docker build -t blob-god-web-app ./web-app
+      - name: Push the image to Docker Hub
+        # Only after a merge to main. A pull request never publishes.
+        if: github.event_name == 'push'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          IMAGE="$DOCKERHUB_USERNAME/blob-god-web-app"
+          echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          docker tag blob-god-web-app "$IMAGE:latest"
+          docker tag blob-god-web-app "$IMAGE:$GITHUB_SHA"
+          docker push --all-tags "$IMAGE"
