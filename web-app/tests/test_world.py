@@ -249,7 +249,7 @@ def test_love_refill_uses_the_engines_pace(app, db):
     """Love refill uses the engines pace."""
     with app.app_context():
         world = {"love_pool": 2, "love_cap": 5}
-        assert love_refill(world) == {"per_minute": 0.02, "seconds_to_full": 8640}
+        assert love_refill(world) == {"per_minute": 0.0208, "seconds_to_full": 8640}
         db.config.insert_one(
             {"_id": "config", "love": {"refill_per_hour": 12}, "time": {"speed": 300}}
         )
@@ -268,4 +268,4 @@ def test_love_bar_opens_the_refill_pop_up(client, db, signup):
     page = client.get("/").data
     assert b'data-open="love-info"' in page and b'id="love-info"' in page
     # An empty pool of the default 5 fills in 4 hours at the default pace.
-    assert b'"refill": {"per_minute": 0.02, "seconds_to_full": 14400}' in page
+    assert b'"refill": {"per_minute": 0.0208, "seconds_to_full": 14400}' in page

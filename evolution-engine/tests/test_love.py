@@ -584,6 +584,13 @@ def _love_news(db, world_id):
     ]
 
 
+def test_the_whole_first_pool_makes_a_founder_liked_for_good(db):
+    """A new player who gives one founder all 5 love sees it stay Liked."""
+    world_id, founder, _ = _play_a_gift(db, 5)
+    assert _love(db, founder) == (pytest.approx(4.95), "liked")
+    assert _love_news(db, world_id) == [("love_level_changed", [founder], "liked")]
+
+
 def test_a_gift_to_a_founder_in_the_real_loop(db):
     """A world the engine made takes a gift, then refills and fades.
 
@@ -604,13 +611,12 @@ def test_a_gift_to_a_founder_in_the_real_loop(db):
 def test_a_gift_that_only_just_reaches_a_level_fades_back_in_the_same_wake_up(db):
     """Fresh love moves a blob up and fading moves it back down, each with news.
 
-    A gift of exactly 5, the whole starting pool, makes a Stranger Liked. The
-    step that follows in the same wake-up fades it under 5, so it is a
-    Stranger again.
+    A gift of exactly 4 makes a Stranger Liked. The step that follows in the
+    same wake-up fades it under 4, so it is a Stranger again.
     """
-    world_id, founder, _ = _play_a_gift(db, 5)
-    assert _pool(db, world_id) == pytest.approx(1.25)
-    assert _love(db, founder) == (pytest.approx(4.95), "stranger")
+    world_id, founder, _ = _play_a_gift(db, 4)
+    assert _pool(db, world_id) == pytest.approx(2.25)
+    assert _love(db, founder) == (pytest.approx(3.95), "stranger")
     assert _love_news(db, world_id) == [
         ("love_level_changed", [founder], "liked"),
         ("love_level_changed", [founder], "stranger"),
