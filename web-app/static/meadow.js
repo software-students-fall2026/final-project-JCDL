@@ -17,7 +17,8 @@
 const data = JSON.parse(document.getElementById('meadow-data').textContent);
 const loveChip = document.querySelector('[data-love-chip]');
 const POLL_MS = 1000;
-const GIVE_UP_AFTER = 30; // polls; the engine wakes every few seconds
+const GIVE_UP_AFTER = 30; // fast polls; the engine wakes every few seconds
+const SLOW_POLLS = 60;    // then one poll a refresh, for a slow engine, before giving up
 
 // `pool` is only ever the engine's number. While taps are on their way, the page
 // counts the pool itself: each tap takes its love off at once, and the number only
@@ -26,15 +27,29 @@ const GIVE_UP_AFTER = 30; // polls; the engine wakes every few seconds
 // one for a blob that has died or left home, and then the pool shows too little until
 // every tap is done or rejected. At that point the pool shown is the engine's number
 // again, which the server rounds down, so it never shows love that cannot be spent.
+//
+// Sometimes the page cannot know what became of a tap: the server never answered the
+// tap itself, though it may have taken it, or the engine still had not handled it
+// after about five minutes of asking, so the page gave up on it. The
+// number then keeps going only down until a fresh read of the engine's pool comes in
+// a refresh later, so the engine has had time to handle that tap.
 let pool = data.love_pool;
 let poolAt = Date.now(); // when pool was last read, for the refill estimate
 let inFlight = 0;        // love tapped but not yet done or rejected by the engine
 let shown = pool;
+let unsureUntil = 0;     // until then, a tap of unknown fate keeps the number from rising
 const REFRESH_MS = 5000;
 
 function shownPool() {
-  shown = inFlight > 0 ? Math.max(0, Math.min(shown, pool)) : pool;
+  const holding = inFlight > 0 || Date.now() < unsureUntil;
+  shown = holding ? Math.max(0, Math.min(shown, pool)) : pool;
   return shown;
+}
+
+// A tap whose fate is unknown: hold the number down, then read the pool again.
+function lostTrack() {
+  unsureUntil = Date.now() + REFRESH_MS;
+  setTimeout(refresh, REFRESH_MS + 50);
 }
 
 function showPool() {
@@ -63,19 +78,21 @@ function float(element, text, kind) {
 }
 
 async function follow(actionId, blob, element) {
+  let settled = false;
   try {
-    await waitFor(actionId, blob, element);
+    settled = await waitFor(actionId, blob, element);
   } finally {
     // Done, rejected or given up on: this love is no longer on its way. A rejected
     // tap needs nothing else, because its love was never taken from `pool`.
+    if (!settled) lostTrack();
     inFlight -= data.per_tap;
     showPool();
   }
 }
 
 async function waitFor(actionId, blob, element) {
-  for (let i = 0; i < GIVE_UP_AFTER; i += 1) {
-    await new Promise((done) => setTimeout(done, POLL_MS));
+  for (let i = 0; i < GIVE_UP_AFTER + SLOW_POLLS; i += 1) {
+    await new Promise((done) => setTimeout(done, i < GIVE_UP_AFTER ? POLL_MS : REFRESH_MS));
     let answer;
     try {
       const response = await fetch('/actions/' + actionId, { headers: { Accept: 'application/json' } });
@@ -92,13 +109,14 @@ async function waitFor(actionId, blob, element) {
         card.love_level = answer.love_level;
         window.BlobCard.update(card);
       }
-      return;
+      return true;
     }
     if (answer.status === 'rejected') {
       float(element, answer.reason || 'The love did not reach it', 'note');
-      return;
+      return true;
     }
   }
+  return false; // given up on: the engine may still handle it
 }
 
 async function giveLove(blob, element) {
@@ -116,6 +134,7 @@ async function giveLove(blob, element) {
     const { action_id: actionId } = await response.json();
     follow(actionId, blob, element);
   } catch (error) {
+    lostTrack(); // the server may have taken the tap even though no answer came back
     inFlight -= data.per_tap;
     showPool();
     float(element, 'Could not reach the Meadow', 'note');
