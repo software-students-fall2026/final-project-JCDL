@@ -5,6 +5,10 @@
 a rank, a generation number), or once per world when it names none. The
 points it pays come from `config.deity.achievements` and are kept on the
 entry, so later tuning does not change the past.
+
+A payment in the config is a number, or it can depend on the item: a list
+pays by the number at the end of the item (`whispering_woods:2` takes the
+second entry), and a mapping pays by the item itself (a rank).
 """
 
 from engine.actions import NOT_UNDERSTOOD, Rejected
@@ -13,6 +17,23 @@ from engine.registry import action_handler
 
 ALREADY_OPEN = "That biome is already open."
 TOO_FEW_POINTS = "There are not enough deity points for that."
+
+
+def payment(config, key, item=None):
+    """The deity points achievement `key` pays for `item`, from `config`.
+
+    A number pays the same for every item. A list pays by the item's number
+    after its last colon, counted from 1, and its last entry pays for any
+    number past its end. A mapping pays by the item, and 0 for an item it
+    does not name.
+    """
+    pays = config["deity"]["achievements"][key]
+    if isinstance(pays, list):
+        number = int(str(item).rsplit(":", 1)[-1])
+        return pays[min(number, len(pays)) - 1]
+    if isinstance(pays, dict):
+        return pays.get(item, 0)
+    return pays
 
 
 def award(ctx, key, item=None, points=None):
@@ -27,7 +48,7 @@ def award(ctx, key, item=None, points=None):
     news comes after it.
     """
     if points is None:
-        points = ctx.config["deity"]["achievements"][key]
+        points = payment(ctx.config, key, item)
     entry = {"key": key, "item": item, "points": points, "earned_at": ctx.now}
     found = ctx.db.worlds.update_one(
         {

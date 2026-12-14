@@ -47,7 +47,7 @@ def test_an_achievement_pays_its_points_once_per_item(db):
     """The first clear of a checkpoint pays; clearing it again pays nothing."""
     world = _world(db)
     ctx = _ctx(db, world)
-    paid = DEFAULT_CONFIG["deity"]["achievements"]["checkpoint_cleared"]
+    paid = DEFAULT_CONFIG["deity"]["achievements"]["checkpoint_cleared"][0]
     assert achievements.award(ctx, "checkpoint_cleared", f"{WOODS}:1") == paid
     later = _ctx(db, world, NOW + timedelta(hours=1))
     assert achievements.award(later, "checkpoint_cleared", f"{WOODS}:1") == 0
@@ -77,7 +77,35 @@ def test_a_different_item_is_a_new_achievement(db):
         f"{WOODS}:2",
         "experienced",
     ]
-    assert stored["deity_points"] == 1 + 1 + 2
+    assert stored["deity_points"] == 1 + 2 + 1
+
+
+def test_a_list_pays_by_checkpoint_and_a_mapping_by_rank(db):
+    """Deeper checkpoints and higher ranks pay more, as the config lists them."""
+    world = _world(db)
+    ctx = _ctx(db, world)
+    assert achievements.award(ctx, "checkpoint_cleared", f"{DESERT}:3") == 3
+    assert achievements.award(ctx, "rank_reached", "master") == 3
+    assert achievements.award(ctx, "rank_reached", "professional") == 1
+
+
+def test_payment_reads_numbers_lists_and_mappings():
+    """A number pays every item, a list stops at its last entry, a mapping pays 0 if unlisted."""
+    config = {
+        "deity": {
+            "achievements": {
+                "flat": 2,
+                "by_depth": [1, 4],
+                "by_rank": {"veteran": 5},
+            }
+        }
+    }
+    assert achievements.payment(config, "flat", "anything") == 2
+    assert achievements.payment(config, "by_depth", "woods:1") == 1
+    assert achievements.payment(config, "by_depth", "woods:2") == 4
+    assert achievements.payment(config, "by_depth", "woods:7") == 4
+    assert achievements.payment(config, "by_rank", "veteran") == 5
+    assert achievements.payment(config, "by_rank", "rookie") == 0
 
 
 def test_an_achievement_with_no_item_is_earned_once(db):
@@ -103,7 +131,7 @@ def test_award_keeps_the_context_world_up_to_date(db):
     """A later step in the same wake-up sees the new points."""
     world = _world(db, deity_points=4)
     achievements.award(_ctx(db, world), "biome_cleared", WOODS)
-    assert world["deity_points"] == 7
+    assert world["deity_points"] == 6
     assert world["achievements"][0]["key"] == "biome_cleared"
 
 
@@ -111,7 +139,7 @@ def test_an_achievement_in_another_world_does_not_count(db):
     """Each world earns its own achievements."""
     first, second = _world(db), _world(db)
     achievements.award(_ctx(db, first), "rank_reached", "experienced")
-    assert achievements.award(_ctx(db, second), "rank_reached", "experienced") == 2
+    assert achievements.award(_ctx(db, second), "rank_reached", "experienced") == 1
 
 
 # Opening a biome

@@ -587,14 +587,14 @@ def _love_news(db, world_id):
 def test_a_gift_to_a_founder_in_the_real_loop(db):
     """A world the engine made takes a gift, then refills and fades.
 
-    The pool starts full at 100: the gift takes 30 and the hour gives 10
-    back. The founder gets 30 and the hour fades 2.
+    The pool starts full at 5: the gift takes 3 and the hour gives 1.25
+    back. The founder gets 3 and the hour fades 0.05, still short of Liked.
     """
-    world_id, founder, gift_id = _play_a_gift(db, 30)
+    world_id, founder, gift_id = _play_a_gift(db, 3)
     assert db.actions.find_one({"_id": gift_id})["status"] == "done"
-    assert _pool(db, world_id) == pytest.approx(80)
-    assert _love(db, founder) == (pytest.approx(28), "liked")
-    assert _love_news(db, world_id) == [("love_level_changed", [founder], "liked")]
+    assert _pool(db, world_id) == pytest.approx(3.25)
+    assert _love(db, founder) == (pytest.approx(2.95), "stranger")
+    assert not _love_news(db, world_id)
     others = db.blobs.find({"world_id": world_id, "_id": {"$ne": founder}})
     assert [(blob["love"], blob["love_level"]) for blob in others] == [
         (0, "stranger")
@@ -604,11 +604,13 @@ def test_a_gift_to_a_founder_in_the_real_loop(db):
 def test_a_gift_that_only_just_reaches_a_level_fades_back_in_the_same_wake_up(db):
     """Fresh love moves a blob up and fading moves it back down, each with news.
 
-    A gift of exactly 20 makes a Stranger Liked. The step that follows in the
-    same wake-up fades it under 20, so it is a Stranger again.
+    A gift of exactly 5, the whole starting pool, makes a Stranger Liked. The
+    step that follows in the same wake-up fades it under 5, so it is a
+    Stranger again.
     """
-    world_id, founder, _ = _play_a_gift(db, 20)
-    assert _love(db, founder) == (pytest.approx(18), "stranger")
+    world_id, founder, _ = _play_a_gift(db, 5)
+    assert _pool(db, world_id) == pytest.approx(1.25)
+    assert _love(db, founder) == (pytest.approx(4.95), "stranger")
     assert _love_news(db, world_id) == [
         ("love_level_changed", [founder], "liked"),
         ("love_level_changed", [founder], "stranger"),

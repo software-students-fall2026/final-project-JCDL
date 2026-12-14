@@ -42,7 +42,9 @@ _SCALED = {
     "m_cost": ("deity.costs.expand_meadow.first", 1),
     "m_coststep": ("deity.costs.expand_meadow.step", 1),
     "m_biome": ("deity.costs.open_biome", 1),
-    "m_cp": ("deity.achievements.checkpoint_cleared", 1),
+    "m_cp1": ("deity.achievements.checkpoint_cleared.0", 1),
+    "m_cp2": ("deity.achievements.checkpoint_cleared.1", 1),
+    "m_cp3": ("deity.achievements.checkpoint_cleared.2", 1),
     "m_bio": ("deity.achievements.biome_cleared", 1),
 }
 
@@ -94,7 +96,10 @@ def _put(config, path, value):
     *parts, last = path.split(".")
     for part in parts:
         config = config[int(part)] if isinstance(config, list) else config[part]
-    config[last] = value
+    if isinstance(config, list):
+        config[int(last)] = value
+    else:
+        config[last] = value
 
 
 def _checkpoint(letter, number):

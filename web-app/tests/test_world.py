@@ -248,13 +248,13 @@ def test_room_chip_opens_the_list_of_every_blob(client, db, signup):
 def test_love_refill_uses_the_engines_pace(app, db):
     """Love refill uses the engines pace."""
     with app.app_context():
-        world = {"love_pool": 40, "love_cap": 100}
-        assert love_refill(world) == {"per_minute": 0.17, "seconds_to_full": 21600}
+        world = {"love_pool": 2, "love_cap": 5}
+        assert love_refill(world) == {"per_minute": 0.02, "seconds_to_full": 8640}
         db.config.insert_one(
             {"_id": "config", "love": {"refill_per_hour": 12}, "time": {"speed": 300}}
         )
-        assert love_refill(world) == {"per_minute": 60.0, "seconds_to_full": 60}
-        assert love_refill({"love_pool": 100, "love_cap": 100})["seconds_to_full"] == 0
+        assert love_refill(world) == {"per_minute": 60.0, "seconds_to_full": 3}
+        assert love_refill({"love_pool": 5, "love_cap": 5})["seconds_to_full"] == 0
         db.config.update_one({}, {"$set": {"love.refill_per_hour": 0}})
         assert love_refill(world) == {"per_minute": 0.0, "seconds_to_full": None}
 
@@ -264,9 +264,8 @@ def test_love_bar_opens_the_refill_pop_up(client, db, signup):
     signup()
     user = db.users.find_one({"username": "godzilla"})
     world_id = make_world(db, user["_id"])
-    db.worlds.update_one(
-        {"_id": world_id}, {"$set": {"love_pool": 50, "love_cap": 100}}
-    )
+    db.worlds.update_one({"_id": world_id}, {"$set": {"love_pool": 0, "love_cap": 5}})
     page = client.get("/").data
     assert b'data-open="love-info"' in page and b'id="love-info"' in page
-    assert b'"refill": {"per_minute": 0.17, "seconds_to_full": 18000}' in page
+    # An empty pool of the default 5 fills in 4 hours at the default pace.
+    assert b'"refill": {"per_minute": 0.02, "seconds_to_full": 14400}' in page

@@ -235,7 +235,12 @@ def test_a_family_that_never_gets_there_is_told_so():
 
 def test_meadow_room_and_cost_grow_with_each_expansion():
     rows = world_steps.meadow_rows(DEFAULTS, 3)
-    assert rows == [(0, 8, 0), (1, 10, 3), (2, 13, 8), (3, 17, 15)]
+    assert rows == [(0, 8, 0), (1, 10, 2), (2, 13, 6), (3, 17, 12)]
+
+
+def test_rewards_count_each_checkpoint_at_its_own_pay():
+    first = steps.view("rewards", "w", DEFAULTS)["means"][0]
+    assert "earns 8 points: 1, 2, 3 for its three checkpoints and 2" in first
 
 
 def test_rewards_say_when_the_woods_do_not_pay_for_the_desert():
