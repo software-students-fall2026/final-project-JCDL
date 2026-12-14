@@ -35,8 +35,21 @@ jobs:
 
   build:
     name: Build the image
+    needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: Build the image
         run: docker build -t blob-god-evolution-engine ./evolution-engine
+      - name: Push the image to Docker Hub
+        # Only after a merge to main. A pull request never publishes.
+        if: github.event_name == 'push'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          IMAGE="$DOCKERHUB_USERNAME/blob-god-evolution-engine"
+          echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          docker tag blob-god-evolution-engine "$IMAGE:latest"
+          docker tag blob-god-evolution-engine "$IMAGE:$GITHUB_SHA"
+          docker push --all-tags "$IMAGE"
