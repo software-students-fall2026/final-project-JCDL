@@ -179,6 +179,7 @@ let shownId = null;
 let everyone = {};
 let tab = 'now';
 let view = 'card';
+const belovedWords = {}; // blob id to the last words about making it Beloved
 
 function build() {
   dialog = el('dialog', 'popup blob-card');
@@ -206,6 +207,22 @@ function draw(card) {
   relButton.appendChild(el('span', '', 'Relationships'));
   relButton.addEventListener('click', () => { view = 'rel'; draw(card); });
   who.append(name, el('div', 'card-sub', sub), el('div', 'card-line', whereabouts(card)), relButton);
+  // A Loved blob at home can be made Beloved with deity points (game spec, section 11).
+  if (card.love_level === 'loved' && card.location === 'home' && window.Deity) {
+    const id = shownId;
+    const word = el('span', 'deity-word');
+    word.setAttribute('role', 'status');
+    // The card redraws every few seconds, so the engine's answer is kept per blob.
+    if (belovedWords[id]) { word.textContent = belovedWords[id][0]; word.dataset.kind = belovedWords[id][1]; }
+    const beloved = el('button', 'rel-open beloved-open', 'Make Beloved');
+    beloved.type = 'button';
+    beloved.addEventListener('click', () => window.Deity.makeBeloved(id, (text, kind) => {
+      belovedWords[id] = [text, kind];
+      word.textContent = text;
+      word.dataset.kind = kind;
+    }));
+    who.append(beloved, word);
+  }
   top.append(picture, who);
 
   const tabs = el('div', 'card-tabs');
