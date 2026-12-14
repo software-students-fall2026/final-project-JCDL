@@ -32,12 +32,57 @@ Start with [docs/README.md](docs/README.md), which explains what each document i
 
 People and AI agents working on this repository follow [CLAUDE.md](CLAUDE.md) and [instructions-agentic.md](instructions-agentic.md).
 
+## Run the game
+
+You need [Git](https://git-scm.com/downloads) and [Docker Desktop](https://www.docker.com/products/docker-desktop/), open and running. The steps are the same on macOS, Windows and Linux. On Windows, use PowerShell or Git Bash.
+
+1. Get the code:
+
+   ```bash
+   git clone https://github.com/software-students-fall2026/final-project-JCDL.git
+   cd final-project-JCDL
+   ```
+
+2. Create your settings file:
+
+   ```bash
+   cp env.example .env
+   ```
+
+   Open `.env` and replace `change-me` after `SECRET_KEY=` with a long random value of your own. The other settings can stay as they are.
+
+3. Start all three services. The first time takes a few minutes:
+
+   ```bash
+   docker compose up --build
+   ```
+
+4. Open <http://localhost:5001> and sign up. The engine makes your world a few seconds later.
+
+Press `Ctrl+C` to stop. Your worlds are kept for next time. To delete them and start fresh, run `docker compose down -v`.
+
+If MongoDB does not start because port 27017 is already in use, another MongoDB is running on your computer. Stop it and try again.
+
+### Settings
+
+They live in `.env`, which is never committed. [env.example](env.example) is the copy with example values.
+
+| Setting | What it is |
+|---|---|
+| `SECRET_KEY` | Signs the login sessions. Required. Use a long random value and keep it private. |
+| `MONGO_DBNAME` | The name of the database. |
+| `TICK_SECONDS` | How many seconds the engine waits between updates of the worlds. |
+| `MONGO_URI` | Where MongoDB is, when you run a service without Docker. Docker Compose ignores it. |
+
+### Starter data
+
+There is none to import. The engine stores the game's default numbers the first time it runs, and every new world starts with four blobs.
+
 ## Development setup
 
-Requirements: Docker Desktop (open and running), Python 3.12, pipenv.
+To work on the code you also need Python 3.12 and [pipenv](https://pipenv.pypa.io/). Create `.env` as above, then start only the database and install both services:
 
 ```bash
-cp env.example .env
 docker compose up -d mongodb
 
 cd web-app
@@ -46,6 +91,18 @@ cd ../evolution-engine
 pipenv sync --dev
 ```
 
-Run tests inside either folder with `pipenv run pytest`. Before pushing, run `pipenv run black .` in the folder you changed.
+Run the two services without Docker, each in its own terminal, starting from the repository root:
 
-Instructions for running the app will be added here once the first version is built.
+```bash
+cd evolution-engine
+pipenv run python -m engine
+```
+
+```bash
+cd web-app
+pipenv run flask --app app run --port 5001
+```
+
+Then open <http://localhost:5001>. Only one engine may run at a time, so stop the Docker version first.
+
+Run tests inside either folder with `pipenv run pytest`. Before pushing, run `pipenv run black .` in the folder you changed.
