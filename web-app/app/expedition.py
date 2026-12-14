@@ -128,8 +128,8 @@ def stretch_seconds(blob, stretch, known, config):
     return max(0.0, seconds) / speed
 
 
-def about_seconds(blob, biome, first, last, config, known=None):
-    """About how long the stretches to checkpoints `first` to `last` take.
+def about_seconds(blob, biome, numbers, config, known=None):
+    """About how long the stretches to the checkpoints in `numbers` take.
 
     `known` forces every stretch to count as known or not. Left out, each
     stretch is known when the blob has reached its checkpoint before. The way
@@ -138,7 +138,7 @@ def about_seconds(blob, biome, first, last, config, known=None):
     stretches = checkpoints_of(config[0], biome)
     visits = visits_of(blob, biome)
     total = 0.0
-    for number in range(first, last + 1):
+    for number in numbers:
         if number > len(stretches):
             return None
         is_known = visits[number - 1] > 0 if known is None else known
@@ -324,7 +324,9 @@ def destinations(blob, biome, config):
             {
                 "checkpoint": number,
                 "allowed": number == 1 or visits[number - 2] > 0,
-                "about_seconds": about_seconds(blob, biome, 1, number, config),
+                "about_seconds": about_seconds(
+                    blob, biome, range(1, number + 1), config
+                ),
                 "visits": visits[number - 1],
                 "check": stats_check(blob, stretch, low_at),
             }
@@ -346,13 +348,13 @@ def onward(blob, config):
     answer = {
         "biome": biome,
         "checkpoint": here,
-        "home_seconds": about_seconds(blob, biome, 1, here, config, known=True),
+        "home_seconds": about_seconds(blob, biome, range(1, here + 1), config, True),
         "next": None,
     }
     if here < len(stretches):
         answer["next"] = {
             "checkpoint": here + 1,
-            "about_seconds": about_seconds(blob, biome, here + 1, here + 1, config),
+            "about_seconds": about_seconds(blob, biome, [here + 1], config),
             "check": stats_check(blob, stretches[here], low_at),
         }
     return answer

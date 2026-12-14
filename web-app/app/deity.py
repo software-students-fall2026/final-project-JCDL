@@ -205,9 +205,7 @@ def generation_track(pays, earned):
         nodes.append(
             {
                 "label": f"Generation {number}",
-                "pays": pays.get(
-                    "new_generation_fifth" if fifth else "new_generation"
-                ),
+                "pays": pays.get("new_generation_fifth" if fifth else "new_generation"),
                 "earned": number in numbers,
             }
         )
@@ -273,7 +271,11 @@ def tree(world, deity):
         {
             "title": "Firsts",
             "nodes": [
-                {"label": words, "pays": pay_for(pays.get(key)), "earned": key in earned}
+                {
+                    "label": words,
+                    "pays": pay_for(pays.get(key)),
+                    "earned": key in earned,
+                }
                 for key, words in FIRSTS
             ],
         }
