@@ -256,6 +256,18 @@ def test_make_beloved_without_enough_points_leaves_the_blob_loved(db):
     assert db.events.count_documents({}) == 0
 
 
+def test_a_purchase_tuned_to_cost_nothing_still_goes_through(db):
+    """A free Make Beloved in a world with no points is not refused."""
+    world = _world(db)
+    blob = _blob(db, world)
+    ctx = _ctx(db, world, "make_beloved", blob_id=blob["_id"])
+    ctx.config["deity"]["costs"]["make_beloved"] = 0
+    ctx.config["deity"]["achievements"]["first_beloved"] = 0
+    purchases.make_beloved(ctx)
+    assert db.blobs.find_one({"_id": blob["_id"]})["love_level"] == "beloved"
+    assert _stored(db, world)["deity_points"] == 0
+
+
 def test_make_beloved_never_finds_a_blob_of_another_world(db):
     """A missing blob id, or a blob of another world, is not found."""
     world, other = _world(db, deity_points=20), _world(db)

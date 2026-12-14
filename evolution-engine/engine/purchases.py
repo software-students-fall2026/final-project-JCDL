@@ -58,7 +58,8 @@ def spend(ctx, cost, gains=None):
         {"_id": ctx.world["_id"], "deity_points": {"$gte": cost}},
         {"$inc": changes},
     )
-    if found.modified_count == 0:
+    # matched, not modified: a purchase tuned to cost 0 changes nothing.
+    if found.matched_count == 0:
         raise Rejected(TOO_FEW_POINTS)
     for key, amount in changes.items():
         ctx.world[key] = ctx.world.get(key, 0) + amount
