@@ -714,3 +714,20 @@ This replaces three parts of the #45 entry above ("Making friends at home"): the
 - An existing database keeps its stored config. Its `befriend_chance_per_hour` and `pairing_bonus` stay in the document unused, and the new keys come from the defaults. A rate someone tuned under the old key is ignored.
 - A crash between the two writes of a step can lose a `befriended` or `friendship_grew` event, and undoes that step's fade for the pair, because the repair keeps the higher side.
 - Strength has no upper limit.
+
+## 2026-12-14: Expedition rolls happen when a blob sets off, and a blob can be sent past known checkpoints (Julian)
+
+**Decided.**
+- **The roll is made in secret when the blob sets off towards a checkpoint,** not when it arrives. A blob the roll dooms dies at a random moment on the way. The engine keeps the roll and the time of death in `expeditions.rolled` and `expeditions.doomed_at`, and the browser never receives them.
+- **The player picks the checkpoint to go to.** A blob may be sent to checkpoint N only if it has reached checkpoint N−1 before. It passes the earlier checkpoints without stopping or being asked, but faces each one as usual: a roll, damage and gains. Gains still matter there, because a blob can still be below a checkpoint's recommended stats.
+- **Every checkpoint reached adds a `checkpoint_reached` event,** so the news shows each result.
+- **Before sending, a pop-up compares the blob's stats with the checkpoint's recommended ones,** each stat coloured green, gold or red. This replaces colouring the checkpoints on the map, which read as "visited or not". `readiness.ready_at` is dropped: green always means the stat meets the level.
+- **A blob's card shows its stats with the gains of its trip so far** (green arrows and amounts) until it is home, and the map button shows how many blobs are waiting, exploring and coming home, hiding any 0. Both are worked out by the web app from stored data.
+
+**Problem.** A blob could only die the moment it reached a checkpoint, which felt staged. Repeated trips to checkpoint 1 were the only way to reach deeper checkpoints again. The coloured checkpoints were confusing.
+
+**Options.** Roll on arrival (as before), or roll on departure. Always start at checkpoint 1, or let a blob go straight to a checkpoint it has earned. Colour the checkpoints, or compare stats in a pop-up.
+
+**Why.** Dying anywhere on the way is more believable. Skipping the stops saves the player clicks on checkpoints the blob already knows. The pop-up shows which stats fall short, not just that something does.
+
+**Known limits.** The roll uses the fatigue the blob will have on arrival, so it is decided before the stretch is walked. Opening the Desert with deity points needs `open_biome` and the expedition achievements, which are Leo's (#146).
