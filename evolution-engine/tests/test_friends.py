@@ -910,6 +910,7 @@ def test_founders_grow_through_every_tier_and_death_ends_every_friendship(db):
     stored = {
         "time": {"speed": HOUR, "away_cap_seconds": 30 * 24 * HOUR},
         "friends": {"meet_chance_per_hour": 1},
+        "breeding": {"pair_chance_per_hour": 0},
     }
     db.config.insert_one({"_id": "config", **stored})
     user_id = db.users.insert_one({"last_seen_at": NOW}).inserted_id

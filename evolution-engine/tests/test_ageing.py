@@ -647,6 +647,7 @@ def test_founders_live_their_whole_lives_and_the_world_ends(db):
             "_id": "config",
             "time": {"speed": 3600, "away_cap_seconds": 30 * 24 * 3600},
             "friends": {"meet_chance_per_hour": 0},
+            "breeding": {"pair_chance_per_hour": 0},
         }
     )
     action = {"_id": ObjectId(), "user_id": user_id, "type": "create_world"}
