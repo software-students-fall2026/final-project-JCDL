@@ -5,7 +5,7 @@ import re
 
 from bson import ObjectId
 
-from app.world import LOVE_PER_TAP, blob_cards
+from app.world import LOVE_PER_TAP, blob_cards, spendable
 from tests.test_world import make_world
 
 
@@ -223,3 +223,23 @@ def test_meadow_page_sends_friends_and_the_relationships_button(client, db, sign
     cards = meadow_data(client.get("/").data)["cards"]
     assert cards[str(pip["_id"])]["friends"] == {str(mo["_id"]): "friends"}
     assert cards[str(mo["_id"])]["friends"] == {}
+
+
+def test_pool_shows_only_love_that_can_be_spent(client, db, signup):
+    """A pool of 4.6 shows as 4 everywhere, so the page never offers a tap the engine refuses."""
+    world_id, blob = own_world(db, signup)
+    db.worlds.update_one({"_id": world_id}, {"$set": {"love_pool": 4.6}})
+    assert meadow_data(client.get("/").data)["love_pool"] == 4
+    assert client.get("/meadow/state").get_json()["world"]["love_pool"] == 4
+
+    action_id = client.post(f"/blobs/{blob['_id']}/love").get_json()["action_id"]
+    db.actions.update_one({"_id": ObjectId(action_id)}, {"$set": {"status": "done"}})
+    db.worlds.update_one({"_id": world_id}, {"$set": {"love_pool": 39.9}})
+    assert client.get(f"/actions/{action_id}").get_json()["love_pool"] == 39
+
+
+def test_spendable_rounds_down_and_treats_missing_as_zero():
+    """Whole numbers stay, fractions round down, and a missing pool is empty."""
+    assert spendable(5) == 5
+    assert spendable(4.999) == 4
+    assert spendable(None) == 0

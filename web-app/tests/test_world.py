@@ -192,7 +192,7 @@ def test_meadow_corners_show_the_worlds_numbers(client, db, signup):
     )
     db.blobs.update_one({"name": "Zed"}, {"$set": {"location": "quest"}})
     page = client.get("/").data.decode()
-    assert "Love pool: 8 of 20" in page
+    assert "Love pool: 7 of 20" in page  # 7.6 rounds down: only 7 can be spent
     assert "width: 38%" in page
     assert "Meadow room: 4 of 6" in page  # the blob away still has its place
     assert "3 deity points" in page
