@@ -14,6 +14,8 @@ from app.db import (
     request_love,
     request_world,
 )
+from app.deity import shop
+from app.expedition import trips_by_blob
 from app.news import new_count
 
 bp = Blueprint("world", __name__)
@@ -35,6 +37,7 @@ BLOB_FIELDS = {
     "love_level": 1,
     "mutations": 1,
     "friends": 1,
+    "checkpoint_visits": 1,
 }
 
 # Love one tap gives. 1, so a blob cannot be filled in a few taps: the
@@ -77,8 +80,9 @@ def home():
         world=meadow_hud(world, blobs),
         blobs=blobs,
         stage_blobs=stage_blobs(blobs),
-        cards=blob_cards(blobs, most_love()),
+        cards=blob_cards(blobs, most_love(), trips_by_blob(world["_id"])),
         refill=love_refill(world),
+        shop=shop(world),
         love_per_tap=LOVE_PER_TAP,
         news_new=new_count(g.user, world),
         waiting=False,
@@ -144,9 +148,10 @@ def meadow_state():
     return jsonify(
         {
             "world": meadow_hud(world, blobs),
-            "cards": blob_cards(blobs, most_love()),
+            "cards": blob_cards(blobs, most_love(), trips_by_blob(world["_id"])),
             "home": [blob["id"] for blob in stage_blobs(blobs)],
             "refill": love_refill(world),
+            "shop": shop(world),
             "news_new": new_count(g.user, world),
         }
     )
@@ -166,12 +171,15 @@ def most_love():
     return (config.get("love") or {}).get("most_per_blob") or DEFAULT_MOST_LOVE
 
 
-def blob_cards(blobs, love_max):
+def blob_cards(blobs, love_max, trips=None):
     """What each blob's stats card shows, keyed by the blob's id.
 
     Only fields the player may see: never `hidden`, and hidden stat keys are
-    taken out of `mutations` (data contract section 5).
+    taken out of `mutations` (data contract section 5). `trips` is each away
+    blob's running trip, as `expedition.trips_by_blob` makes them; a blob at
+    home has none.
     """
+    trips = trips or {}
     names = {blob["_id"]: blob.get("name") for blob in blobs}
     parent_ids = {pid for blob in blobs for pid in blob.get("parents") or []}
     missing = list(parent_ids - names.keys())
@@ -193,6 +201,8 @@ def blob_cards(blobs, love_max):
             "love_max": love_max,
             "love_level": blob.get("love_level") or "stranger",
             "location": blob.get("location"),
+            "trip": trips.get(str(blob["_id"])),
+            "visits": blob.get("checkpoint_visits") or {},
             "friends": friend_tiers(blob),
             "mutations": [
                 key for key in blob.get("mutations") or [] if key not in HIDDEN_STATS

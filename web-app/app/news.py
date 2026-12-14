@@ -3,6 +3,10 @@
 The engine stores each event as a type, the blobs it is about and a detail (data
 contract, `events`). The web app writes the sentence the player reads. Events after
 `users.news_seen_at` are new, and every event is new while that is null.
+
+The pop-up sorts the news into five groups. An expedition shows one line, its
+latest, however many checkpoints it has passed. A trip that ended in a death
+shows no line of its own: the death is under Births and deaths.
 """
 
 from datetime import datetime, timezone
@@ -23,15 +27,41 @@ SHOWN_TYPES = (
     "friendship_grew",
     "friendship_ended",
     "expedition_left",
+    "checkpoint_reached",
     "expedition_returned",
     "rank_up",
     "evolved_stat_gained",
     "achievement",
     "world_ended",
 )
-# Most new entries one opening shows, and how many older ones fill an empty pop-up.
+# Most new entries one opening shows, how many older ones fill an empty pop-up,
+# and how many "Earlier news" adds.
 MOST_NEW = 100
 EARLIER = 10
+EARLIER_MORE = 30
+
+# The pop-up's groups, in the order it shows them, and the event types of each.
+GROUPS = (
+    ("expeditions", "Expeditions"),
+    ("family", "Births and deaths"),
+    ("friends", "Friendships"),
+    ("growth", "Ranks and stats"),
+    ("deity", "Achievements and deity points"),
+)
+GROUP_OF = {
+    "expedition_left": "expeditions",
+    "checkpoint_reached": "expeditions",
+    "expedition_returned": "expeditions",
+    "born": "family",
+    "died": "family",
+    "world_ended": "family",
+    "befriended": "friends",
+    "friendship_grew": "friends",
+    "friendship_ended": "friends",
+    "rank_up": "growth",
+    "evolved_stat_gained": "growth",
+    "achievement": "deity",
+}
 
 BIOMES = {
     "whispering_woods": "the Whispering Woods",
@@ -123,6 +153,17 @@ def returned(blob, outcome, who):
     return f"{blob} came home from its expedition."
 
 
+def reached(blob, detail, _who):
+    """The checkpoint and its result, stored as `2:breakthrough`."""
+    number, _, result = str(detail or "").partition(":")
+    where = f"checkpoint {number}" if number.isdecimal() else "a checkpoint"
+    if result == "breakthrough":
+        return f"{blob} reached {where} and had a breakthrough."
+    if result == "died":
+        return f"{blob} died at {where}."
+    return f"{blob} reached {where}."
+
+
 ONE_BLOB = {
     "born": born,
     "grew_up": grew_up,
@@ -133,6 +174,7 @@ ONE_BLOB = {
     "expedition_left": lambda blob, biome, _who: (
         f"{blob} set off for {BIOMES.get(biome, words(biome) or 'an expedition')}."
     ),
+    "checkpoint_reached": reached,
     "expedition_returned": returned,
     "rank_up": lambda blob, rank, _who: f"{blob} reached the rank of {title(rank)}.",
     "evolved_stat_gained": lambda blob, stat, _who: (
@@ -165,11 +207,50 @@ def new_filter(world_id, seen_at):
     return query
 
 
-def new_count(user, world):
-    """How many shown events are new for this player, for the badge on News."""
-    return get_db().events.count_documents(
-        new_filter(world["_id"], user.get("news_seen_at"))
+def ended_in_death(event):
+    """Whether an expedition event is the death that ended its trip."""
+    detail = str(event.get("detail") or "")
+    if event.get("type") == "expedition_returned":
+        return detail == "died"
+    return event.get("type") == "checkpoint_reached" and detail.endswith(":died")
+
+
+def one_line_per_trip(events):
+    """Leave out every expedition event but the latest of each trip.
+
+    `events` are newest first, and stay in that order. A trip starts with its
+    `expedition_left`, so going back in time that event closes the trip. A trip
+    whose latest event is the blob's death gets no line at all.
+    """
+    open_trips = set()  # blobs whose trip already has its line, or needs none
+    kept = []
+    for event in events:
+        if GROUP_OF.get(event.get("type")) != "expeditions":
+            kept.append(event)
+            continue
+        blob_id = (event.get("blob_ids") or [None])[0]
+        if blob_id not in open_trips and not ended_in_death(event):
+            kept.append(event)
+        open_trips.add(blob_id)
+        if event.get("type") == "expedition_left":
+            open_trips.discard(blob_id)
+    return kept
+
+
+def fresh_events(user, world):
+    """The lines that are new for this player, newest first."""
+    found = (
+        get_db()
+        .events.find(new_filter(world["_id"], user.get("news_seen_at")))
+        .sort("at", -1)
+        .limit(MOST_NEW)
     )
+    return one_line_per_trip(list(found))
+
+
+def new_count(user, world):
+    """How many lines are new for this player, for the badge on News."""
+    return len(fresh_events(user, world))
 
 
 def picture(blob):
@@ -203,6 +284,7 @@ def items(events, world_id):
         answer.append(
             {
                 "text": sentence(event, names),
+                "group": GROUP_OF.get(event.get("type"), "family"),
                 "at": as_utc(event["at"]).isoformat(),
                 "blobs": [
                     picture(blobs[blob_id]) for blob_id in drawn if blob_id in blobs
@@ -212,36 +294,58 @@ def items(events, world_id):
     return answer
 
 
+def parsed_time(text):
+    """A time the page sent, as an aware UTC time, or a 400."""
+    try:
+        return as_utc(datetime.fromisoformat(str(text)))
+    except ValueError:
+        abort(400)
+
+
+def earlier_events(world_id, before, limit):
+    """Shown events older than `before`, newest first. All of them when it is None."""
+    query = {"world_id": world_id, "type": {"$in": list(SHOWN_TYPES)}}
+    if before is not None:
+        query["at"] = {"$lt": before}
+    found = get_db().events.find(query).sort("at", -1).limit(limit)
+    return one_line_per_trip(list(found))
+
+
 @bp.route("/news")
 @login_required
 def news():
-    """The new events, newest first, and the time to mark as seen.
+    """The new lines, newest first, and the time to mark as seen.
 
-    When nothing is new the pop-up shows the last few older events, so it is never
+    When nothing is new the pop-up shows the last few older lines, so it is never
     empty. `seen_until` is the newest new event's time, not the time now, so an
     event the engine adds while the pop-up opens is still new next time.
     """
     world = active_world(g.user["_id"])
     if world is None:
         abort(404)
-    seen_at = g.user.get("news_seen_at")
-    fresh = list(
-        get_db()
-        .events.find(new_filter(world["_id"], seen_at))
-        .sort("at", -1)
-        .limit(MOST_NEW)
-    )
-    earlier = []
-    if not fresh:
-        older = {"world_id": world["_id"], "type": {"$in": list(SHOWN_TYPES)}}
-        earlier = list(get_db().events.find(older).sort("at", -1).limit(EARLIER))
+    fresh = fresh_events(g.user, world)
+    earlier = [] if fresh else earlier_events(world["_id"], None, EARLIER)
     return jsonify(
         {
+            "groups": [{"key": key, "title": name} for key, name in GROUPS],
             "fresh": items(fresh, world["_id"]),
             "earlier": items(earlier, world["_id"]),
             "seen_until": as_utc(fresh[0]["at"]).isoformat() if fresh else None,
         }
     )
+
+
+@bp.route("/news/earlier")
+@login_required
+def earlier_news():
+    """Older lines, for the "Earlier news" button: those before `?before=`."""
+    world = active_world(g.user["_id"])
+    if world is None:
+        abort(404)
+    before = request.args.get("before")
+    before = parsed_time(before) if before else None
+    older = earlier_events(world["_id"], before, EARLIER_MORE)
+    return jsonify({"earlier": items(older, world["_id"])})
 
 
 @bp.route("/news/seen", methods=("POST",))
@@ -253,11 +357,7 @@ def mark_seen():
     later than now, and `news_seen_at` never moves back.
     """
     body = request.get_json(silent=True) or {}
-    try:
-        until = as_utc(datetime.fromisoformat(str(body.get("until"))))
-    except ValueError:
-        abort(400)
-    until = min(until, now())
+    until = min(parsed_time(body.get("until")), now())
     get_db().users.update_one(
         {
             "_id": g.user["_id"],
