@@ -10,6 +10,7 @@ Blob God is a browser game built by four teammates, each supervising their own a
 
 - Start Claude from the repository root, or from the root of a worktree, so these rules and the project skills load.
 - Talking through ideas needs no issue. Before you build anything, run the `start-task` skill. It checks the open issues, stops if a teammate already has the work, claims the task and shows the plan. Wait for the teammate to approve the plan before writing anything.
+- Before opening a pull request, run the `board-sync` skill. A hook blocks `gh pr create` until every linked issue is assigned and its card is In progress.
 - The rules behind those steps are in `docs/workflow.md`. The map of all the docs is in `docs/README.md`.
 
 ## Single sources of truth

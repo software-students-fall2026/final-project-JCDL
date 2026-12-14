@@ -11,7 +11,7 @@ Every task is a GitHub issue, and every issue is a card on the [Blob God board](
 | Backlog | An idea or a task that cannot start yet. No assignee. | Automatic for new issues. |
 | Ready | Fully described and nothing blocks it. Nobody is on it yet. | Anyone, or their agent. |
 | In progress | Someone has claimed it. | The person claiming, or their agent. |
-| In review | A pull request links it. | Automatic. |
+| In review | A pull request says `Closes` it. | Automatic. `Part of` moves nothing, so those cards stay In progress. |
 | Done | The pull request merged. | Automatic. |
 
 ## Issues
@@ -48,7 +48,7 @@ Each teammate runs `gh auth refresh -s project` once, presses Enter in the termi
 ```bash
 REPO=software-students-fall2026/final-project-JCDL
 PROJECT=PVT_kwDOE64P884BvaAL
-STATUS=PVTSSF_lADOE64P884BvaALzhtaWD4   # Backlog f75ad846, Ready 61e4505c, In progress 47fc9ee4
+STATUS=PVTSSF_lADOE64P884BvaALzhtaWD4   # Backlog f75ad846, Ready 61e4505c, In progress 47fc9ee4, In review df73e18b, Done 98236657
 AREA=PVTSSF_lADOE64P884BvaALzhtaadg     # web-app a062f68a, engine 4fbda798, database f906dbee, devops 0510b3e1, docs 6aaf6108
 
 # Claim issue 12: assign, then set the card's Status and Area
@@ -58,10 +58,12 @@ gh project item-edit --project-id $PROJECT --id $ITEM --field-id $STATUS --singl
 gh project item-edit --project-id $PROJECT --id $ITEM --field-id $AREA --single-select-option-id 6aaf6108
 ```
 
+To move a card in one step: `bash .claude/skills/board-sync/move.sh 12 in-progress`.
+
 ## Branches and pull requests
 
 - Any branch name is fine. Never commit to `main`.
-- An issue does not need a pull request yet, but every pull request names its issues: `Closes #12` for one it finishes, `Part of #12` for one it only advances. `Closes` is what moves the card. Before opening one, go through the open issues and name every issue the work solves, including Backlog ideas nobody claimed.
+- An issue does not need a pull request yet, but every pull request names its issues: `Closes #12` for one it finishes, `Part of #12` for one it only advances. `Closes` is what moves the card. Before opening one, run the `board-sync` skill: it names every issue the work solves, including Backlog ideas nobody claimed, and claims them. A Claude Code hook (`.claude/hooks/pr_board_check.py`) blocks `gh pr create` until every linked issue is assigned and In progress.
 - Prefer several small pull requests to one large one. A reviewer may ask for a split.
 - Keep a branch fresh with `git merge origin/main`. Never rebase and never force-push.
 - A change to `docs/game-spec.md`, `docs/data-contract.md` or `docs/architecture.md` goes in its own pull request with no code, and merges before any code that uses it.
