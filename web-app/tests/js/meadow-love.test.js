@@ -38,11 +38,12 @@ function element(onText, onNote) {
   });
 }
 
-// A world with `pool` love. `lose` drops the answer to every tap; `refuse` makes the
-// server turn every tap down; the engine handles nothing until `stallMs` has passed;
+// A world with `pool` love. `lose` drops the answer to every tap; `refuse` is the
+// status the server turns every tap down with; nothing reaches the server for the
+// first `offlineMs` after a tap is sent; the engine handles nothing until `stallMs` has passed;
 // each read of /meadow/state takes `slowStateMs` to come back. `blob` is the tapped
 // blob's card, and `perMinute` how fast the pool refills.
-function world(t, { pool, lose = false, refuse = false, stallMs = 0, slowStateMs = 0, blob = {}, perMinute = 0 }) {
+function world(t, { pool, lose = false, refuse = 0, offlineMs = 0, stallMs = 0, slowStateMs = 0, blob = {}, perMinute = 0 }) {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
   const game = { pool, actions: [], bar: [], overshot: [], notes: [] };
   const owed = () => PER_TAP * game.actions.filter((a) => a.status === 'pending').length;
@@ -53,10 +54,13 @@ function world(t, { pool, lose = false, refuse = false, stallMs = 0, slowStateMs
     if (shown > Math.floor(game.pool - owed())) game.overshot.push(shown);
   };
   const json = (body) => ({ ok: true, json: async () => body });
+  let offlineUntil = 0;
   const fetch = async (url) => {
+    if (Date.now() < offlineUntil) throw new Error('offline');
     if (url.endsWith('/love')) {
-      if (refuse) return { ok: false, status: 404 };
+      if (refuse) return { ok: false, status: refuse };
       game.actions.push({ status: 'pending' });
+      if (offlineMs) offlineUntil = Date.now() + offlineMs;
       if (lose) throw new Error('the answer was lost');
       return json({ action_id: String(game.actions.length - 1) });
     }
@@ -169,7 +173,7 @@ test('a blob already full of love takes no tap', async (t) => {
 });
 
 test('a tap the server turns down gives its love straight back', async (t) => {
-  const game = world(t, { pool: 50, refuse: true });
+  const game = world(t, { pool: 50, refuse: 404 });
   game.tap();
   await wait(t, 100);
   assert.deepStrictEqual(game.notes, ['Not here any more']);
@@ -189,4 +193,32 @@ test('a lost answer says to try again', async (t) => {
   game.tap();
   await wait(t, 100);
   assert.deepStrictEqual(game.notes, ['No connection. Try again']);
+});
+
+test('a blob whose love has faded a little from full still counts as full', async (t) => {
+  const game = world(t, { pool: 50, blob: { love: 99.97, love_max: 100 } });
+  game.tap();
+  await wait(t, 100);
+  assert.deepStrictEqual(game.notes, ['Already full of love']);
+  assert.strictEqual(game.actions.length, 0);
+});
+
+test('a server error says something went wrong and keeps the love off the bar', async (t) => {
+  const game = world(t, { pool: 50, refuse: 500 });
+  game.tap();
+  await wait(t, 100);
+  assert.deepStrictEqual(game.notes, ['Something went wrong. Try again']);
+  assert.strictEqual(game.bar.at(-1), 45);
+});
+
+test('while the connection is down a lost tap still counts as spent', async (t) => {
+  const game = world(t, { pool: 5, lose: true, offlineMs: 20000 });
+  game.tap(); // the engine takes it, but its answer never comes back
+  await wait(t, 10000);
+  game.tap(); // still offline: the page must not offer the love the first tap spent
+  await wait(t, 100);
+  assert.deepStrictEqual(game.notes, ['No connection. Try again', 'Out of love for now']);
+  await wait(t, 20000);
+  assert.deepStrictEqual(game.overshot, []);
+  assert.strictEqual(game.bar.at(-1), 0);
 });

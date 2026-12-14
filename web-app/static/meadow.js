@@ -31,24 +31,25 @@ const SLOW_POLLS = 60;    // then one poll a refresh, for a slow engine, before 
 // Sometimes the page cannot know what became of a tap: the server never answered the
 // tap itself, though it may have taken it, or the engine still had not handled it
 // after about five minutes of asking, so the page gave up on it. The
-// number then keeps going only down until a fresh read of the engine's pool comes in
-// a refresh later, so the engine has had time to handle that tap.
+// number then keeps going only down until a read of the engine's pool comes in that
+// was asked for at least a refresh later, so the engine has had time to handle that
+// tap. While the connection is down no such read comes, so the number stays down.
 let pool = data.love_pool;
 let poolAt = Date.now(); // when pool was last read, for the refill estimate
 let inFlight = 0;        // love tapped but not yet done or rejected by the engine
 let shown = pool;
-let unsureUntil = 0;     // until then, a tap of unknown fate keeps the number from rising
+let unsureSince = 0;     // when a tap's fate was last lost; 0 once a later read settles it
 const REFRESH_MS = 5000;
 
 function shownPool() {
-  const holding = inFlight > 0 || Date.now() < unsureUntil;
+  const holding = inFlight > 0 || unsureSince > 0;
   shown = holding ? Math.max(0, Math.min(shown, pool)) : pool;
   return shown;
 }
 
 // A tap whose fate is unknown: hold the number down, then read the pool again.
 function lostTrack() {
-  unsureUntil = Date.now() + REFRESH_MS;
+  unsureSince = Date.now();
   setTimeout(refresh, REFRESH_MS + 50);
 }
 
@@ -159,7 +160,8 @@ async function waitFor(actionId, blob, element) {
 
 async function giveLove(blob, element) {
   const card = data.cards[blob.id];
-  if (card && card.love_max && card.love >= card.love_max) {
+  // Love fades all the time, so a full blob holds 99.97, which its card shows as 100.
+  if (card && card.love_max && Math.round(card.love) >= card.love_max) {
     note(element, 'Already full of love');
     return;
   }
@@ -177,12 +179,20 @@ async function giveLove(blob, element) {
   } catch (error) {
     response = null;
   }
-  // The server said no, so it took nothing: the love goes straight back.
-  if (response && !response.redirected && !response.ok) {
+  // The blob is gone, so the server took nothing: the love goes straight back.
+  if (response && !response.redirected && response.status === 404) {
     inFlight -= data.per_tap;
     showPool();
     note(element, NOT_HERE); // a blob that died or left since the page was drawn
     refresh();
+    return;
+  }
+  // Any other error from the server: it may or may not have taken the tap.
+  if (response && !response.redirected && !response.ok) {
+    lostTrack();
+    inFlight -= data.per_tap;
+    showPool();
+    note(element, 'Something went wrong. Try again');
     return;
   }
   // A login that ran out sends the tap to the login page, which takes nothing.
@@ -339,6 +349,8 @@ async function refresh() {
     pool = state.world.love_pool;
     poolAt = Date.now();
   }
+  // A read asked for a refresh after a tap's fate was lost shows that tap's effect.
+  if (unsureSince && askedAt >= unsureSince + REFRESH_MS) unsureSince = 0;
   data.love_cap = state.world.love_cap;
   data.refill = state.refill;
   showPool();
