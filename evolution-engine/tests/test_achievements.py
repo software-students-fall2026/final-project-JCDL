@@ -10,6 +10,7 @@ from engine import achievements
 from engine.actions import NOT_UNDERSTOOD, ActionContext, Rejected
 from engine.config import DEFAULT_CONFIG
 from engine.registry import REGISTRY
+from genes.table import EVOLVED_STATS
 
 NOW = datetime(2026, 12, 14, 12, 0, 0)
 WOODS = "whispering_woods"
@@ -140,6 +141,117 @@ def test_an_achievement_in_another_world_does_not_count(db):
     first, second = _world(db), _world(db)
     achievements.award(_ctx(db, first), "rank_reached", "experienced")
     assert achievements.award(_ctx(db, second), "rank_reached", "experienced") == 1
+
+
+# Births
+
+
+EVERY_EVOLVED = {key: 1 for key in EVOLVED_STATS}
+
+
+def _child(db, world, generation=1, **fields):
+    """A stored living child of the world, as the births code leaves it."""
+    child = {
+        "world_id": world["_id"],
+        "alive": True,
+        "generation": generation,
+        "mutations": [],
+        "evolved": {},
+        **fields,
+    }
+    child["_id"] = db.blobs.insert_one(child).inserted_id
+    return child
+
+
+def _earned(db, world):
+    stored = db.worlds.find_one({"_id": world["_id"]})
+    return {(e["key"], e["item"]): e["points"] for e in stored["achievements"]}
+
+
+def test_the_first_child_of_a_generation_earns_it_once(db):
+    """Two children of generation 1 earn one achievement, and later ones none."""
+    world = _world(db, capacity=8)
+    pays = DEFAULT_CONFIG["deity"]["achievements"]
+    twins = [_child(db, world), _child(db, world)]
+    assert (
+        achievements.award_for_births(_ctx(db, world), twins) == pays["new_generation"]
+    )
+    assert achievements.award_for_births(_ctx(db, world), [_child(db, world)]) == 0
+    assert _earned(db, world) == {("new_generation", 1): pays["new_generation"]}
+
+
+def test_every_fifth_generation_pays_more(db):
+    """Generations 4 and 6 pay the usual points, 5 and 10 the bigger ones."""
+    world = _world(db, capacity=99)
+    pays = DEFAULT_CONFIG["deity"]["achievements"]
+    assert pays["new_generation_fifth"] > pays["new_generation"]
+    for generation in (4, 5, 6, 10):
+        child = _child(db, world, generation)
+        achievements.award_for_births(_ctx(db, world), [child])
+    assert _earned(db, world) == {
+        ("new_generation", 4): pays["new_generation"],
+        ("new_generation", 5): pays["new_generation_fifth"],
+        ("new_generation", 6): pays["new_generation"],
+        ("new_generation", 10): pays["new_generation_fifth"],
+    }
+
+
+def test_a_big_mutation_is_earned_once(db):
+    """Only a child with a mutation earns it, and only the first one."""
+    world = _world(db, capacity=99)
+    plain = _child(db, world)
+    achievements.award_for_births(_ctx(db, world), [plain])
+    assert ("first_big_mutation", None) not in _earned(db, world)
+    for _ in range(2):
+        changed = _child(db, world, mutations=["hue"])
+        achievements.award_for_births(_ctx(db, world), [plain, changed])
+    earned = _earned(db, world)
+    assert earned[("first_big_mutation", None)] == (
+        DEFAULT_CONFIG["deity"]["achievements"]["first_big_mutation"]
+    )
+    assert len(earned) == 2
+
+
+def test_a_child_born_with_every_evolved_stat_earns_it(db):
+    """One stat short earns nothing; all of them earn the achievement."""
+    world = _world(db, capacity=99)
+    most = dict(list(EVERY_EVOLVED.items())[1:])
+    achievements.award_for_births(_ctx(db, world), [_child(db, world, evolved=most)])
+    assert ("all_evolved_stats", None) not in _earned(db, world)
+    whole = _child(db, world, evolved=EVERY_EVOLVED)
+    achievements.award_for_births(_ctx(db, world), [whole])
+    assert ("all_evolved_stats", None) in _earned(db, world)
+
+
+def test_the_meadow_is_full_when_living_blobs_fill_it(db):
+    """Dead blobs leave room, and blobs of another world do not count."""
+    world, other = _world(db, capacity=3), _world(db, capacity=3)
+    for _ in range(3):
+        _child(db, other)
+    _child(db, world, alive=False)
+    _child(db, world, location="travelling")
+    second = _child(db, world)
+    achievements.award_for_births(_ctx(db, world), [second])
+    assert ("meadow_full", None) not in _earned(db, world)
+    third = _child(db, world)
+    achievements.award_for_births(_ctx(db, world), [third])
+    assert ("meadow_full", None) in _earned(db, world)
+
+
+def test_no_children_earn_nothing(db):
+    """A breeding with no children earns nothing, even in a full Meadow."""
+    world = _world(db, capacity=1)
+    _child(db, world)
+    assert achievements.award_for_births(_ctx(db, world), []) == 0
+    assert _earned(db, world) == {}
+
+
+def test_holding_every_evolved_stat_needs_all_of_them():
+    """The check takes a blob's evolved stats, or just their keys."""
+    assert achievements.holds_every_evolved_stat(EVERY_EVOLVED)
+    assert achievements.holds_every_evolved_stat(list(EVOLVED_STATS))
+    assert not achievements.holds_every_evolved_stat(EVOLVED_STATS[:-1])
+    assert not achievements.holds_every_evolved_stat({})
 
 
 # Opening a biome
