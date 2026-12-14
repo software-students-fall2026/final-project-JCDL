@@ -733,3 +733,27 @@ This replaces three parts of the #45 entry above ("Making friends at home"): the
 **Tuning.** With the engine's new defaults, an average founder sent straight on is alive after checkpoints 1, 2 and 3 about 81%, 62% and 47% of the time (3,000 simulated trips), against the targets of 80%, 65% and 45%. Checkpoint 1 recommends 12 Strength and Speed, a little above a typical founder. The death curve runs from 0.3 for an unready blob down to 0.01 for a very ready one, and falls fast around the recommended level: about 13% at the level and 3% at 30% above it. So repeat trips to checkpoint 1 are the safe way to grow: in simulation, a founder sent there eight times grows from 10 to about 15 Strength, and 42% survive all eight. Checkpoint damage is lower, so health wears down but rarely kills on its own. A blob is tired past 40% of its Stamina, and a known path takes half the time.
 
 **Known limits.** The roll uses the fatigue the blob will have on arrival, so it is decided before the stretch is walked. Opening the Desert with deity points needs `open_biome` and the expedition achievements, which are Leo's (#146).
+
+## 2026-12-14: First-version config for love, deity points and trip times (Julian)
+
+**Decided.** These defaults replace the first guesses in `engine/config.py`. They were checked by running whole worlds on the real engine with a scripted player who visits a few times a day.
+
+| Setting | Value |
+|---|---|
+| Love one tap gives | 1 |
+| Most love a blob holds | 50. Liked at 5, Cared for at 20, Loved at 40 |
+| Love pool | Starts at 5, refills 1.25 a game hour (empty to full in 4 hours), cap raise 5 |
+| Love fading | 0.05 a game hour |
+| Deity points at the start | 1 |
+| Checkpoint cleared | 1, 2 and 3 points for checkpoints 1, 2 and 3, in both biomes |
+| Biome cleared | 2 |
+| New rank | 1 for experienced and professional, 2 for hardened and veteran, 3 for master and grandmaster |
+| Other firsts | 1 each. Every evolved stat on one blob 3, every fifth generation 3 |
+| Prices | Open the Desert 6, make Beloved 5, Meadow expansion 2 then 2 more each time, Matchmake 2, bigger love pool 2 then 1 more each time |
+| Travel to each checkpoint | Woods 1, 5 and 10 game minutes. Desert 20, 45 and 60 |
+
+**Problem.** A first trip earned 10 to 18 deity points and a blob could be filled with love in a few taps, so the early game ran out of goals in a day.
+
+**Why this one.** Love now takes days of visits: a blob reaches Loved in about 2.5 days at four visits a day, 4.5 at two and 10 at one. A bigger love pool is the way to go faster later. An engaged player earns about 3 points on day 1 and opens the Desert on day 2 or 3. Short trips make the first expedition quick, like a tutorial. Healing between trips is unchanged, so it sets the pace: faster healing let careless players lose every blob on the first day.
+
+**Known limits.** A config already stored in a database keeps its old values until it is replaced. The web app keeps its own copies of the tap size and the fallback numbers, which must change with these. Notes for pairing at home (#46), such as a quick first pairing so a new player sees a birth, are a comment in `engine/config.py` for whoever builds it.

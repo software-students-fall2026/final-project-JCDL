@@ -37,11 +37,13 @@ BLOB_FIELDS = {
     "friends": 1,
 }
 
-# Love one tap gives, as in the design canvas. Not in the spec or config yet.
-LOVE_PER_TAP = 5
+# Love one tap gives. 1, so a blob cannot be filled in a few taps: the
+# engine's love numbers (config.love) are tuned for it. Not in the spec or
+# config yet.
+LOVE_PER_TAP = 1
 # Used when the engine has not stored its config yet. Same as its defaults.
-DEFAULT_MOST_LOVE = 100
-DEFAULT_REFILL_PER_HOUR = 10
+DEFAULT_MOST_LOVE = 50
+DEFAULT_REFILL_PER_HOUR = 1.25
 DEFAULT_SPEED = 1
 HIDDEN_STATS = {"luck", "talent", "fertility"}
 FRIEND_TIERS = (

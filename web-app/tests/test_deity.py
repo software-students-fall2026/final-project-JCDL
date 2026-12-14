@@ -59,7 +59,7 @@ def test_defaults_match_the_engine_before_it_stores_config(client, db, signup):
     """With no config yet, a new world sees the engine's default prices."""
     own_world(db, signup)
     rows = by_key(client.get("/deity").get_json()["purchases"])
-    assert [row["price"] for row in rows.values()] == [5, 3, 2, 2, 3]
+    assert [row["price"] for row in rows.values()] == [6, 2, 2, 2, 5]
     assert rows["make_beloved"]["state"] == "on_blob"
 
 
@@ -119,6 +119,31 @@ def test_achievements_show_pay_and_what_was_earned(client, db, signup):
     assert rows["first_beloved"]["earned"] == 0
     assert rows["first_beloved"]["points"] is None
     assert "first_wild_mate" not in rows  # no wild blobs in the class version
+
+
+def test_payments_by_checkpoint_or_rank_show_as_a_range(client, db, signup):
+    """A list or mapping of payments shows its range and says what it depends on."""
+    own_world(db, signup)
+    db.config.insert_one(
+        {
+            "_id": "config",
+            "deity": {
+                "achievements": {
+                    "checkpoint_cleared": [1, 2, 3],
+                    "rank_reached": {"experienced": 1, "master": 3},
+                    "evolved_stat": [2, 2],
+                    "biome_cleared": [],
+                }
+            },
+        }
+    )
+    rows = by_key(client.get("/deity").get_json()["achievements"])
+    assert rows["checkpoint_cleared"]["points"] == "1–3"
+    assert "checkpoint further in" in rows["checkpoint_cleared"]["how"]
+    assert rows["rank_reached"]["points"] == "1–3"
+    assert "higher rank" in rows["rank_reached"]["how"]
+    assert rows["evolved_stat"]["points"] == 2
+    assert rows["biome_cleared"]["points"] is None
 
 
 def test_matchmake_offers_only_adults_at_home(client, db, signup):

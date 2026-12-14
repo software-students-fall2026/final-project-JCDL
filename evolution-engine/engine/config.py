@@ -22,8 +22,10 @@ Conventions:
 - A chance is a number from 0 to 1.
 - The values are starting points to tune in the sandbox (#70), not final
   balance. The ones in ai/decisions.md ("Starting values for the world's
-  pace") were agreed with Julian. The rest were picked when #36 was built and
-  are listed in its pull request.
+  pace") were agreed with Julian. Love, deity points and expedition travel
+  times were set for the first version from whole-world simulations
+  (ai/decisions.md, "First-version config"). The rest were picked when #36
+  was built and are listed in its pull request.
 """
 
 import copy
@@ -32,7 +34,8 @@ from pymongo.errors import DuplicateKeyError
 
 CONFIG_ID = "config"
 
-HOUR = 60 * 60
+MINUTE = 60
+HOUR = 60 * MINUTE
 DAY = 24 * HOUR
 
 DEFAULT_CONFIG = {
@@ -82,14 +85,19 @@ DEFAULT_CONFIG = {
         "elder_seconds": 1 * DAY,
     },
     "love": {
-        "start_cap": 100,
-        "start_pool": 100,
-        "cap_raise": 50,
-        "refill_per_hour": 10,
-        "most_per_blob": 100,
-        "fade_per_hour": 2,
+        # A small pool that refills from empty in 4 game hours, so a blob
+        # grows from Stranger to Loved over days of visits, not in one: about
+        # 2.5 days at 4 visits a day, 4.5 at 2 and 10 at 1. One tap gives 1
+        # love (the web app's tap size). Raising the cap is the way to love
+        # faster later on.
+        "start_cap": 5,
+        "start_pool": 5,
+        "cap_raise": 5,
+        "refill_per_hour": 1.25,
+        "most_per_blob": 50,
+        "fade_per_hour": 0.05,
         # Where each level starts, in a blob's love.
-        "level_starts": {"liked": 20, "cared_for": 50, "loved": 80},
+        "level_starts": {"liked": 5, "cared_for": 20, "loved": 40},
         # How much each level helps: extra life (a share of the lifespan),
         # extra pairing chance (a multiplier) and extra luck.
         "level_effects": {
@@ -132,6 +140,18 @@ DEFAULT_CONFIG = {
         "max_children": 3,
         "child_chance": 0.5,
         # The rest are as Leo's tests use them.
+        #
+        # Notes for pairing at home (#46), from the first-version simulations.
+        # Not built here; whoever builds #46 decides:
+        # - Make the first pairing of a world quick, as a tutorial, so the
+        #   player sees a birth early: for example, the founders pair about
+        #   15 game minutes after the player first gives one of them love,
+        #   and that pairing always has at least one child. Every pairing
+        #   after it runs at the normal pace.
+        # - With child_chance 0.5 and max_children 3, one pairing in eight has
+        #   no children at all, which reads as a bug to a player.
+        # - At 0.1 an hour the Meadow fills within the first two days. About
+        #   0.03 kept it filling over a week in the simulations.
         "pair_chance_per_hour": 0.1,
         "fertility_bonus": 0.01,
         "odds": {"blend": 90, "throwback": 8, "mutation": 2},
@@ -151,33 +171,48 @@ DEFAULT_CONFIG = {
         "room_step": 1,
     },
     "deity": {
-        "start_points": 0,
+        # Enough for nothing yet, so the first purchase is earned.
+        "start_points": 1,
+        # What each achievement pays, by how hard it is. A list pays by the
+        # checkpoint's number, and a mapping by the rank (achievements.payment).
         "achievements": {
             "new_generation": 1,
             # Paid instead for every fifth generation.
-            "new_generation_fifth": 5,
-            "checkpoint_cleared": 1,
-            "biome_cleared": 3,
-            "evolved_stat": 2,
-            "rank_reached": 2,
-            "first_wild_mate": 3,
-            "first_beloved": 2,
-            "first_big_mutation": 2,
+            "new_generation_fifth": 3,
+            "checkpoint_cleared": [1, 2, 3],
+            "biome_cleared": 2,
+            "evolved_stat": 1,
+            "rank_reached": {
+                "experienced": 1,
+                "professional": 1,
+                "hardened": 2,
+                "veteran": 2,
+                "master": 3,
+                "grandmaster": 3,
+            },
+            "first_wild_mate": 1,
+            "first_beloved": 1,
+            "first_big_mutation": 1,
             "first_old_age_death": 1,
-            "all_evolved_stats": 5,
+            "all_evolved_stats": 3,
             "meadow_full": 1,
         },
         # A cost with a step rises by that step each time it is bought.
         "costs": {
-            "open_biome": 5,
+            # Clearing the Woods pays 8 before ranks and evolved stats, so
+            # an engaged player opens the Desert on day 2 or 3.
+            "open_biome": 6,
             "matchmake": 2,
-            "make_beloved": 3,
+            "make_beloved": 5,
             "raise_love_cap": {"first": 2, "step": 1},
-            "expand_meadow": {"first": 3, "step": 2},
+            "expand_meadow": {"first": 2, "step": 2},
         },
     },
     # The simple expedition model (ai/decisions.md). Starting points to tune
     # in the sandbox; Leo has not agreed them. The desert is a placeholder.
+    # Travel times are short so a first trip is quick, like a tutorial: the
+    # Woods take 1, 5 and 10 game minutes to reach each checkpoint, the
+    # Desert 20, 45 and 60. Healing between trips sets the real pace.
     "expeditions": {
         "biomes": {
             "whispering_woods": {
@@ -186,7 +221,7 @@ DEFAULT_CONFIG = {
                     {
                         "recommended": {"strength": 12, "speed": 12},
                         "damage": 3,
-                        "travel_seconds": 3 * HOUR,
+                        "travel_seconds": 1 * MINUTE,
                         "fatigue": 3,
                     },
                     {
@@ -196,7 +231,7 @@ DEFAULT_CONFIG = {
                             "physical_resistance": 5,
                         },
                         "damage": 4,
-                        "travel_seconds": 4 * HOUR,
+                        "travel_seconds": 5 * MINUTE,
                         "fatigue": 4,
                     },
                     {
@@ -207,7 +242,7 @@ DEFAULT_CONFIG = {
                             "evasion": 6,
                         },
                         "damage": 5,
-                        "travel_seconds": 6 * HOUR,
+                        "travel_seconds": 10 * MINUTE,
                         "fatigue": 6,
                     },
                 ],
@@ -218,13 +253,13 @@ DEFAULT_CONFIG = {
                     {
                         "recommended": {"strength": 18},
                         "damage": 5,
-                        "travel_seconds": 4 * HOUR,
+                        "travel_seconds": 20 * MINUTE,
                         "fatigue": 3,
                     },
                     {
                         "recommended": {"strength": 24, "heat_resistance": 8},
                         "damage": 7,
-                        "travel_seconds": 6 * HOUR,
+                        "travel_seconds": 45 * MINUTE,
                         "fatigue": 4,
                     },
                     {
@@ -234,7 +269,7 @@ DEFAULT_CONFIG = {
                             "poison_resistance": 10,
                         },
                         "damage": 9,
-                        "travel_seconds": 8 * HOUR,
+                        "travel_seconds": 1 * HOUR,
                         "fatigue": 6,
                     },
                 ],

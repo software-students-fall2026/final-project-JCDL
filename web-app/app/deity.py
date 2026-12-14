@@ -19,13 +19,13 @@ from app.db import active_world, get_db, request_action
 bp = Blueprint("deity", __name__)
 
 DEFAULT_COSTS = {
-    "open_biome": 5,
+    "open_biome": 6,
     "matchmake": 2,
-    "make_beloved": 3,
+    "make_beloved": 5,
     "raise_love_cap": {"first": 2, "step": 1},
-    "expand_meadow": {"first": 3, "step": 2},
+    "expand_meadow": {"first": 2, "step": 2},
 }
-DEFAULT_CAP_RAISE = 50
+DEFAULT_CAP_RAISE = 5
 DEFAULT_FIRST_ROOM = 2
 DEFAULT_ROOM_STEP = 1
 
@@ -147,6 +147,23 @@ def purchases(world, config):
     ]
 
 
+def pays_text(pays):
+    """What an achievement pays, as the pop-up shows it after a plus sign.
+
+    The engine's payment is a number, a list by checkpoint, or a mapping by
+    rank. A list or mapping shows as its range, such as `1–3`. None when the
+    config names no payment.
+    """
+    if isinstance(pays, dict):
+        pays = list(pays.values())
+    if not isinstance(pays, list):
+        return pays
+    if not pays:
+        return None
+    low, high = min(pays), max(pays)
+    return low if low == high else f"{low}–{high}"
+
+
 def achievements(world, deity):
     """Every achievement, what it pays and how many times the world has earned it."""
     pays = deity.get("achievements") or {}
@@ -160,9 +177,13 @@ def achievements(world, deity):
             "key": key,
             "title": title,
             "how": how,
-            "points": pays.get(key),
+            "points": pays_text(pays.get(key)),
             "earned": earned.get(key, 0),
         }
+        if isinstance(pays.get(key), list):
+            row["how"] += ", more for each checkpoint further in"
+        if isinstance(pays.get(key), dict):
+            row["how"] += ", more for each higher rank"
         if key == "new_generation" and "new_generation_fifth" in pays:
             row["how"] += f", {pays['new_generation_fifth']} for every fifth"
         rows.append(row)
