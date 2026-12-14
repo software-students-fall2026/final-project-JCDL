@@ -1,6 +1,7 @@
 services:
   mongodb:
     image: mongo
+    restart: unless-stopped
     # Only this computer can reach the database, for running the services with pipenv.
     ports:
       - "127.0.0.1:27017:27017"
@@ -14,6 +15,10 @@ services:
 
   web-app:
     build: ./web-app
+    # The server pulls this image from Docker Hub. Without a username, the
+    # localhost name matches nothing online, so the image is built here.
+    image: ${DOCKERHUB_USERNAME:-localhost}/blob-god-web-app:latest
+    restart: unless-stopped
     init: true
     ports:
       - "5001:8000"
@@ -27,6 +32,8 @@ services:
 
   evolution-engine:
     build: ./evolution-engine
+    image: ${DOCKERHUB_USERNAME:-localhost}/blob-god-evolution-engine:latest
+    restart: unless-stopped
     init: true
     environment:
       MONGO_URI: mongodb://mongodb:27017
