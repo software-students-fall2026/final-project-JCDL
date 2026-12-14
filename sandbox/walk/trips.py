@@ -30,7 +30,7 @@ def _run(key, biome, times):
     rng = random.Random("founders")
     blobs = [founders.roll(decisions, rng) for _ in range(times)]
     return tuple(
-        engine.run_trip(blob, biome, config, f"walk:{number}", pushed_on=True)
+        engine.run_trip(blob, biome, config, f"walk:{number}")
         for number, blob in enumerate(blobs)
     )
 

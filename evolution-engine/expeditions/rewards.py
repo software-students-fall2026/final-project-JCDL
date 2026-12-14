@@ -12,15 +12,22 @@ from genes import table
 
 # Every stat a checkpoint can recommend, in the order the draws are made.
 STAT_ORDER = table.BASE_STATS + table.EVOLVED_STATS
-# The Checkpoint result and Outcome values these functions read.
-RESULTS = ("died", "grew", "breakthrough", "wild_mate")
+# The Checkpoint result values (data contract). `died` is also an Outcome.
 DIED = "died"
-TURNED_BACK = "turned_back"
+GREW = "grew"
+BREAKTHROUGH = "breakthrough"
+WILD_MATE = "wild_mate"
+RESULTS = (DIED, GREW, BREAKTHROUGH, WILD_MATE)
 
 
-def _settings(config):
+def settings(config):
     """The expeditions group of the config."""
     return config["expeditions"]
+
+
+def clamp(value, low=0.0, high=1.0):
+    """Keep a number between two bounds."""
+    return max(low, min(high, value))
 
 
 def _spread(rng, spread):
@@ -41,13 +48,13 @@ def breakthrough_chance(blob, ready, config):
     """
     if blob["rank"] == table.RANKS[-1]:
         return 0.0
-    settings = config["expeditions"]["breakthrough"]
+    group = settings(config)["breakthrough"]
     chance = (
-        evaluate(settings["curve"], ready)
-        * evaluate(settings["rank_curve"], rank_position(blob["rank"]))
-        * (1 + settings["talent_weight"] * blob["hidden"]["talent"])
+        evaluate(group["curve"], ready)
+        * evaluate(group["rank_curve"], rank_position(blob["rank"]))
+        * (1 + group["talent_weight"] * blob["hidden"]["talent"])
     )
-    return max(0.0, min(1.0, chance))
+    return clamp(chance)
 
 
 def stat_growth(blob, checkpoint, config, rng, breakthrough=False):
@@ -57,13 +64,13 @@ def stat_growth(blob, checkpoint, config, rng, breakthrough=False):
     hardly at all. Children grow faster, and a breakthrough multiplies it.
     One draw per recommended stat, made even for a stat the blob lacks.
     """
-    settings = _settings(config)
-    growth = settings["growth"]
+    group = settings(config)
+    growth = group["growth"]
     factor = 1.0
     if blob["life_stage"] == "child":
         factor *= growth["child_factor"]
     if breakthrough:
-        factor *= settings["breakthrough"]["jump_factor"]
+        factor *= group["breakthrough"]["jump_factor"]
     gains = {}
     for stat in STAT_ORDER:
         if stat not in checkpoint["recommended"]:
@@ -88,7 +95,7 @@ def _near_death(blob, damage, config):
     most = blob["stats_now"]["health"]
     if damage <= 0 or most <= 0:
         return False
-    share = _settings(config)["evolved"]["regen_health_share"]
+    share = settings(config)["evolved"]["regen_health_share"]
     return (blob["health_now"] - damage) / most <= share
 
 
@@ -101,7 +108,7 @@ def new_evolved_stats(blob, checkpoint, damage, config, rng):
     earned by a near death, the larger chance counts. One draw per evolved
     stat, always all five (rule 6, section 4).
     """
-    settings = _settings(config)["evolved"]
+    group = settings(config)["evolved"]
     gained = {}
     for stat in table.EVOLVED_STATS:
         draw = rng.random()
@@ -109,11 +116,11 @@ def new_evolved_stats(blob, checkpoint, damage, config, rng):
             continue
         chance = 0.0
         if checkpoint["recommended"].get(stat):
-            chance = settings["gain_chance"]
+            chance = group["gain_chance"]
         if stat == "regen" and _near_death(blob, damage, config):
-            chance = max(chance, settings["regen_gain_chance"])
+            chance = max(chance, group["regen_gain_chance"])
         if draw < chance:
-            gained[stat] = settings["start_value"]
+            gained[stat] = group["start_value"]
     return gained
 
 
@@ -127,30 +134,30 @@ def checkpoint_gains(blob, checkpoint, outcome, config, rng):
     result = outcome["result"]
     if result not in RESULTS:
         raise ValueError(f"unknown checkpoint result {result!r}")
-    growth = stat_growth(blob, checkpoint, config, rng, result == "breakthrough")
+    growth = stat_growth(blob, checkpoint, config, rng, result == BREAKTHROUGH)
     evolved = new_evolved_stats(blob, checkpoint, outcome["damage"], config, rng)
-    if result == "died":
+    if result == DIED:
         return {"gains": {}, "rank": blob["rank"]}
-    if result == "wild_mate":
+    if result == WILD_MATE:
         return {"gains": evolved, "rank": blob["rank"]}
-    rank = next_rank(blob["rank"]) if result == "breakthrough" else blob["rank"]
+    rank = next_rank(blob["rank"]) if result == BREAKTHROUGH else blob["rank"]
     return {"gains": {**growth, **evolved}, "rank": rank}
 
 
-def stamina_growth(blob, checkpoints_cleared, outcome, config):
+def stamina_growth(blob, checkpoints_cleared, outcome, config, exhausted=False):
     """The Stamina a living blob gains from a whole trip (rule 5).
 
-    Each checkpoint cleared adds some. A blob that turned back exhausted gains
-    only a share of it, and a dead one none. `outcome` is the trip's Outcome
-    string, not the dict face_checkpoint returns. `blob` is not used
-    yet. It is in the signature ai/decisions.md lists, so a later rule can
-    scale the gain by the blob without changing every caller.
+    Each checkpoint cleared adds some. A blob that set off for home with its
+    fatigue at its limit (`exhausted`) gains only a share of it, and a dead
+    one none. `outcome` is the trip's Outcome string. `blob` is not used yet:
+    it is in the signature ai/decisions.md lists, so a later rule can scale
+    the gain by the blob without changing every caller.
     """
     del blob
     if outcome == DIED:
         return 0.0
-    settings = _settings(config)["stamina"]
-    gain = settings["per_checkpoint"] * checkpoints_cleared
-    if outcome == TURNED_BACK:
-        gain *= settings["exhausted_factor"]
+    group = settings(config)["stamina"]
+    gain = group["per_checkpoint"] * checkpoints_cleared
+    if exhausted:
+        gain *= group["exhausted_factor"]
     return gain

@@ -80,7 +80,7 @@ def test_config_changes_lists_only_what_moved_with_both_values():
     found = config_changes(clean({"wf2": 8, "k_mid": 67, "tg2": 70, "play_stop": 1}))
     assert found == [
         ("expeditions.biomes.whispering_woods.checkpoints[1].fatigue", 4, 8),
-        ("expeditions.odds.death_curve.midpoint", 0.6, 0.67),
+        ("expeditions.odds.death_curve.midpoint", 0.95, 0.67),
     ]
 
 
