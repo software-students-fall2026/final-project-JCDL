@@ -189,6 +189,10 @@ if (treeOpener && window.FamilyTree) {
   treeOpener.addEventListener('click', () => window.FamilyTree.open({ onPick: (id) => window.BlobCard.open(id, data.cards) }));
 }
 
+// The deity chip opens the Deity powers pop-up.
+const deityOpener = document.querySelector('[data-deity-chip]');
+if (deityOpener && window.Deity) deityOpener.addEventListener('click', () => window.Deity.open());
+
 // The News button opens what happened since the player last looked.
 const newsOpener = document.querySelector('[data-news]');
 if (newsOpener && window.News) newsOpener.addEventListener('click', () => window.News.open());
@@ -207,7 +211,7 @@ function showCorners(world) {
   const deity = document.querySelector('[data-deity-chip]');
   if (deity) {
     deity.querySelector('[data-deity-text]').textContent = world.deity_points;
-    deity.setAttribute('aria-label', world.deity_points + ' deity points');
+    deity.setAttribute('aria-label', world.deity_points + ' deity points. Spend them');
   }
 }
 
