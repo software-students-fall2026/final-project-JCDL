@@ -21,9 +21,11 @@ const GIVE_UP_AFTER = 30; // polls; the engine wakes every few seconds
 
 // `pool` is only ever the engine's number. While taps are on their way, the page
 // counts the pool itself: each tap takes its love off at once, and the number only
-// goes down, never above the engine's. A rejected tap gives nothing back, because the
-// engine refuses a tap only when the pool is short. Once every tap is done or
-// rejected, the pool shown is the engine's number again.
+// goes down, never above the engine's. A rejected tap gives nothing back right away,
+// because the engine refuses a tap most often when the pool is short. It also refuses
+// one for a blob that has died or left home, and then the pool shows too little until
+// every tap is done or rejected. At that point the pool shown is the engine's number
+// again, which the server rounds down, so it never shows love that cannot be spent.
 let pool = data.love_pool;
 let poolAt = Date.now(); // when pool was last read, for the refill estimate
 let inFlight = 0;        // love tapped but not yet done or rejected by the engine
