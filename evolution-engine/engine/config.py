@@ -97,7 +97,9 @@ DEFAULT_CONFIG = {
         "most_per_blob": 50,
         "fade_per_hour": 0.05,
         # Where each level starts, in a blob's love.
-        "level_starts": {"liked": 5, "cared_for": 20, "loved": 40},
+        # Liked sits just under the starting pool, so a new player who gives
+        # one founder the whole pool sees it become Liked and stay Liked.
+        "level_starts": {"liked": 4, "cared_for": 20, "loved": 40},
         # How much each level helps: extra life (a share of the lifespan),
         # extra pairing chance (a multiplier) and extra luck.
         "level_effects": {
