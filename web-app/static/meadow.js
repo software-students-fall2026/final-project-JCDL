@@ -4,8 +4,8 @@
 
    Giving love follows the design canvas: the blob hops, "♥ +5" floats up and three
    hearts spread out. The page then adds a give_love action and asks the server every
-   second whether the engine has handled it. A rejection shows the engine's reason over
-   the blob.
+   second whether the engine has handled it. When a tap cannot work, one short note
+   floats over the blob saying why, in the words of the love bar (see `note`).
 
    The engine keeps changing the world while the page is open, so every few seconds
    the page asks /meadow/state for the numbers as they are now and updates the corners
@@ -62,12 +62,18 @@ function showPool() {
 }
 
 // Text that floats up from a blob and fades. Kind "love" also spreads three hearts.
+// A note lasts as long as its animation (2.2s, 2.5s with reduced motion), and a new note replaces the old one, so
+// tapping again never stacks notes on top of each other.
 function float(element, text, kind) {
+  if (kind === 'note') {
+    const old = element.querySelector('.love-puff.note');
+    if (old) old.remove();
+  }
   const puff = document.createElement('span');
   puff.className = 'love-puff ' + kind;
   puff.textContent = text;
   element.appendChild(puff);
-  setTimeout(() => puff.remove(), 1200);
+  setTimeout(() => puff.remove(), kind === 'note' ? 2600 : 1200);
   if (kind === 'love') {
     const sparks = document.createElement('span');
     sparks.className = 'love-sparks';
@@ -75,6 +81,37 @@ function float(element, text, kind) {
     element.appendChild(sparks);
     setTimeout(() => sparks.remove(), 1200);
   }
+}
+
+// Why a tap did not work, said the same way wherever it comes from.
+function soon(seconds) {
+  if (seconds < 60) return 'under a minute';
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 60) return minutes + ' min';
+  return Math.floor(minutes / 60) + ' h ' + (minutes % 60 ? (minutes % 60) + ' min' : '');
+}
+function outOfLove() {
+  if (loveChip) {
+    loveChip.classList.remove('nudge');
+    void loveChip.offsetWidth; // restart the animation on a second tap
+    loveChip.classList.add('nudge');
+  }
+  const perMinute = Number((data.refill || {}).per_minute) || 0;
+  if (perMinute <= 0) return 'Out of love for now';
+  const wait = (60 * (data.per_tap - shownPool())) / perMinute;
+  return 'Out of love · more in ' + soon(wait).trim();
+}
+const NOT_HERE = 'Not here any more';
+// The engine's reasons (evolution-engine/engine/love.py and actions.py), in the
+// love bar's words. Any other reason is shown as the engine wrote it.
+const REASONS = {
+  'There is not enough love in the pool.': outOfLove,
+  'That blob is away. Love can only be given at home.': () => 'Away from home',
+  'That blob has died.': () => NOT_HERE,
+  'That blob could not be found.': () => NOT_HERE,
+};
+function note(element, text) {
+  float(element, text, 'note');
 }
 
 async function follow(actionId, blob, element) {
@@ -112,7 +149,8 @@ async function waitFor(actionId, blob, element) {
       return true;
     }
     if (answer.status === 'rejected') {
-      float(element, answer.reason || 'The love did not reach it', 'note');
+      const reason = REASONS[answer.reason];
+      note(element, reason ? reason() : answer.reason || 'That did not work. Try again');
       return true;
     }
   }
@@ -120,25 +158,54 @@ async function waitFor(actionId, blob, element) {
 }
 
 async function giveLove(blob, element) {
+  const card = data.cards[blob.id];
+  if (card && card.love_max && card.love >= card.love_max) {
+    note(element, 'Already full of love');
+    return;
+  }
   if (shownPool() < data.per_tap) {
-    float(element, 'No love left', 'note');
+    note(element, outOfLove());
     return;
   }
   inFlight += data.per_tap;
   shown -= data.per_tap;
   showPool();
   float(element, '♥ +' + data.per_tap, 'love');
+  let response;
   try {
-    const response = await fetch('/blobs/' + blob.id + '/love', { method: 'POST', headers: { Accept: 'application/json' } });
-    if (!response.ok) throw new Error('refused');
-    const { action_id: actionId } = await response.json();
-    follow(actionId, blob, element);
+    response = await fetch('/blobs/' + blob.id + '/love', { method: 'POST', headers: { Accept: 'application/json' } });
   } catch (error) {
-    lostTrack(); // the server may have taken the tap even though no answer came back
+    response = null;
+  }
+  // The server said no, so it took nothing: the love goes straight back.
+  if (response && !response.redirected && !response.ok) {
     inFlight -= data.per_tap;
     showPool();
-    float(element, 'Could not reach the Meadow', 'note');
+    note(element, NOT_HERE); // a blob that died or left since the page was drawn
+    refresh();
+    return;
   }
+  // A login that ran out sends the tap to the login page, which takes nothing.
+  if (response && response.redirected) {
+    inFlight -= data.per_tap;
+    showPool();
+    note(element, 'Log in again to give love');
+    return;
+  }
+  let actionId;
+  try {
+    actionId = response && (await response.json()).action_id;
+  } catch (error) {
+    actionId = undefined;
+  }
+  if (actionId) {
+    follow(actionId, blob, element);
+    return;
+  }
+  lostTrack(); // the server may have taken the tap even though no answer came back
+  inFlight -= data.per_tap;
+  showPool();
+  note(element, 'No connection. Try again');
 }
 
 function openCard(blob) {
@@ -258,6 +325,7 @@ function reloadWhenFree() {
 async function refresh() {
   if (document.hidden) return; // no polling from a tab nobody is looking at
   let state;
+  const askedAt = Date.now();
   try {
     const response = await fetch('/meadow/state', { headers: { Accept: 'application/json' } });
     if (!response.ok) return;
@@ -265,8 +333,12 @@ async function refresh() {
   } catch (error) {
     return; // tried again on the next round
   }
-  pool = state.world.love_pool;
-  poolAt = Date.now();
+  // An answer that left the server before a newer pool came in (from a handled tap)
+  // would put love that is already spent back on the bar, so its pool is skipped.
+  if (askedAt >= poolAt) {
+    pool = state.world.love_pool;
+    poolAt = Date.now();
+  }
   data.love_cap = state.world.love_cap;
   data.refill = state.refill;
   showPool();
