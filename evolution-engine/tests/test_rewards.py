@@ -73,10 +73,10 @@ def test_a_breakthrough_multiplies_the_growth(make_explorer):
 
 def test_growth_stays_within_the_spread(make_explorer):
     """The spread moves growth at most spread up or down."""
-    blob = make_explorer(10)
+    blob = make_explorer(12)
     checkpoint = _checkpoint(1)
     growth = CONFIG["expeditions"]["growth"]
-    middle = 10 * evaluate(growth["curve"], 1.0)
+    middle = 12 * evaluate(growth["curve"], 1.0)
     for value in (0.0, 0.999):
         gains = rewards.stat_growth(
             blob, checkpoint, CONFIG, CountingRandom(value=value)

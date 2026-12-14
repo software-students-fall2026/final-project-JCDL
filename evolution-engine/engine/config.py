@@ -184,7 +184,7 @@ DEFAULT_CONFIG = {
                 "fatigue_rate": 1.0,
                 "checkpoints": [
                     {
-                        "recommended": {"strength": 10, "speed": 10},
+                        "recommended": {"strength": 12, "speed": 12},
                         "damage": 3,
                         "travel_seconds": 3 * HOUR,
                         "fatigue": 3,
@@ -245,16 +245,17 @@ DEFAULT_CONFIG = {
         "readiness": {"ratio_cap": 2.0, "hazard_weight": 0.5, "low_at": 0.75},
         "odds": {
             # Tuned so an average founder sent straight on is alive after
-            # checkpoints 1, 2 and 3 about 83%, 63% and 47% of the time
-            # (targets 80, 65 and 45 in ai/decisions.md). A well-prepared blob
-            # keeps a small chance of dying, and an under-prepared one a fair
-            # chance of living: the game is clearly probabilistic.
+            # checkpoints 1, 2 and 3 about 81%, 62% and 47% of the time
+            # (targets 80, 65 and 45 in ai/decisions.md). The risk falls
+            # fast once a blob is above the recommended stats (about 13% at
+            # the level, 3% at 30% above it), so repeat trips to checkpoint 1
+            # are the safe way to grow. Nothing is ever certain.
             "death_curve": {
                 "shape": "logistic",
-                "y0": 0.35,
-                "y1": 0.02,
-                "midpoint": 1.0,
-                "steepness": 3,
+                "y0": 0.3,
+                "y1": 0.01,
+                "midpoint": 0.95,
+                "steepness": 7,
             },
             "rank_death_curve": {
                 "shape": "linear",

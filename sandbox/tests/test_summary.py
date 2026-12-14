@@ -27,7 +27,7 @@ def test_changes_name_the_field_its_place_and_both_values():
 
 def test_config_lines_use_the_configs_own_units_and_skip_non_config_choices():
     lines = summary.config_lines(CHANGED).splitlines()
-    assert "expeditions.odds.death_curve.midpoint: 1.0 -> 0.67" in lines
+    assert "expeditions.odds.death_curve.midpoint: 0.95 -> 0.67" in lines
     assert "expeditions.biomes.whispering_woods.checkpoints[1].fatigue: 4 -> 8" in lines
     assert len(lines) == 4 + 3
     assert not any("tg2" in line or "target" in line for line in lines)
@@ -55,4 +55,4 @@ def test_notes_list_changed_numbers_and_all_lists_every_number():
 def test_the_result_compares_your_numbers_with_the_engines():
     text = summary.result(with_values(DEFAULTS, wd2=1, wd3=1))
     assert text.startswith("With these decisions")
-    assert "With the engine's numbers today: 83%, 62% and 46%." in text
+    assert "With the engine's numbers today: 80%, 61% and 45%." in text

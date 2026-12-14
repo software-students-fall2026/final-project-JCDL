@@ -46,7 +46,7 @@ def test_odds_always_add_up_to_one(make_explorer):
 def test_readiness_is_one_at_exactly_the_recommended_stats(make_explorer):
     """A blob that exactly meets checkpoint 1 is ready 1.0."""
     checkpoint = rules.checkpoint_at(WOODS, 1, CONFIG)
-    assert rules.readiness(make_explorer(10), checkpoint, CONFIG) == pytest.approx(1.0)
+    assert rules.readiness(make_explorer(12), checkpoint, CONFIG) == pytest.approx(1.0)
 
 
 def test_rule_1_stats_too_low_make_death_likelier(make_explorer):
@@ -430,9 +430,15 @@ def test_checkpoint_numbers_outside_the_biome_are_refused():
 
 
 def test_the_default_numbers_give_the_documented_odds(make_explorer):
-    """The tuned defaults: about 19% and 27% death for a rested founder."""
-    assert _odds(make_explorer(10), 1)[DIED] == pytest.approx(0.185, abs=5e-3)
-    assert _odds(make_explorer(10), 2)[DIED] == pytest.approx(0.271, abs=5e-3)
+    """The tuned defaults for a rested blob.
+
+    About 21% death at checkpoint 1 for a founder (stats 10), 13% for a blob
+    exactly at the level (12), 3% at 30% above it, and 27% at checkpoint 2.
+    """
+    assert _odds(make_explorer(10), 1)[DIED] == pytest.approx(0.211, abs=5e-3)
+    assert _odds(make_explorer(12), 1)[DIED] == pytest.approx(0.130, abs=5e-3)
+    assert _odds(make_explorer(15.6), 1)[DIED] == pytest.approx(0.033, abs=5e-3)
+    assert _odds(make_explorer(10), 2)[DIED] == pytest.approx(0.275, abs=5e-3)
 
 
 def test_a_hazard_counts_half_as_much_as_a_base_stat(make_explorer):
