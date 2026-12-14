@@ -15,6 +15,7 @@ FEATURES = (
     "engine.friends",
     "engine.trips",
     "engine.achievements",
+    "engine.purchases",
 )
 
 
