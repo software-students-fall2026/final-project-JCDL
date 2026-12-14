@@ -644,6 +644,13 @@ def test_a_breakthrough_brings_news_of_a_new_stat_and_a_rank(db):
     learned = [detail for kind, detail in news if kind == "evolved_stat_gained"]
     assert learned and all(key in after["evolved"] for key in learned)
     assert not any(key in before["evolved"] for key in learned)
+    earned = {
+        (entry["key"], entry["item"])
+        for entry in db.worlds.find_one({"_id": world["_id"]})["achievements"]
+    }
+    assert ("rank_reached", after["rank"]) in earned
+    assert {("evolved_stat", key) for key in learned} <= earned
+    assert ("checkpoint_cleared", f"{WOODS}:2") in earned
 
 
 def test_a_different_choice_after_a_stop_is_refused(db):
@@ -687,3 +694,62 @@ def test_stamina_gained_at_home_is_rounded(db):
     gain = _trip(db, blob)["stamina_gain"]
     stamina = db.blobs.find_one({"_id": blob["_id"]})["base"]["stamina"]
     assert gain > 0 and gain == round(gain, 2) and stamina == round(stamina, 2)
+
+
+# Achievements
+
+
+def _earned(db, world):
+    """The world's achievements as (key, item)."""
+    stored = db.worlds.find_one({"_id": world["_id"]})
+    return [(entry["key"], entry["item"]) for entry in stored.get("achievements", [])]
+
+
+def test_the_first_clear_of_a_checkpoint_earns_deity_points_once(db):
+    """Two blobs clear checkpoint 1: the world earns it once."""
+    world = _world(db)
+    config = _config(die=False)
+    _waiting(db, world, config)
+    _waiting(db, world, config)
+    assert _earned(db, world).count(("checkpoint_cleared", f"{WOODS}:1")) == 1
+    assert db.worlds.find_one({"_id": world["_id"]})["deity_points"] >= 1
+
+
+def test_a_death_at_a_checkpoint_clears_nothing(db):
+    """A blob that dies on the way or at the checkpoint earns no achievement."""
+    world = _world(db)
+    config = _config(die=True)
+    blob = _blob(db, world)
+    _act(
+        db,
+        world,
+        "send_expedition",
+        config=config,
+        blob_id=blob["_id"],
+        biome=WOODS,
+        checkpoint=1,
+    )
+    _run(db, world, NOW, NOW + timedelta(days=2), config)
+    assert _trip(db, blob)["outcome"] == "died"
+    assert _earned(db, world) == []
+
+
+def test_clearing_the_last_checkpoint_clears_the_biome(db):
+    """Reaching checkpoint 3 alive earns every checkpoint and the biome."""
+    world = _world(db)
+    config = _config(die=False)
+    blob = _blob(db, world, checkpoint_visits={WOODS: [1, 1, 0]})
+    _act(
+        db,
+        world,
+        "send_expedition",
+        config=config,
+        blob_id=blob["_id"],
+        biome=WOODS,
+        checkpoint=3,
+    )
+    _run(db, world, NOW, NOW + timedelta(days=3), config)
+    earned = _earned(db, world)
+    for number in (1, 2, 3):
+        assert ("checkpoint_cleared", f"{WOODS}:{number}") in earned
+    assert ("biome_cleared", WOODS) in earned

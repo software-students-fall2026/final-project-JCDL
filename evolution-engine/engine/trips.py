@@ -19,6 +19,7 @@ into real time with `time.speed` before they are stored.
 
 from datetime import timedelta
 
+from engine.achievements import award
 from engine.actions import NOT_UNDERSTOOD, Rejected
 from engine.ageing import age_factor, stats_at
 from engine.events import add_event
@@ -314,15 +315,25 @@ def _come_home(ctx, blob, trip, at):
     _close(ctx, trip, CAME_HOME, at, gain)
 
 
-def _news_of_arrival(ctx, blob, number, outcome, gained):
-    """The news of reaching a checkpoint: the result, then new stats and rank."""
+def _news_of_arrival(ctx, blob, where, outcome, gained):
+    """The news of clearing a checkpoint, and the achievements it earns.
+
+    The result first, then each new stat and a new rank, each with the
+    world's achievement for it if this is the first time.
+    """
+    biome, number = where
     blob_id = [blob["_id"]]
     add_event(ctx, "checkpoint_reached", blob_id, f"{number}:{outcome['result']}")
+    award(ctx, "checkpoint_cleared", f"{biome}:{number}")
+    if number == len(ctx.config["expeditions"]["biomes"][biome]["checkpoints"]):
+        award(ctx, "biome_cleared", biome)
     for key in gained["gains"]:
         if key not in blob["base"] and key not in blob["evolved"]:
             add_event(ctx, "evolved_stat_gained", blob_id, key)
+            award(ctx, "evolved_stat", key)
     if gained["rank"] != blob["rank"]:
         add_event(ctx, "rank_up", blob_id, gained["rank"])
+        award(ctx, "rank_reached", gained["rank"])
 
 
 def _log_entry(number, outcome, gained, at):
@@ -401,7 +412,7 @@ def _arrive(ctx, blob, trip, at, rng):
         ("base", "evolved", "stats_now", "rank", "health_now", "fatigue")
         + ("checkpoint_visits", "location"),
     )
-    _news_of_arrival(ctx._replace(now=at), before, number, outcome, gained)
+    _news_of_arrival(ctx._replace(now=at), before, (biome, number), outcome, gained)
     trip.update(changes)
     return True
 
