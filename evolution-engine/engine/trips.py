@@ -19,6 +19,7 @@ into real time with `time.speed` before they are stored.
 
 from datetime import timedelta
 
+from engine.achievements import award
 from engine.actions import NOT_UNDERSTOOD, Rejected
 from engine.ageing import age_factor, stats_at
 from engine.events import add_event
@@ -42,6 +43,7 @@ BIOME_CLOSED = "That biome is not open yet."
 NOT_KNOWN = "That blob has not reached the checkpoint before that one yet."
 NOT_WAITING = "That blob is not waiting at a checkpoint."
 NOTHING_FURTHER = "There is no checkpoint beyond this one. It can only come home."
+ALREADY_LEFT = "That blob has already set off."
 
 
 def _speed(config):
@@ -165,12 +167,15 @@ def expedition_choice(ctx):
         )
     if trip is None or not blob.get("alive") or blob["location"] != RESTING:
         raise Rejected(NOT_WAITING)
-    if trip["heading"] is not None:
-        # The trip was written but the engine stopped before the blob was:
-        # this is the same action tried again, so finish it.
-        _set_location(ctx, blob, TRAVELLING)
-        return
     choice = payload.get("choice")
+    if trip["heading"] is not None:
+        # The trip was written but the engine stopped before the blob was.
+        # Finish the blob. If this is the same choice tried again, it is done;
+        # a different choice is too late, because the blob has already left.
+        _set_location(ctx, blob, TRAVELLING)
+        if choice != _choice_made(trip):
+            raise Rejected(ALREADY_LEFT)
+        return
     rng = action_rng(ctx)
     if choice == KEEP_GOING:
         if not rules.can_keep_going(trip, ctx.config):
@@ -193,6 +198,11 @@ def expedition_choice(ctx):
     # retry and the next step both finish it from the trip.
     ctx.db.expeditions.update_one({"_id": trip["_id"]}, {"$set": changes})
     _set_location(ctx, blob, TRAVELLING)
+
+
+def _choice_made(trip):
+    """The choice a waiting trip's written heading shows was made."""
+    return COME_HOME if trip["heading"] == HEADING_HOME else KEEP_GOING
 
 
 def _set_location(ctx, blob, location):
@@ -247,13 +257,14 @@ def _close(ctx, trip, outcome, at, stamina_gain=None):
     add_event(ctx._replace(now=at), "expedition_returned", [trip["blob_id"]], outcome)
 
 
-def _die(ctx, blob, trip, at):
+def _die(ctx, blob, trip, at, reached=None):
     """A blob dies on its trip, and the trip ends.
 
     The writes come in the order engine/ageing.py gives for a death, so a
     crash part-way is repaired on the next step: friends first, then the
     blob, then the news, then the trip. A trip whose blob is already dead is
-    closed by move_trips.
+    closed by move_trips. `reached` is the checkpoint_reached detail of a
+    death at a checkpoint, so that news comes before the death.
     """
     moment = ctx._replace(now=at)
     friends = leave_friends(moment, blob["_id"])
@@ -271,6 +282,8 @@ def _die(ctx, blob, trip, at):
             }
         },
     )
+    if reached is not None:
+        add_event(moment, "checkpoint_reached", [blob["_id"]], reached)
     add_friendships_ended(moment, blob["_id"], friends)
     add_event(moment, "died", [blob["_id"]], EXPEDITION)
     _close(ctx, trip, rewards.DIED, at)
@@ -290,27 +303,37 @@ def _come_home(ctx, blob, trip, at):
     gain = rewards.stamina_growth(
         blob, trip["checkpoint"], CAME_HOME, ctx.config, exhausted
     )
+    gain = round(gain, DECIMALS)
     if gain > 0:
-        blob["base"] = {**blob["base"], "stamina": blob["base"]["stamina"] + gain}
-        blob.update(apply_gains(blob, {}, blob["rank"], ctx.config))
+        blob.update(apply_gains(blob, {"stamina": gain}, blob["rank"], ctx.config))
     blob["location"], blob["expedition_id"] = HOME, None
     _save(
         ctx,
         blob,
         ("base", "stats_now", "health_now", "fatigue", "location", "expedition_id"),
     )
-    _close(ctx, trip, CAME_HOME, at, round(gain, DECIMALS))
+    _close(ctx, trip, CAME_HOME, at, gain)
 
 
-def _news_of_arrival(ctx, blob, number, outcome, gained):
-    """The news of reaching a checkpoint: the result, then new stats and rank."""
+def _news_of_arrival(ctx, blob, where, outcome, gained):
+    """The news of clearing a checkpoint, and the achievements it earns.
+
+    The result first, then each new stat and a new rank, each with the
+    world's achievement for it if this is the first time.
+    """
+    biome, number = where
     blob_id = [blob["_id"]]
     add_event(ctx, "checkpoint_reached", blob_id, f"{number}:{outcome['result']}")
+    award(ctx, "checkpoint_cleared", f"{biome}:{number}")
+    if number == len(ctx.config["expeditions"]["biomes"][biome]["checkpoints"]):
+        award(ctx, "biome_cleared", biome)
     for key in gained["gains"]:
         if key not in blob["base"] and key not in blob["evolved"]:
             add_event(ctx, "evolved_stat_gained", blob_id, key)
+            award(ctx, "evolved_stat", key)
     if gained["rank"] != blob["rank"]:
         add_event(ctx, "rank_up", blob_id, gained["rank"])
+        award(ctx, "rank_reached", gained["rank"])
 
 
 def _log_entry(number, outcome, gained, at):
@@ -332,16 +355,13 @@ def _die_at_checkpoint(ctx, blob, trip, entry):
     The death comes first, and it closes the trip, so a stop part-way can
     lose the log entry but never move the trip on.
     """
-    _die(ctx, blob, trip, entry["at"])
+    detail = f"{entry['checkpoint']}:{rewards.DIED}"
+    _die(ctx, blob, trip, entry["at"], detail)
     ctx.db.expeditions.update_one(
         {"_id": trip["_id"]},
         {"$set": {"checkpoint": entry["checkpoint"]}, "$push": {"log": entry}},
     )
     _save(ctx, blob, ("checkpoint_visits",))
-    detail = f"{entry['checkpoint']}:{rewards.DIED}"
-    add_event(
-        ctx._replace(now=entry["at"]), "checkpoint_reached", [blob["_id"]], detail
-    )
 
 
 def _count_visit(blob, biome, number, config):
@@ -392,7 +412,7 @@ def _arrive(ctx, blob, trip, at, rng):
         ("base", "evolved", "stats_now", "rank", "health_now", "fatigue")
         + ("checkpoint_visits", "location"),
     )
-    _news_of_arrival(ctx._replace(now=at), before, number, outcome, gained)
+    _news_of_arrival(ctx._replace(now=at), before, (biome, number), outcome, gained)
     trip.update(changes)
     return True
 
