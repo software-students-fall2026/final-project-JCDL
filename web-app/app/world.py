@@ -1,5 +1,7 @@
 """The player's own world. The web app reads game state and only ever asks for changes."""
 
+import math
+
 from bson import ObjectId
 from flask import Blueprint, abort, g, jsonify, redirect, render_template, url_for
 
@@ -81,6 +83,15 @@ def home():
     )
 
 
+def spendable(pool):
+    """The love the player can really spend, as a whole number.
+
+    Rounded down, never to the nearest: the engine refuses a tap when the pool
+    holds less than a tap's love, so 4.6 must show as 4, not 5.
+    """
+    return math.floor(pool or 0)
+
+
 def meadow_hud(world, blobs):
     """The numbers the Meadow's corners show, and nothing else from the world.
 
@@ -90,7 +101,7 @@ def meadow_hud(world, blobs):
     pool = world.get("love_pool") or 0
     cap = world.get("love_cap") or 0
     return {
-        "love_pool": round(pool),
+        "love_pool": spendable(pool),
         "love_cap": round(cap),
         "love_share": min(100, max(0, round(100 * pool / cap))) if cap else 0,
         "deity_points": world.get("deity_points") or 0,
@@ -243,7 +254,7 @@ def action_status(action_id):
             {"love": 1, "love_level": 1},
         )
         if world:
-            answer["love_pool"] = round(world.get("love_pool") or 0)
+            answer["love_pool"] = spendable(world.get("love_pool"))
             answer["love_cap"] = round(world.get("love_cap") or 0)
         if blob:
             answer["love"] = blob.get("love") or 0

@@ -4,8 +4,8 @@
 
    Giving love follows the design canvas: the blob hops, "♥ +5" floats up and three
    hearts spread out. The page then adds a give_love action and asks the server every
-   second whether the engine has handled it. A rejection takes the love back and shows
-   the engine's reason over the blob.
+   second whether the engine has handled it. A rejection shows the engine's reason over
+   the blob.
 
    The engine keeps changing the world while the page is open, so every few seconds
    the page asks /meadow/state for the numbers as they are now and updates the corners
@@ -19,17 +19,31 @@ const loveChip = document.querySelector('[data-love-chip]');
 const POLL_MS = 1000;
 const GIVE_UP_AFTER = 30; // polls; the engine wakes every few seconds
 
+// `pool` is only ever the engine's number. While taps are on their way, the page
+// counts the pool itself: each tap takes its love off at once, and the number only
+// goes down, never above the engine's. A rejected tap gives nothing back right away,
+// because the engine refuses a tap most often when the pool is short. It also refuses
+// one for a blob that has died or left home, and then the pool shows too little until
+// every tap is done or rejected. At that point the pool shown is the engine's number
+// again, which the server rounds down, so it never shows love that cannot be spent.
 let pool = data.love_pool;
 let poolAt = Date.now(); // when pool was last read, for the refill estimate
-let sending = 0;         // love on its way to the engine; the server's pool lags until it lands
+let inFlight = 0;        // love tapped but not yet done or rejected by the engine
+let shown = pool;
 const REFRESH_MS = 5000;
+
+function shownPool() {
+  shown = inFlight > 0 ? Math.max(0, Math.min(shown, pool)) : pool;
+  return shown;
+}
 
 function showPool() {
   if (!loveChip) return;
   const cap = data.love_cap;
-  loveChip.querySelector('[data-love-text]').textContent = pool + ' / ' + cap;
-  loveChip.querySelector('[data-love-fill]').style.width = (cap ? Math.min(100, Math.round(100 * pool / cap)) : 0) + '%';
-  loveChip.setAttribute('aria-label', 'Love pool: ' + pool + ' of ' + cap + '. Show how fast it fills');
+  shownPool();
+  loveChip.querySelector('[data-love-text]').textContent = shown + ' / ' + cap;
+  loveChip.querySelector('[data-love-fill]').style.width = (cap ? Math.min(100, Math.round(100 * shown / cap)) : 0) + '%';
+  loveChip.setAttribute('aria-label', 'Love pool: ' + shown + ' of ' + cap + '. Show how fast it fills');
 }
 
 // Text that floats up from a blob and fades. Kind "love" also spreads three hearts.
@@ -52,7 +66,10 @@ async function follow(actionId, blob, element) {
   try {
     await waitFor(actionId, blob, element);
   } finally {
-    sending -= 1;
+    // Done, rejected or given up on: this love is no longer on its way. A rejected
+    // tap needs nothing else, because its love was never taken from `pool`.
+    inFlight -= data.per_tap;
+    showPool();
   }
 }
 
@@ -68,7 +85,7 @@ async function waitFor(actionId, blob, element) {
       continue; // a dropped request is tried again on the next poll
     }
     if (answer.status === 'done') {
-      if (answer.love_pool !== undefined) { pool = answer.love_pool; poolAt = Date.now(); data.love_cap = answer.love_cap; showPool(); }
+      if (answer.love_pool !== undefined) { pool = answer.love_pool; poolAt = Date.now(); data.love_cap = answer.love_cap; }
       const card = data.cards[blob.id];
       if (card && answer.love_level) {
         card.love = answer.love;
@@ -78,8 +95,6 @@ async function waitFor(actionId, blob, element) {
       return;
     }
     if (answer.status === 'rejected') {
-      pool += data.per_tap;
-      showPool();
       float(element, answer.reason || 'The love did not reach it', 'note');
       return;
     }
@@ -87,21 +102,21 @@ async function waitFor(actionId, blob, element) {
 }
 
 async function giveLove(blob, element) {
-  if (pool < data.per_tap) {
+  if (shownPool() < data.per_tap) {
     float(element, 'No love left', 'note');
     return;
   }
-  pool -= data.per_tap;
+  inFlight += data.per_tap;
+  shown -= data.per_tap;
   showPool();
   float(element, '♥ +' + data.per_tap, 'love');
   try {
     const response = await fetch('/blobs/' + blob.id + '/love', { method: 'POST', headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error('refused');
     const { action_id: actionId } = await response.json();
-    sending += 1;
     follow(actionId, blob, element);
   } catch (error) {
-    pool += data.per_tap;
+    inFlight -= data.per_tap;
     showPool();
     float(element, 'Could not reach the Meadow', 'note');
   }
@@ -168,12 +183,12 @@ function fillLoveInfo() {
   const perMinute = Number(refill.per_minute) || 0;
   const perSecond = perMinute / 60;
   const elapsed = (Date.now() - poolAt) / 1000;
-  const now = Math.min(data.love_cap, Math.floor(pool + perSecond * elapsed));
+  const now = Math.min(data.love_cap, Math.floor(shownPool() + perSecond * elapsed));
   document.querySelector('[data-love-now]').textContent = now + ' of ' + data.love_cap;
   const rate = perMinute >= 1 ? perMinute.toFixed(perMinute % 1 ? 1 : 0) + ' love a minute'
     : perMinute > 0 ? '1 love every ' + duration(1 / perSecond) : 'Not filling';
   document.querySelector('[data-love-rate]').textContent = rate;
-  const missing = data.love_cap - (pool + perSecond * elapsed);
+  const missing = data.love_cap - (shownPool() + perSecond * elapsed);
   document.querySelector('[data-love-full]').textContent = missing <= 0 ? 'It is full now'
     : perSecond > 0 ? 'about ' + duration(missing / perSecond) : 'Not on its own';
 }
@@ -231,7 +246,8 @@ async function refresh() {
   } catch (error) {
     return; // tried again on the next round
   }
-  if (!sending) { pool = state.world.love_pool; poolAt = Date.now(); }
+  pool = state.world.love_pool;
+  poolAt = Date.now();
   data.love_cap = state.world.love_cap;
   data.refill = state.refill;
   showPool();

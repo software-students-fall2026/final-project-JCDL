@@ -238,7 +238,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 
 ### `expeditions`
 
-One trip by one blob. The player chooses the blob and the biome, and then, at each checkpoint the blob lives through, whether it keeps going or comes home. The engine runs the rest.
+One trip by one blob. The player chooses the blob, the biome and the checkpoint to go to, and then, at each checkpoint the blob lives through, whether it keeps going or comes home. The engine runs the rest.
 
 | Field | Type | By | Notes |
 |---|---|---|---|
@@ -250,13 +250,16 @@ One trip by one blob. The player chooses the blob and the biome, and then, at ea
 | `started_at` | time | E | |
 | `ended_at` | time or null | E | |
 | `checkpoint` | number | E | The last checkpoint reached, from 1 to 3. 0 before the first |
+| `target` | number | E | The checkpoint the player sent the blob to, from 1 to 3. The blob passes every checkpoint before it without stopping |
+| `doomed_at` | time or null | E | Secret. When the blob will die on the stretch it is travelling, if the roll made as it set off says it dies there. Null otherwise. Never sent to the browser (section 5) |
+| `rolled` | enum or null | E | Secret. The Checkpoint result rolled for the checkpoint ahead as the blob set off, applied when it arrives. Null while it waits or walks home. Never sent to the browser (section 5) |
 | `heading` | enum or null | E | Heading. `onward` while the blob travels towards the next checkpoint, `home` while it walks home. Null while it waits at a checkpoint and once the trip is over |
 | `stretch_started_at` | time or null | E | When the blob set off on the stretch it is travelling, or arrived at the checkpoint where it waits. Null once the trip is over |
 | `next_change_at` | time or null | E | When the travelling blob arrives at the next checkpoint, or at home. Null while it waits at a checkpoint, because only the player's choice moves it on, and null once the trip is over. The engine needs it to carry a trip across wake-ups |
 | `outcome` | enum or null | E | How the trip ended. Null while running |
 | `wild_blob_id` | id or null | E | The wild blob that came home, for a `wild_mate` outcome |
 | `stamina_gain` | number or null | E | The Stamina the trip as a whole taught the blob, set when the blob comes home. Null while running, and null if the blob died |
-| `log` | list of object | E | One entry per checkpoint reached, in order, added when the blob gets there. The player can read each one as soon as it exists |
+| `log` | list of object | E | One entry per checkpoint reached, in order, added when the blob gets there, including the checkpoints it passes on the way to `target`. The player can read each one as soon as it exists. A blob that dies on the way adds no entry for the checkpoint it never reached |
 
 **Each entry in `log`:**
 
@@ -272,13 +275,15 @@ A blob that lives can keep going, so one log can hold several results. Whether t
 
 **How the fields move during a trip.**
 
-- **Setting off.** The engine creates the document with `checkpoint` 0 and `heading` `onward`, sets the blob's `location` to `travelling`, and sets `stretch_started_at` and `next_change_at` to the start and end of the first stretch.
+- **Setting off on a stretch.** Whenever the blob sets off towards a checkpoint, from home or from the one before, the engine makes the checkpoint's roll at once, with the fatigue the blob will have when it arrives, and stores it in `rolled`. If the roll is `died`, it also picks a random moment of the stretch for `doomed_at`. It sets the blob's `location` to `travelling`, `heading` to `onward`, and `stretch_started_at` and `next_change_at` to the start and end of the stretch.
+- **Sending.** The engine creates the document with `checkpoint` 0 and `target` from the action, and sets off on the first stretch.
 - **Travelling.** On each wake-up the engine adds the share of the stretch's fatigue that has passed, and heals the blob. Nothing else changes.
-- **Arriving.** At `next_change_at` the engine raises `checkpoint` by one, decides the result, changes the blob, adds 1 to the blob's `checkpoint_visits` for this checkpoint, and adds the `log` entry. If the blob lives, its `location` becomes `resting`, `heading` becomes null, `stretch_started_at` becomes the time it arrived and `next_change_at` null.
+- **Dying on the way.** At `doomed_at` the blob dies with `death_cause` `expedition`, and the trip ends as below. Its `log` gets no entry for the checkpoint it did not reach.
+- **Arriving.** At `next_change_at` the engine raises `checkpoint` by one, applies `rolled` with the checkpoint's damage and gains, changes the blob, adds 1 to the blob's `checkpoint_visits` for this checkpoint, adds the `log` entry and a `checkpoint_reached` event, and sets `rolled` to null. If the damage kills the blob, the trip ends. If `checkpoint` is below `target`, the blob sets off on the next stretch at once. Otherwise its `location` becomes `resting`, `heading` becomes null, `stretch_started_at` becomes the time it arrived and `next_change_at` null.
 - **Waiting.** On each wake-up the engine heals the blob and takes away fatigue at the rate for resting at a checkpoint. It waits until the player sends an `expedition_choice`.
-- **Keep going.** The engine sets `heading` to `onward`, the blob's `location` to `travelling`, and the two times to the start and end of the next stretch, as when setting off.
+- **Keep going.** The engine raises `target` by one and sets off on the next stretch.
 - **Come home.** The engine sets `heading` to `home`, the blob's `location` to `travelling`, and the two times to the start and end of the way home. On the way home the engine heals the blob and adds no fatigue.
-- **The end.** When the blob reaches home, or dies, the engine sets `status`, `ended_at`, `outcome` and, for a living blob, `stamina_gain`. It sets `heading` and the two times to null. A living blob's `location` becomes `home` and its `expedition_id` null at the same moment.
+- **The end.** When the blob reaches home, or dies, the engine sets `status`, `ended_at`, `outcome` and, for a living blob, `stamina_gain`. It sets `heading`, `doomed_at`, `rolled` and the two times to null. A living blob's `location` becomes `home` and its `expedition_id` null at the same moment.
 
 `stretch_started_at` and `next_change_at` are real times, like every time in this file. Durations in `config` are in game seconds, so the engine turns them into real time with the speed in the `time` group before it stores them.
 
@@ -310,6 +315,7 @@ The news of a world: one short entry each time something worth telling the playe
 | `love_level_changed` | the blob | its new love level |
 | `expedition_left` | the blob | the biome |
 | `expedition_returned` | the blob, then the wild blob if there is one | the outcome |
+| `checkpoint_reached` | the blob | the checkpoint and its Checkpoint result, as `2:breakthrough`. Added for every checkpoint the blob reaches, including ones it passes |
 | `rank_up` | the blob | its new rank |
 | `evolved_stat_gained` | the blob | the stat's key |
 | `achievement` | empty | the achievement key |
@@ -344,7 +350,7 @@ The queue of player requests. The web app adds a document and never touches it a
 | `create_world` | none | Start a world with four founders | The user already has an active world |
 | `give_love` | `blob_id`, `amount` | Spend love from the pool on a blob | The pool holds less than `amount`, or the blob is not at home |
 | `name_blob` | `blob_id`, `name` | Name or rename a blob | The blob is not a child |
-| `send_expedition` | `blob_id`, `biome` | Send a blob into a biome, towards its first checkpoint | The blob is not at home, or the biome is not open |
+| `send_expedition` | `blob_id`, `biome`, `checkpoint` | Send a blob into a biome, to stop first at `checkpoint` (1 to 3). It passes the checkpoints before it without stopping | The blob is not at home, the biome is not open, `checkpoint` is not a whole number from 1 to the biome's last checkpoint, or it is above 1 and the blob's `checkpoint_visits` for the checkpoint before it is 0 |
 | `expedition_choice` | `blob_id`, `choice` | For a blob waiting at a checkpoint: keep going to the next checkpoint, or come home. `choice` is a Choice | The blob is not waiting at a checkpoint, or `choice` is `keep_going` at the third checkpoint |
 | `matchmake` | `blob_a`, `blob_b` | Have two blobs breed | Either is not an adult at home, either has no breedings left, the Meadow is full, or there are too few deity points. The rest between breedings does not apply |
 | `open_biome` | `biome` | Open a biome | It is already open, or there are too few deity points |
@@ -405,8 +411,7 @@ Each checkpoint:
 |---|---|---|
 | `readiness.ratio_cap` | number | The most one stat can count for when stats are compared with the recommended levels, so one very high stat cannot make up for the rest |
 | `readiness.hazard_weight` | number | How much a hazard counts next to a base stat in that comparison |
-| `readiness.ready_at` | number | How ready a blob must be for the map to show a checkpoint as ready. The web app reads it |
-| `readiness.low_at` | number | How ready a blob must be for the map to show a checkpoint as a little low, not risky. Below `ready_at`. The web app reads it |
+| `readiness.low_at` | number | For the pop-up before sending: a blob's stat at or above this share of the recommended level, but below the level itself, is shown gold. Below it, red. At or above the level, green. The web app reads it |
 | `odds.death_curve` | curve | From how ready the blob is to its chance of dying |
 | `odds.rank_death_curve` | curve | From rank to a multiplier on the chance of dying. Rank is counted from 0 for `rookie` to 6 for `grandmaster` |
 | `odds.rank_relief_curve` | curve | From rank to the share of a shortfall that rank makes up for |
@@ -458,13 +463,16 @@ The web app can read every collection, so it must leave these out of anything it
 - **`worlds.seed`**. It would let a player predict results.
 - **`users.password_hash`**.
 - **`worlds.step`**, for the same reason as the seed.
+- **`expeditions.doomed_at` and `expeditions.rolled`.** They tell how a trip will go before the blob gets there.
 - **Hidden stat keys in `blobs.mutations`.**
 - **Anything from another user's world.**
 
 ## 6. What is not stored
 
 - **Where a blob is on the map.** How a blob's token moves across the map is for show, so the web app draws it itself from `location`, `checkpoint`, `heading`, `stretch_started_at` and `next_change_at`.
-- **A checkpoint's readiness band.** The web app works out ready, a little low or risky from the blob's `stats_now`, the checkpoint's `recommended` levels and the `readiness` keys in `config`, the same way the engine measures readiness.
+- **The colours before sending.** The web app colours each of a blob's stats green, gold or red from `stats_now`, the checkpoint's `recommended` levels and `readiness.low_at`.
+- **The gains shown on a blob's card.** The web app adds them up from the trip's `log`.
+- **How many blobs are waiting, exploring and coming home.** The web app counts them from `location` and `heading`.
 - **Activities at home and the activity lines.** They are for show and change no rule, so the web app picks and animates them itself. The lists of lines live with the web app's own files.
 - **A blob's size.** The web app draws it from `age`.
 - **Pairs.** Two blobs pair, breed and are done. Only `times_bred` and `last_bred_at` remember it.
@@ -493,7 +501,7 @@ Stored as lowercase strings, exactly as written here.
 | Choice | `keep_going`, `come_home` |
 | Checkpoint result | `died`, `grew`, `breakthrough`, `wild_mate` |
 | Friendship tier | `strangers`, `acquaintances`, `friends`, `close_friends`, `best_friends` |
-| Event type | `born`, `grew_up`, `died`, `befriended`, `friendship_grew`, `friendship_ended`, `love_level_changed`, `expedition_left`, `expedition_returned`, `rank_up`, `evolved_stat_gained`, `achievement`, `world_ended` |
+| Event type | `born`, `grew_up`, `died`, `befriended`, `friendship_grew`, `friendship_ended`, `love_level_changed`, `expedition_left`, `expedition_returned`, `checkpoint_reached`, `rank_up`, `evolved_stat_gained`, `achievement`, `world_ended` |
 | Action type | `create_world`, `give_love`, `name_blob`, `send_expedition`, `expedition_choice`, `matchmake`, `open_biome`, `expand_meadow`, `raise_love_cap`, `make_beloved`, `delete_account` |
 | Action status | `pending`, `done`, `rejected` |
 | Curve shape | `linear`, `logistic`, `exponential` |

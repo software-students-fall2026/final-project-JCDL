@@ -32,7 +32,8 @@ A bloodline you can watch and care for.
 
 Risk, and a reason to take it. The expedition model in [game-spec.md](game-spec.md), section 12: the player decides at each checkpoint whether a blob keeps going or comes home.
 
-- Sending a blob into the Whispering Woods from the map, with each checkpoint marked ready, a little low or risky for it.
+- Sending a blob into the Whispering Woods from the map, to the checkpoint the player picks, after a pop-up compares its stats with the recommended ones in green, gold and red.
+- A blob's card showing the gains of its trip so far, and the map button showing how many blobs are waiting, exploring and coming home.
 - Checkpoints, what can happen at each one, and the choice to keep going or come home.
 - Fatigue and health on a trip, the way home, and quicker known paths.
 - Stat growth, evolved stats and ranks.

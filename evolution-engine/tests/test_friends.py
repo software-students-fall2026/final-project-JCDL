@@ -907,7 +907,10 @@ def test_founders_grow_through_every_tier_and_death_ends_every_friendship(db):
     after every pair has passed 24 and become Best friends.
     """
     load_features()
-    stored = {"time": {"speed": HOUR}, "friends": {"meet_chance_per_hour": 1}}
+    stored = {
+        "time": {"speed": HOUR, "away_cap_seconds": 30 * 24 * HOUR},
+        "friends": {"meet_chance_per_hour": 1},
+    }
     db.config.insert_one({"_id": "config", **stored})
     user_id = db.users.insert_one({"last_seen_at": NOW}).inserted_id
     action = {"_id": ObjectId(), "user_id": user_id, "type": "create_world"}

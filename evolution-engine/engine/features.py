@@ -13,6 +13,8 @@ FEATURES = (
     "engine.recovery",
     "engine.love",
     "engine.friends",
+    "engine.trips",
+    "engine.achievements",
 )
 
 

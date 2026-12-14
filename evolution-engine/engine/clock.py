@@ -7,8 +7,8 @@ each step. Game time is real time multiplied by `config.time.speed`.
 The long-break rule (ai/decisions.md, "A 2-second tick, and the world pauses
 after the cap on time away"):
 
-- A world lives in real time while its player is away, up to
-  `time.away_cap_seconds` after `users.last_seen_at`. Then it pauses.
+- A world lives on while its player is away, for `time.away_cap_seconds`
+  of game time after `users.last_seen_at`. Then it pauses.
 - When the player comes back, the engine moves every stored time that waits
   on the clock forward by how long the world was paused, so nothing fires in
   one burst. TIMERS lists those fields.
@@ -18,7 +18,8 @@ after the cap on time away"):
   as if the world had been paused. If the engine is down while the player is
   away and the player comes back before it restarts, the whole gap is
   skipped, because only the latest `last_seen_at` is stored.
-- The cap and the slack are real seconds, not game seconds. Changing
+- The cap is in game seconds, so a faster clock reaches it sooner in real
+  time (#82). The slack is real seconds. Changing
   `time.speed` changes the pace from the next step on. Times already stored
   keep the real time they were given.
 
@@ -49,6 +50,7 @@ TIMERS = (
     ("blobs", "last_bred_at", {"alive": True}),
     ("expeditions", "stretch_started_at", {"status": "running"}),
     ("expeditions", "next_change_at", {"status": "running"}),
+    ("expeditions", "doomed_at", {"status": "running"}),
 )
 
 
@@ -94,7 +96,8 @@ def plan_advance(last_tick_at, last_seen_at, now, time_config):
     if gap > timedelta(seconds=time_config["resume_slack_seconds"]):
         paused = gap
         start = last_seen_at
-    limit = last_seen_at + timedelta(seconds=time_config["away_cap_seconds"])
+    cap = time_config["away_cap_seconds"] / time_config["speed"]
+    limit = last_seen_at + timedelta(seconds=cap)
     end = max(start, min(now, limit))
     return Advance(start, end, paused)
 

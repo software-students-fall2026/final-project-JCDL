@@ -2,12 +2,17 @@
 
 The rules themselves are `expeditions.rules` and `expeditions.rewards` in
 evolution-engine. This file only strings them together the way the decision
-entry "The simple expedition model" in ai/decisions.md says the engine will,
-so the sandbox can show what they do before the engine wiring exists.
+engine's trips (evolution-engine/engine/trips.py) do, for a player who
+sends a blob straight on at every checkpoint, so the sandbox can show the
+odds of a whole trip without a database.
 
 Simplifications, because the sandbox has no world clock:
 - A stretch's fatigue is added in one go on arrival, not bit by bit. The
-  total is the same, and `carry_on` only looks at it after a rest.
+  total is the same.
+- The roll is made at the checkpoint, not as the blob sets off. It uses the
+  fatigue the blob has on arrival, as the engine's roll does, so the odds
+  are the same. Only where a doomed blob dies differs: the engine has it
+  die somewhere on the way.
 - Gains go straight onto `stats_now`, as if the blob were a full-grown adult.
   For a child the engine adds them to `base` and scales by age, so a child's
   later checkpoints here are only approximate.
@@ -33,8 +38,8 @@ from lab.recorder import RecordingRandom
 __all__ = ["DEFAULT_CONFIG", "EVOLVED_STATS", "RANKS", "SHAPES", "evaluate"]
 
 DIED, WILD_MATE = rules.DIED, rules.WILD_MATE
-CAME_HOME, TURNED_BACK = "came_home", rewards.TURNED_BACK
-TRIP_OUTCOMES = (DIED, TURNED_BACK, CAME_HOME, WILD_MATE)
+CAME_HOME = "came_home"
+TRIP_OUTCOMES = (DIED, CAME_HOME, WILD_MATE)
 CHECKPOINTS = 3
 # Room left in the Meadow. Any number above 0 lets a wild mate happen.
 MEADOW_ROOM = 4
@@ -182,15 +187,6 @@ def _travel(blob, biome, number, config, rng):
     return checkpoint, seconds
 
 
-def _rest(blob, config):
-    """A rest at a checkpoint: fatigue recovers slowly and health heals."""
-    seconds = config["expeditions"]["rest_seconds"]
-    blob["location"] = "resting"
-    blob["fatigue"] = rules.recover(blob, seconds, config)
-    blob["health_now"] = rules.heal(blob, seconds, config)
-    return seconds
-
-
 def _arrive(blob, biome, number, config, rng):
     """The stretch to checkpoint `number` and what happens there.
 
@@ -217,14 +213,13 @@ def _arrive(blob, biome, number, config, rng):
     return {**line, "new_stats": new}, seconds
 
 
-def run_trip(blob, biome, config, seed, pushed_on=False):
+def run_trip(blob, biome, config, seed):
     """One whole trip with the real rules. The blob given is not changed.
 
     Checkpoint n's stretch and arrival use `random.Random(f"{seed}:{n}")`.
 
-    With `pushed_on`, the blob is sent straight on at every checkpoint, the
-    way a player who always picks keep going would send it: it does not stop
-    to rest and never turns back by itself, however tired.
+    The blob is sent straight on at every checkpoint, the way a player who
+    always picks keep going would send it, and comes home after the last.
 
     Returns the trip's outcome, how many checkpoints it cleared, a line per
     checkpoint it reached, its total game seconds and its Stamina gain.
@@ -242,12 +237,6 @@ def run_trip(blob, biome, config, seed, pushed_on=False):
         cleared = number
         if line["result"] == WILD_MATE:
             outcome = WILD_MATE
-            break
-        if number == CHECKPOINTS or pushed_on:
-            continue
-        seconds += _rest(blob, config)
-        if not rules.carry_on(blob, {"biome": biome, "checkpoint": number}, config):
-            outcome = TURNED_BACK
             break
     stamina = 0.0
     if outcome != DIED:
@@ -361,7 +350,7 @@ def _checkpoint_summary(trips, number):
         "fatigue": average([line["fatigue"] for line in lines]),
         "results": {
             result: average([line["result"] == result for line in lines])
-            for result in rules.RESULTS
+            for result in rules.ROLL_ORDER
         },
         "next": _what_next(trips, number),
     }
@@ -369,7 +358,7 @@ def _checkpoint_summary(trips, number):
 
 def _what_next(trips, number):
     """What the trips that reach checkpoint `number` do next, as shares of all
-    trips: die there, turn back, come home with a wild mate, finish, or go on.
+    trips: die there, come home with a wild mate, finish, or go on.
     """
     counts = Counter()
     for trip in trips:
@@ -379,7 +368,7 @@ def _what_next(trips, number):
             counts["went_on"] += 1
         else:
             counts[trip["outcome"]] += 1
-    names = (DIED, TURNED_BACK, WILD_MATE, CAME_HOME, "went_on")
+    names = (DIED, WILD_MATE, CAME_HOME, "went_on")
     return {name: counts[name] / len(trips) for name in names}
 
 

@@ -635,8 +635,9 @@ def test_founders_live_their_whole_lives_and_the_world_ends(db):
     """End to end: a new world's founders grow old, die, and the world ends.
 
     The real loop runs with the default lifespan at 3600 times real speed, so
-    one real second is one game hour and one step. Founders start as adults a
-    day old. They turn elder after 120 more hours and die after 144.
+    one real second is one game hour and one step. The cap on time away is
+    raised so the world never pauses. Founders start as adults within the
+    first fifth of adulthood, so each turns elder and dies at its own time.
     """
     load_features()
     user_id = ObjectId()
@@ -644,32 +645,30 @@ def test_founders_live_their_whole_lives_and_the_world_ends(db):
     db.config.insert_one(
         {
             "_id": "config",
-            "time": {"speed": 3600},
+            "time": {"speed": 3600, "away_cap_seconds": 30 * 24 * 3600},
             "friends": {"meet_chance_per_hour": 0},
         }
     )
     action = {"_id": ObjectId(), "user_id": user_id, "type": "create_world"}
     world_id = create_world(ActionContext(db, action, None, NOW, DEFAULT_CONFIG), 5)
+    start = {blob["_id"]: blob["age"] for blob in db.blobs.find()}
+    assert all(24 * 3600 <= age <= 48 * 3600 for age in start.values())
 
     loop.run_tick(db, NOW + timedelta(seconds=50))
     loop.run_tick(db, NOW + timedelta(seconds=100))
     assert _events(db, world_id) == []
-    assert {blob["age"] for blob in db.blobs.find()} == {(24 + 100) * 3600}
+    for blob in db.blobs.find():
+        assert blob["age"] == pytest.approx(start[blob["_id"]] + 100 * 3600)
 
     for seconds in (150, 200):
         loop.run_tick(db, NOW + timedelta(seconds=seconds))
     world = db.worlds.find_one({"_id": world_id})
-    assert (world["status"], world["step"]) == ("ended", 144)
-    assert world["ended_at"] == NOW + timedelta(seconds=144)
     founders = list(db.blobs.find({"world_id": world_id}))
     assert len(founders) == 4
     for blob in founders:
         assert (blob["alive"], blob["death_cause"]) == (False, "old_age")
-        assert blob["died_at"] == NOW + timedelta(seconds=144)
         assert blob["age"] == 7 * 24 * 3600
-    kinds = [(kind, detail) for kind, _, detail in _events(db, world_id)]
-    assert kinds == (
-        [("grew_up", "elder")] * 4 + [("died", "old_age")] * 4 + [("world_ended", None)]
-    )
-    turned_elder = db.events.find_one({"world_id": world_id, "type": "grew_up"})
-    assert turned_elder["at"] == NOW + timedelta(seconds=120)
+    assert world["status"] == "ended"
+    assert world["ended_at"] == max(blob["died_at"] for blob in founders)
+    kinds = sorted(kind for kind, _, _ in _events(db, world_id))
+    assert kinds == sorted(["grew_up"] * 4 + ["died"] * 4 + ["world_ended"])

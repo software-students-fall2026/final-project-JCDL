@@ -41,11 +41,18 @@ def founder_genes(config, rng):
     return genes
 
 
+def founder_age(config, rng):
+    """A founder's age: the end of childhood plus up to a fifth of adulthood."""
+    life = config["life"]
+    return life["child_seconds"] + rng.random() * life["adult_seconds"] / 5
+
+
 def make_founder(world_id, now, config, rng):
     """One founder blob: a generation 0 adult at home, as `blobs` stores it.
 
-    Founders arrive at the start of adulthood: their age is exactly the
-    length of childhood, which counts as adult. They have no evolved stats.
+    Founders arrive early in adulthood, each at its own age within the
+    first fifth of it, so they do not all grow old at once. They have no
+    evolved stats.
     """
     base_ranges = config["blobs"]["founder_base_ranges"]
     base = {key: pick_number(base_ranges[key], rng, False) for key in table.BASE_STATS}
@@ -68,7 +75,7 @@ def make_founder(world_id, now, config, rng):
         "evolved": {},
         "stats_now": dict(base),
         "hidden": hidden,
-        "age": config["life"]["child_seconds"],
+        "age": founder_age(config, rng),
         "life_stage": "adult",
         "health_now": base["health"],
         "fatigue": 0,
