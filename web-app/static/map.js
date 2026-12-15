@@ -28,6 +28,8 @@ const STAT_NAMES = {
   evasion: 'Evasion', heat_resistance: 'Heat resistance', poison_resistance: 'Poison resistance',
   physical_resistance: 'Physical resistance', regen: 'Regen',
 };
+// Half the width of a checkpoint's painted clearing, in percent of the painting.
+const CLEARING = 6;
 const BADGES = { waiting: '!', exploring: '→', coming_home: '←' };
 const STATES = { waiting: 'Waiting', exploring: 'Exploring', coming_home: 'Coming home' };
 
@@ -70,6 +72,49 @@ function tokenPoint(trip) {
   return here === 0 ? ROUTE[0] : spot(here);
 }
 
+// How far along the whole route a spot is, from 0 at the Meadow to 1 at checkpoint 3.
+function routeShare(index) {
+  const lengths = [0];
+  for (let i = 1; i < ROUTE.length; i += 1) {
+    lengths.push(lengths[i - 1] + Math.hypot(ROUTE[i][0] - ROUTE[i - 1][0], ROUTE[i][1] - ROUTE[i - 1][1]));
+  }
+  return lengths[Math.max(0, Math.min(ROUTE.length - 1, index))] / lengths[ROUTE.length - 1];
+}
+
+// What of a biome's trail the world has found. A checkpoint is found for good the
+// first time any blob reaches it, and the trail to the next one is uncovered as far as
+// a blob has walked it. `checkpoints` are the biome's, each with `reached`; `trips` are
+// the trips of the blobs out there now. Returns how many checkpoints are found and how
+// much of the route to draw, from 0 to 1.
+function found(checkpoints, trips) {
+  let reached = 0;
+  (checkpoints || []).forEach((checkpoint) => {
+    if (checkpoint.reached) reached = Math.max(reached, checkpoint.number);
+  });
+  (trips || []).forEach((trip) => { reached = Math.max(reached, Math.min(3, trip.checkpoint || 0)); });
+  let trail = reached ? routeShare(reached + 1) : 0;
+  (trips || []).forEach((trip) => {
+    if (trip.state !== 'exploring') return;
+    const here = Math.max(0, Math.min(3, trip.checkpoint || 0));
+    if (here >= 3) return;
+    const from = here === 0 ? 0 : routeShare(here + 1);
+    const walked = Math.max(0, Math.min(1, trip.share || 0));
+    trail = Math.max(trail, from + walked * (routeShare(here + 2) - from));
+  });
+  return { reached, trail };
+}
+
+// How much of the painting's width is uncovered, in percent from its left edge, for
+// what `found` returned. The route only ever runs to the right, so everything left of
+// its furthest found point is shown. A found checkpoint shows its whole clearing, and
+// once the last one is found the whole painting is open.
+function uncovered(seen) {
+  if (!seen || seen.trail <= 0) return 0;
+  if (seen.reached >= 3) return 100;
+  const walked = along(ROUTE, Math.min(1, seen.trail))[0] + 1;
+  return Math.max(walked, seen.reached ? ROUTE[seen.reached + 1][0] + CLEARING : 0);
+}
+
 // How many blobs are in each state, for the pills on the Map button.
 function counts(cards) {
   const found = { waiting: 0, exploring: 0, coming_home: 0 };
@@ -79,13 +124,12 @@ function counts(cards) {
   return found;
 }
 
-const api = { along, tokenPoint, counts, ROUTE };
+const api = { along, tokenPoint, counts, found, uncovered, ROUTE };
 if (typeof module !== 'undefined') module.exports = api;
 if (typeof window === 'undefined') return;
 
 const { el, run, about } = window.Actions;
 const CLOSE_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg>';
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
 let dialog = null;
 let tabs = null;
@@ -164,24 +208,28 @@ function drawTabs() {
 
 // The painting, the route over it, the checkpoints and the tokens.
 
+// The trips of the blobs that are out in one biome.
+function tripsIn(one) {
+  return Object.values(cards()).filter((card) => card.trip && card.trip.biome === one.key).map((card) => card.trip);
+}
+
+// Only the trail the world has found shows: up to the furthest checkpoint any blob
+// has reached, and on from there as far as a blob is walking right now. Each biome has
+// a painting of the land alone and the trail as its own picture on top, which is cut
+// off at that point.
 function drawRoute(one) {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('class', 'map-route');
-  svg.setAttribute('viewBox', '0 0 100 100');
-  svg.setAttribute('preserveAspectRatio', 'none');
-  svg.setAttribute('aria-hidden', 'true');
-  for (let i = 1; i < ROUTE.length; i += 1) {
-    const line = document.createElementNS(SVG_NS, 'line');
-    line.setAttribute('x1', ROUTE[i - 1][0]);
-    line.setAttribute('y1', ROUTE[i - 1][1]);
-    line.setAttribute('x2', ROUTE[i][0]);
-    line.setAttribute('y2', ROUTE[i][1]);
-    // The stretch to a checkpoint nobody has reached yet is dashed.
-    const checkpoint = one.checkpoints[Math.max(0, i - 2)];
-    if (!checkpoint || !checkpoint.reached) line.setAttribute('class', 'unknown');
-    svg.appendChild(line);
-  }
-  return svg;
+  const name = one.key.replace(/_/g, '-');
+  stage.style.backgroundImage = 'url("/static/map-' + name + '-clean.jpg")';
+  const trail = el('span', 'map-trail');
+  trail.style.backgroundImage = 'url("/static/map-' + name + '-trail.png")';
+  trail.setAttribute('aria-hidden', 'true');
+  uncover(trail, one);
+  return trail;
+}
+
+function uncover(trail, one) {
+  const open = uncovered(found(one.checkpoints, tripsIn(one)));
+  trail.style.clipPath = 'inset(0 ' + (100 - open) + '% 0 0)';
 }
 
 function drawStage() {
@@ -189,7 +237,6 @@ function drawStage() {
   stageShape = shape(false);
   stage.replaceChildren();
   if (!one) return;
-  stage.style.backgroundImage = 'url("/static/map-' + one.key.replace(/_/g, '-') + '.jpg")';
   stage.setAttribute('aria-label', 'The map of the ' + one.name);
   stage.appendChild(drawRoute(one));
 
@@ -199,12 +246,13 @@ function drawStage() {
 
   const chosen = cards()[selected];
   const visits = (chosen && chosen.visits && chosen.visits[one.key]) || [];
+  // A checkpoint no blob has reached yet is not on the map at all.
+  const known = found(one.checkpoints, tripsIn(one)).reached;
   one.checkpoints.forEach((checkpoint) => {
-    const node = el('span', 'map-node' + (checkpoint.reached ? '' : ' unknown'), checkpoint.reached ? String(checkpoint.number) : '?');
+    if (checkpoint.number > known) return;
+    const node = el('span', 'map-node', String(checkpoint.number));
     Object.assign(node.style, percent(ROUTE[checkpoint.number + 1]));
-    node.title = checkpoint.reached
-      ? 'Checkpoint ' + checkpoint.number
-      : 'Checkpoint ' + checkpoint.number + '. None of your blobs has cleared it yet';
+    node.title = 'Checkpoint ' + checkpoint.number;
     const count = visits[checkpoint.number - 1] || 0;
     if (chosen && count) node.appendChild(el('span', 'map-visits', '×' + count));
     stage.appendChild(node);
@@ -212,7 +260,8 @@ function drawStage() {
 
   Object.entries(cards()).forEach(([id, card]) => {
     if (!card.trip || card.trip.biome !== one.key) return;
-    const token = button('map-token' + (id === selected ? ' chosen' : ''), undefined, () => select(id));
+    const moving = card.trip.state === 'waiting' ? '' : ' moving';
+    const token = button('map-token' + moving + (id === selected ? ' chosen' : ''), undefined, () => select(id));
     token.dataset.blob = id;
     Object.assign(token.style, percent(tokenPoint(card.trip)));
     token.append(picture(card, 'map-token-picture'), el('span', 'map-token-name', card.name || 'A blob'));
@@ -294,6 +343,15 @@ function wordLine() {
   return line;
 }
 
+// What a trip pays the first time: deity points for each checkpoint on the way that
+// no blob of this world has cleared yet.
+function earns(count) {
+  const pill = el('span', 'map-earns', '✦ +' + count);
+  pill.title = 'New ground: ' + count + (count === 1 ? ' deity point' : ' deity points') + ' the first time a blob gets there';
+  pill.setAttribute('aria-label', pill.title);
+  return pill;
+}
+
 function sendPanel(card, one) {
   const parts = [header(card), el('h3', '', 'How far?')];
   if (!plan || !plan.destinations) {
@@ -311,6 +369,7 @@ function sendPanel(card, one) {
     pick.setAttribute('aria-pressed', String(picked === place.checkpoint));
     const note = place.allowed ? about(place.about_seconds) : 'Reach checkpoint ' + (place.checkpoint - 1) + ' first';
     pick.append(el('strong', '', 'Checkpoint ' + place.checkpoint), el('span', '', note));
+    if (place.allowed && place.earns > 0) pick.appendChild(earns(place.earns));
     pick.disabled = !place.allowed;
     list.appendChild(pick);
   });
@@ -342,7 +401,9 @@ function outPanel(id, card) {
   if (trip.state === 'waiting') {
     const onward = plan && plan.onward;
     if (onward && onward.next) {
-      parts.push(button('btn primary', 'Keep going to checkpoint ' + onward.next.checkpoint, () => openCheck(card, biome(), 'keep')));
+      const keep = button('btn primary', 'Keep going to checkpoint ' + onward.next.checkpoint, () => openCheck(card, biome(), 'keep'));
+      if (onward.next.earns > 0) keep.appendChild(earns(onward.next.earns));
+      parts.push(keep);
     }
     const homeNote = onward && onward.home_seconds !== null && onward.home_seconds !== undefined ? ' · ' + about(onward.home_seconds) : '';
     parts.push(button('btn primary', 'Come home' + homeNote, () => choose(id, 'come_home')));
@@ -415,7 +476,7 @@ let check = null;
 function checkRow(row, name) {
   const line = el('tr');
   const has = row.has === null || row.has === undefined ? 'None' : String(whole(row.has));
-  const mark = { green: '✓', gold: '▾', red: '▼' }[row.colour] || '';
+  const mark = { green: '▲', gold: '▾', red: '▼' }[row.colour] || '';
   const pill = el('span', 'check-pill ' + row.colour, has + ' ' + mark);
   const words = { green: 'meets it', gold: 'somewhat below', red: 'well below' }[row.colour] || '';
   pill.setAttribute('aria-label', name + ' has ' + has + ', ' + words);
@@ -440,6 +501,19 @@ function checkTable(place, name) {
   place.check.forEach((row) => rows.appendChild(checkRow(row, name)));
   table.append(top, rows);
   return table;
+}
+
+// What the three marks in the table mean, as on the design canvas.
+function checkLegend() {
+  const legend = el('p', 'check-legend');
+  [['green', '▲', 'At or above'], ['gold', '▾', 'A little under'], ['red', '▼', 'Far under']].forEach(([colour, mark, words]) => {
+    const item = el('span');
+    const pill = el('span', 'check-pill ' + colour, mark);
+    pill.setAttribute('aria-hidden', 'true');
+    item.append(pill, document.createTextNode(' ' + words));
+    legend.appendChild(item);
+  });
+  return legend;
 }
 
 function openCheck(card, one, kind) {
@@ -475,6 +549,7 @@ function openCheck(card, one, kind) {
     }
     parts.push(checkTable(one, name));
   });
+  parts.push(checkLegend());
   if (plan.tired) parts.push(el('p', 'check-warning', name + ' is tired. A tired blob is more likely to die and takes more damage.'));
   if (plan.hurt) parts.push(el('p', 'check-warning', name + ' is hurt. Damage comes off the health it has left.'));
   parts.push(el('p', 'card-line muted-ink', 'This is advice only. Any blob may go, and the colours promise nothing.'));
@@ -525,7 +600,7 @@ function build() {
   const close = button('close', undefined, () => dialog.close());
   close.setAttribute('aria-label', 'Close');
   close.innerHTML = CLOSE_ICON;
-  const title = el('h2', '', 'Expeditions');
+  const title = el('h2', '', 'Expedition map');
   title.id = 'map-title';
   tabs = el('div', 'card-tabs');
   tabs.setAttribute('role', 'tablist');
@@ -577,12 +652,19 @@ function update() {
   if (selected && !cards()[selected]) selected = null; // it died, or the world moved on
   if (shape(false) !== stageShape) {
     drawStage();
+    // A blob arrived, left or died: read again which checkpoints the world has found.
+    getJson('/expeditions/map').then((answer) => {
+      if (answer) { biomes = answer.biomes; if (dialog.open) { drawTabs(); drawStage(); } }
+    });
   } else {
-    // Only the tokens move.
+    // Only the tokens move, and the trail grows behind the one that walks furthest.
     stage.querySelectorAll('.map-token').forEach((token) => {
       const card = cards()[token.dataset.blob];
       if (card && card.trip) Object.assign(token.style, percent(tokenPoint(card.trip)));
     });
+    const one = biome();
+    const cover = stage.querySelector('.map-trail');
+    if (one && cover) uncover(cover, one);
   }
   if (shape(true) !== panelShape) drawPanel();
   readPlan();

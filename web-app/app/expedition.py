@@ -21,6 +21,7 @@ from flask import Blueprint, abort, g, jsonify, request
 
 from app.auth import login_required
 from app.db import active_world, get_db, now, request_action
+from app.deity import pay_for
 
 bp = Blueprint("expedition", __name__)
 
@@ -297,6 +298,36 @@ def reached(world, biome):
     return [f"{biome}:{number}" in cleared for number in range(1, CHECKPOINTS + 1)]
 
 
+def first_clear_pay(world, biome, count):
+    """The deity points each checkpoint of a biome still pays, in order.
+
+    A checkpoint pays once, the first time any blob of the world clears it, so
+    one already cleared pays 0. The last checkpoint also carries what clearing
+    the whole biome pays. Read from `deity.achievements` in the config.
+    """
+    config = get_db().config.find_one({"_id": "config"}, {"deity": 1}) or {}
+    pays = (config.get("deity") or {}).get("achievements") or {}
+    been = reached(world, biome)
+    answer = [
+        (
+            0
+            if been[number - 1]
+            else pay_for(pays.get("checkpoint_cleared"), number, f"{biome}:{number}")
+            or 0
+        )
+        for number in range(1, count + 1)
+    ]
+    whole = any(
+        isinstance(entry, dict)
+        and entry.get("key") == "biome_cleared"
+        and entry.get("item") == biome
+        for entry in world.get("achievements") or []
+    )
+    if answer and not whole:
+        answer[-1] += pay_for(pays.get("biome_cleared")) or 0
+    return answer
+
+
 def biome_list(world, settings):
     """Every biome as the map draws it: open or locked, and its checkpoints."""
     opened = world.get("open_biomes") or ["whispering_woods"]
@@ -317,17 +348,21 @@ def biome_list(world, settings):
     return answer
 
 
-def destinations(blob, biome, config):
+def destinations(world, blob, biome, config):
     """Each checkpoint the blob could be sent to, with its time and its stats check.
 
     A checkpoint is allowed when it is the first, or the blob has reached the
-    one before it on an earlier trip.
+    one before it on an earlier trip. `earns` is the deity points the trip
+    would pay if the blob gets there: every checkpoint on the way that no blob
+    of the world has cleared yet.
     """
     settings = config[0]
     low_at = (settings.get("readiness") or {}).get("low_at", DEFAULT_LOW_AT)
     visits = visits_of(blob, biome)
+    stretches = checkpoints_of(settings, biome)
+    pays = first_clear_pay(world, biome, len(stretches))
     answer = []
-    for number, stretch in enumerate(checkpoints_of(settings, biome), start=1):
+    for number, stretch in enumerate(stretches, start=1):
         answer.append(
             {
                 "checkpoint": number,
@@ -336,13 +371,14 @@ def destinations(blob, biome, config):
                     blob, biome, range(1, number + 1), config
                 ),
                 "visits": visits[number - 1],
+                "earns": sum(pays[:number]),
                 "check": stats_check(blob, stretch, low_at),
             }
         )
     return answer
 
 
-def onward(blob, config):
+def onward(world, blob, config):
     """What a waiting blob's two choices mean: the next checkpoint and the way home."""
     trip = get_db().expeditions.find_one(
         {"_id": blob.get("expedition_id"), "status": "running"}, TRIP_FIELDS
@@ -363,6 +399,7 @@ def onward(blob, config):
         answer["next"] = {
             "checkpoint": here + 1,
             "about_seconds": about_seconds(blob, biome, [here + 1], config),
+            "earns": first_clear_pay(world, biome, len(stretches))[here],
             "check": stats_check(blob, stretches[here], low_at),
         }
     return answer
@@ -390,12 +427,12 @@ def plan(blob_id):
     config = game_config(world)
     answer = {"name": blob.get("name"), **warnings(blob, config[0])}
     if blob.get("location") == "resting":
-        answer["onward"] = onward(blob, config)
+        answer["onward"] = onward(world, blob, config)
     elif blob.get("location") == "home":
         biome = request.args.get("biome")
         if biome not in BIOMES:
             abort(400)
-        answer["destinations"] = destinations(blob, biome, config)
+        answer["destinations"] = destinations(world, blob, biome, config)
     else:
         # A blob on the road can be neither sent nor asked to choose.
         abort(400)

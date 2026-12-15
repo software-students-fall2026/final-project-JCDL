@@ -48,7 +48,7 @@ def test_an_achievement_pays_its_points_once_per_item(db):
     """The first clear of a checkpoint pays; clearing it again pays nothing."""
     world = _world(db)
     ctx = _ctx(db, world)
-    paid = DEFAULT_CONFIG["deity"]["achievements"]["checkpoint_cleared"][0]
+    paid = DEFAULT_CONFIG["deity"]["achievements"]["checkpoint_cleared"][f"{WOODS}:1"]
     assert achievements.award(ctx, "checkpoint_cleared", f"{WOODS}:1") == paid
     later = _ctx(db, world, NOW + timedelta(hours=1))
     assert achievements.award(later, "checkpoint_cleared", f"{WOODS}:1") == 0
@@ -78,14 +78,16 @@ def test_a_different_item_is_a_new_achievement(db):
         f"{WOODS}:2",
         "experienced",
     ]
-    assert stored["deity_points"] == 1 + 2 + 1
+    assert stored["deity_points"] == 1 + 1 + 1
 
 
 def test_a_list_pays_by_checkpoint_and_a_mapping_by_rank(db):
     """Deeper checkpoints and higher ranks pay more, as the config lists them."""
     world = _world(db)
     ctx = _ctx(db, world)
-    assert achievements.award(ctx, "checkpoint_cleared", f"{DESERT}:3") == 3
+    assert achievements.award(ctx, "checkpoint_cleared", f"{DESERT}:3") == 4
+    assert achievements.award(ctx, "checkpoint_cleared", f"{DESERT}:1") == 2
+    assert achievements.award(ctx, "checkpoint_cleared", f"{WOODS}:2") == 1
     assert achievements.award(ctx, "rank_reached", "master") == 5
     assert achievements.award(ctx, "rank_reached", "professional") == 2
 
@@ -168,9 +170,9 @@ def test_points_can_be_overridden_and_are_kept_on_the_entry(db):
 def test_award_keeps_the_context_world_up_to_date(db):
     """A later step in the same wake-up sees the new points."""
     world = _world(db, deity_points=4)
-    achievements.award(_ctx(db, world), "biome_cleared", WOODS)
-    assert world["deity_points"] == 6
-    assert world["achievements"][0]["key"] == "biome_cleared"
+    achievements.award(_ctx(db, world), "checkpoint_cleared", f"{WOODS}:3")
+    assert world["deity_points"] == 7
+    assert world["achievements"][0]["key"] == "checkpoint_cleared"
 
 
 def test_an_achievement_in_another_world_does_not_count(db):
@@ -322,3 +324,12 @@ def test_opening_a_biome_is_refused_without_changing_anything(
 def test_open_biome_is_registered():
     """The loop finds the handler by its action type."""
     assert REGISTRY.handlers["open_biome"] is achievements.open_biome
+
+
+def test_clearing_a_whole_biome_pays_nothing_on_top(db):
+    """The last checkpoint carries the reward; the biome itself adds no points."""
+    world = _world(db)
+    ctx = _ctx(db, world)
+    assert achievements.award(ctx, "checkpoint_cleared", f"{WOODS}:3") == 3
+    assert achievements.award(ctx, "biome_cleared", WOODS) == 0
+    assert db.worlds.find_one({"_id": world["_id"]})["deity_points"] == 3

@@ -162,11 +162,8 @@ def test_the_tree_shows_what_each_achievement_pays_and_what_is_earned(
     assert tree["Ranks"]["Hardened"] == {"label": "Hardened", "pays": 2, "earned": True}
     assert tree["Ranks"]["Experienced"]["earned"] is False
     assert tree["Ranks"]["Master"]["pays"] is None
-    woods, desert = tree["Whispering Woods"], tree["Sunscorch Desert"]
-    assert [node["earned"] for node in woods.values()] == [False, True, False, False]
-    assert [node["pays"] for node in woods.values()] == [1, 2, 3, 2]
-    assert desert["All three"]["earned"] is True
-    assert desert["Checkpoint 2"]["earned"] is False
+    # What a checkpoint pays is shown on the Map, not as a track here.
+    assert "Whispering Woods" not in tree and "Sunscorch Desert" not in tree
     firsts = tree["Firsts"]
     assert firsts["The Meadow is full"]["earned"] is True
     assert firsts["First Beloved"] == {
@@ -196,9 +193,9 @@ def test_an_empty_payment_list_pays_nothing_known(client, db, signup):
     """A list with no entries shows no pay instead of breaking the tree."""
     own_world(db, signup)
     db.config.insert_one(
-        {"_id": "config", "deity": {"achievements": {"checkpoint_cleared": []}}}
+        {"_id": "config", "deity": {"achievements": {"evolved_stat": []}}}
     )
-    assert tracks(client)["Whispering Woods"]["Checkpoint 1"]["pays"] is None
+    assert tracks(client)["Evolved stats"]["1 found"]["pays"] is None
 
 
 def test_matchmake_offers_only_adults_at_home_that_can_still_breed(client, db, signup):

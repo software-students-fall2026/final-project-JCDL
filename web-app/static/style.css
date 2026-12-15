@@ -209,6 +209,13 @@ body.meadow-home { margin: 0; font-family: var(--round); color: var(--ink); colo
 .popup .btn.primary { min-height: 48px; padding: 8px 20px; background: var(--button); border: 3px solid var(--ink); border-radius: 16px;
   box-shadow: 0 4px 0 rgba(59, 42, 79, .45); color: var(--ink); font: 600 17px var(--round); }
 
+/* Profile: the canvas's cream and pink buttons beside the gold one. */
+.popup .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.popup .btn-row form { margin: 0; }
+.popup .btn-row .btn:not(.primary) { min-height: 48px; padding: 8px 20px; background: var(--cream); border: 3px solid var(--ink); border-radius: 16px;
+  box-shadow: 0 4px 0 rgba(59, 42, 79, .45); color: var(--ink); font: 600 17px var(--round); }
+.popup .btn-row .btn.danger { background: #ffc2d6; }
+
 /* The old username pill, when it shows on the full-screen pages, matches the cream chips. */
 body.fullscreen .hud { top: 18px; right: 20px; }
 body.fullscreen .pill { background: var(--cream); border: 3px solid var(--ink); color: var(--ink); font: 600 15px var(--round);
@@ -245,10 +252,40 @@ button.chip { cursor: pointer; }
 .blob-card { width: min(520px, calc(100% - 56px)); display: flex; flex-direction: column; gap: 14px; }
 .blob-card:not([open]) { display: none; }
 .card-top { display: flex; gap: 16px; align-items: center; }
-.card-picture { width: 96px; flex: none; }
+.card-picture { width: 128px; height: 112px; flex: none; box-sizing: border-box; padding: 8px 14px 4px; display: flex; align-items: flex-end;
+  justify-content: center; background: #d9efc4; border: 3px solid var(--ink); border-radius: 20px; }
 .card-picture svg { width: 100%; height: auto; display: block; overflow: visible; }
 .card-who h2 { margin: 0; font: 700 30px/1.1 Fredoka, "Trebuchet MS", system-ui, sans-serif; color: var(--ink); }
 .card-sub { font-size: 16px; color: #7a6a8c; font-weight: 600; }
+.card-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.card-pill { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 12px; background: #fff; border: 2.5px solid var(--ink);
+  border-radius: 999px; font: 600 16px/1.4 var(--round); white-space: nowrap; }
+.card-pill-label { font-size: 12px; color: #7a6a8c; text-transform: uppercase; letter-spacing: .06em; }
+/* Naming a child (meadow.js). */
+.popup.name-card { width: min(460px, calc(100% - 56px)); }
+.popup.name-card:not([open]) { display: none; }
+.popup.name-card[open] { display: flex; flex-direction: column; gap: 14px; }
+.name-field { display: flex; flex-direction: column; gap: 6px; font-size: 16px; font-weight: 600; }
+.name-field input { min-height: 48px; box-sizing: border-box; padding: 8px 14px; background: #fff; color: var(--ink);
+  border: 3px solid var(--ink); border-radius: 14px; font: 500 18px var(--round); }
+.news-row .news-name { flex: none; margin-left: auto; min-height: 44px; padding: 4px 12px; background: var(--button); border: 2.5px solid var(--ink);
+  border-radius: 12px; color: var(--ink); font: 600 14px var(--round); cursor: pointer; }
+/* Picking a blob up (blob.js): it follows the pointer at once, in front of the others. */
+.meadow .blob[role="button"] { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.meadow .blob.dragging { transition: none; cursor: grabbing; z-index: 60 !important; }
+/* The waiting card while the engine makes a new world. */
+.making { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 56px)); box-sizing: border-box;
+  padding: 28px 26px 22px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; background: var(--cream);
+  border: 4px solid var(--ink); border-radius: 26px; box-shadow: 0 8px 0 rgba(59, 42, 79, .5); color: var(--ink); font-family: var(--round); }
+.making h2 { margin: 0; font: 700 30px/1.1 var(--round); }
+.making p { margin: 0; font-size: 17px; }
+.making-blobs { display: flex; gap: 12px; align-items: flex-end; height: 104px; }
+.making-blobs span { display: block; transform-origin: 50% 100%; animation: making-hop 2.4s ease-in-out infinite; }
+.making-blobs svg { display: block; width: 100%; height: auto; overflow: visible; }
+@keyframes making-hop { 0%, 30%, 100% { transform: translateY(0) scale(1, 1); } 4% { transform: translateY(0) scale(1.18, .78); }
+  9% { transform: translateY(-14%) scale(.86, 1.18); } 15% { transform: translateY(-34%) scale(.97, 1.04); }
+  20% { transform: translateY(-10%) scale(.9, 1.12); } 23% { transform: translateY(0) scale(1.25, .7); } 26% { transform: translateY(0) scale(.95, 1.06); } }
+@media (prefers-reduced-motion: reduce) { .making-blobs span { animation: none; } }
 .card-line { margin: 0; font-size: 16px; }
 .card-tabs { display: flex; gap: 8px; }
 .card-tab-button { min-height: 44px; padding: 4px 16px; background: transparent; color: var(--ink);
@@ -258,9 +295,20 @@ button.chip { cursor: pointer; }
 .meter-head { display: flex; justify-content: space-between; font-size: 16px; font-weight: 600; margin-bottom: 4px; }
 .meter-track { height: 16px; background: #eadfcd; border: 2.5px solid var(--ink); border-radius: 999px; overflow: hidden; }
 .meter-fill { height: 100%; }
-.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
-.stat-row { display: flex; justify-content: space-between; padding: 6px 12px; background: #fff;
-  border: 2.5px solid var(--ink); border-radius: 12px; font-size: 16px; }
+/* About: a plain list of stats, as in the canvas. Each row is a button that opens its graph. */
+.stat-list { display: flex; flex-direction: column; }
+.stat-item { border-bottom: 2px solid #e2d3bd; }
+.stat-row { width: 100%; min-height: 46px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 2px 4px 2px 2px;
+  background: none; border: 0; color: var(--ink); font-family: var(--round); text-align: left; cursor: pointer; }
+.stat-row:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 8px; }
+.stat-name { flex: 1; font-weight: 600; font-size: 18px; }
+.stat-gain { font-weight: 600; font-size: 15px; color: #2f7a1f; }
+.stat-value { min-width: 44px; text-align: right; font-weight: 700; font-size: 20px; }
+.stat-chevron { display: flex; transition: transform .15s; }
+.stat-chevron.open { transform: rotate(90deg); }
+.stat-graph { padding: 4px 4px 12px; }
+.stat-graph .rel-note { margin: 6px 0 0; }
+@media (prefers-reduced-motion: reduce) { .stat-chevron { transition: none; } }
 .mutation { margin-left: 4px; color: #b38cf5; }
 @media (prefers-reduced-motion: reduce) { .love-puff, .love-sparks { animation-duration: 2.5s; } }
 
@@ -481,6 +529,7 @@ button.tree-blob:hover { background: #fffbf2; }
 .news-group .news-row:last-child { border-bottom: 0; }
 .popup.news .btn.deity-earn { margin: 0 10px 12px 0; }
 .popup.lost-card { text-align: center; }
+.popup.lost-card .btn-row { justify-content: center; margin-top: 12px; }
 
 /* The expedition map (map.js): the painting on the left, the panel on the right. */
 .popup.expedition-map { width: min(1100px, calc(100% - 56px)); }
@@ -489,14 +538,11 @@ button.tree-blob:hover { background: #fffbf2; }
 .map-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 .map-stage { position: relative; aspect-ratio: 16 / 10; background: #cfdbe6 center / cover no-repeat; border: 3px solid var(--ink);
   border-radius: 20px; overflow: hidden; }
-.map-route { position: absolute; inset: 0; width: 100%; height: 100%; }
-.map-route line { stroke: var(--cream); stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.map-route line.unknown { stroke-dasharray: 3 9; opacity: .85; }
+.map-trail { position: absolute; inset: 0; pointer-events: none; background: center / cover no-repeat; transition: clip-path 1s linear; }
 .map-home, .map-node, .map-token { position: absolute; transform: translate(-50%, -50%); }
 .map-home { padding: 2px 12px; background: var(--cream); border: 3px solid var(--ink); border-radius: 999px; font-size: 14px; font-weight: 600; }
 .map-node { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: var(--button);
   border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 4px 0 rgba(59, 42, 79, .45); font: 700 20px var(--round); }
-.map-node.unknown { background: var(--cream); border-style: dashed; color: var(--muted-ink); box-shadow: none; }
 .map-visits { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 4px; padding: 0 8px; background: var(--cream);
   border: 2px solid var(--ink); border-radius: 999px; font-size: 12px; white-space: nowrap; }
 .map-token { z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 0; background: none; border: 0; cursor: pointer;
@@ -526,6 +572,7 @@ button.tree-blob:hover { background: #fffbf2; }
 .map-destinations { display: flex; flex-direction: column; gap: 8px; }
 .map-destination { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px; background: #fff;
   border: 3px solid #e2d3bd; border-radius: 16px; font: 500 15px var(--round); color: var(--ink); cursor: pointer; text-align: left; }
+.map-earns { flex: none; margin-left: 8px; padding: 0 8px; background: #e6d9fb; border: 2px solid var(--ink); border-radius: 999px; font: 700 13px/1.5 var(--round); color: var(--ink); }
 .map-destination strong { font-weight: 700; font-size: 16px; }
 .map-destination.chosen { border-color: var(--ink); background: #fff3c9; }
 .map-destination:disabled { opacity: .6; cursor: default; }
@@ -539,11 +586,16 @@ button.tree-blob:hover { background: #fffbf2; }
 .check-table th, .check-table td { padding: 8px 6px; text-align: left; border-bottom: 2px dashed #e2d3bd; }
 .check-table thead th { font-size: 14px; color: var(--muted-ink); }
 .check-pill { display: inline-block; min-width: 64px; padding: 1px 10px; border: 2.5px solid var(--ink); border-radius: 999px; font-weight: 700; text-align: center; }
+.check-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 12px; font-size: 14px; }
+.check-legend .check-pill { min-width: 0; padding: 0 8px; font-size: 13px; }
 .check-pill.green { background: #8ed36b; }
 .check-pill.gold { background: #ffd36b; }
 .check-pill.red { background: #f08a7a; }
 .check-warning { padding: 8px 12px; background: #ffe1dc; border: 2.5px solid #c0503c; border-radius: 14px; font-size: 15px; font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .map-token { transition: none; } }
+/* A blob on the move bobs as it walks. */
+.map-token.moving .map-token-picture { animation: map-walk .6s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes map-walk { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-5px) scale(.96, 1.05); } }
+@media (prefers-reduced-motion: reduce) { .map-token, .map-trail { transition: none; } .map-token.moving .map-token-picture { animation: none; } }
 
 /* The speed button and its menu. The speed changes game time only; nothing here
    touches how the blobs move. */
