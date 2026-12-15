@@ -245,8 +245,9 @@ def matchmake(ctx):
     must have room. The rest between breedings does not apply. The children
     are rolled as for a pairing of their own, but a Matchmake always gives
     at least one, so the points are never spent for nothing. The points are
-    taken before anything is stored, so no child is ever born for free. The rolls come from a generator seeded
-    by the world and the action, so the same action gives the same children.
+    taken before anything is stored, so no child is ever born for free. The
+    rolls come from a generator seeded by the world and the action, so the
+    same action gives the same children.
     """
     ids = [ctx.payload.get("blob_a"), ctx.payload.get("blob_b")]
     if None in ids or ids[0] == ids[1]:
