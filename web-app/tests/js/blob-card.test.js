@@ -43,3 +43,10 @@ test('a lone point sits in the middle', () => {
   const box = { left: 10, right: 110, top: 0, bottom: 100 };
   assert.deepStrictEqual(plot([{ value: 3 }], { low: 2, high: 4 }, box), [{ x: 60, y: 50 }]);
 });
+
+test('a value below 0 stays inside the axis', () => {
+  const flat = scale([-3, -3]);
+  assert.ok(flat.low <= -3 && flat.high >= -3);
+  const wide = scale([-5, 5]);
+  assert.ok(wide.low <= -5 && wide.high >= 5);
+});

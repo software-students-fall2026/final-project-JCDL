@@ -154,7 +154,11 @@ function aboutTab(card) {
     row.type = 'button';
     row.style.cssText = 'font: inherit; color: inherit; cursor: pointer; text-align: left;';
     row.title = 'See how ' + label + ' has changed';
-    row.addEventListener('click', () => { view = 'graph'; graphKey = key; readHistory(card); draw(card); });
+    row.dataset.stat = key;
+    row.addEventListener('click', () => {
+      view = 'graph'; graphKey = key; readHistory(card); draw(card);
+      dialog.querySelector('.rel-back').focus();
+    });
     const value = el('strong', '', String(whole(stats[key])));
     row.append(el('span', '', label), value);
     if (mutated.has(key)) {
@@ -190,11 +194,15 @@ function series(history, key) {
 }
 
 // Whole numbers for the up-and-down axis: the lowest and highest line, and each line
-// between. Never below 0, and never fewer than two steps apart.
+// between. Never fewer than two steps apart, and never below 0 unless a value is.
 function scale(values) {
-  let low = Math.floor(Math.min(...values));
+  const least = Math.min(...values);
+  let low = Math.floor(least);
   let high = Math.ceil(Math.max(...values));
-  if (high - low < 2) { low = Math.max(0, low - 1); high = Math.max(high + 1, low + 2); }
+  if (high - low < 2) {
+    low = least >= 0 ? Math.max(0, low - 1) : low - 1;
+    high = Math.max(high + 1, low + 2);
+  }
   const step = Math.ceil((high - low) / 4);
   const ticks = [];
   for (let tick = low; tick < high; tick += step) ticks.push(tick);
@@ -276,7 +284,7 @@ function readHistory(card) {
     .then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error('no history'))))
     .then((data) => { histories[id] = data.history || []; })
     .catch(() => { if (!histories[id]) histories[id] = false; })
-    .then(() => { if (dialog.open && shownId === id && view === 'graph') draw(shown || card); });
+    .then(() => { if (dialog.open && shownId === id && view === 'graph') redraw(shown || card); });
 }
 
 function graph(card) {
@@ -286,19 +294,23 @@ function graph(card) {
   name.id = 'blob-card-name';
   const back = el('button', 'rel-back', '← Back to ' + (card.name || 'the blob'));
   back.type = 'button';
-  back.addEventListener('click', () => { view = 'card'; tab = 'about'; draw(card); });
+  back.addEventListener('click', () => {
+    view = 'card'; tab = 'about'; draw(card);
+    const row = dialog.querySelector('.stat-row[data-stat="' + graphKey + '"]');
+    if (row) row.focus();
+  });
   const now = el('p', 'card-line');
-  now.append(el('strong', '', 'Now: '), document.createTextNode(String(whole((card.stats || {})[graphKey]))));
+  now.append(el('strong', '', 'Now: '), document.createTextNode(tenth(Number((card.stats || {})[graphKey]) || 0)));
   const body = el('div', 'card-tab');
   const history = histories[shownId];
   const points = series(history, graphKey);
   const note = who + ' gets a point each time it comes home from an expedition.';
+  body.setAttribute('aria-live', 'polite');
   if (history === null) body.append(el('p', 'rel-note', 'Looking it up...'));
   else if (history === false) body.append(el('p', 'rel-note', 'The graph could not be read. Try again in a moment.'));
   else if (!points.length) body.append(el('p', 'card-line', 'No trips home yet.'), el('p', 'rel-note', note));
   else body.append(chart(points, label), el('p', 'rel-note', note));
   dialog.append(closeButton(), name, back, now, body);
-  back.focus();
 }
 
 function closeButton() {
@@ -434,8 +446,18 @@ function open(id, cards) {
   if (!dialog.open) dialog.showModal();
 }
 
+// Draw again without moving the player: whichever button had the keyboard keeps it.
+function redraw(card) {
+  const held = [...dialog.querySelectorAll('button')].indexOf(document.activeElement);
+  draw(card);
+  const again = dialog.querySelectorAll('button')[held];
+  if (again) again.focus();
+}
+
 function update(card) {
-  if (dialog && dialog.open && shown === card) draw(card);
+  if (!dialog || !dialog.open || shown !== card) return;
+  // A graph only changes when its history is read, so the page's refresh leaves it be.
+  if (view !== 'graph') redraw(card);
 }
 
 if (typeof module !== 'undefined') module.exports = { series, scale, plot };
