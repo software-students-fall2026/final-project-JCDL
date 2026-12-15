@@ -1,0 +1,7 @@
+# Only on the Droplet, added on top of docker-compose.yml through COMPOSE_FILE
+# in the server's .env. It serves the web app on port 80, the plain web port,
+# instead of 5001. Everything else is the same as on a developer's machine.
+services:
+  web-app:
+    ports: !override
+      - "80:8000"
