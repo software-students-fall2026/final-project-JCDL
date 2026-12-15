@@ -3,7 +3,16 @@
 import math
 
 from bson import ObjectId
-from flask import Blueprint, abort, g, jsonify, redirect, render_template, url_for
+from flask import (
+    Blueprint,
+    abort,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 
 from app.auth import login_required
 from app.db import (
@@ -26,6 +35,7 @@ bp = Blueprint("world", __name__)
 # Only what the page needs. Hidden stats, seed and step never leave the server.
 BLOB_FIELDS = {
     "name": 1,
+    "named_by_player": 1,
     "genes": 1,
     "life_stage": 1,
     "stats_now": 1,
@@ -51,6 +61,8 @@ LOVE_PER_TAP = 1
 DEFAULT_MOST_LOVE = 50
 DEFAULT_REFILL_PER_HOUR = 1.25
 DEFAULT_LEVEL_STARTS = {"liked": 4, "cared_for": 20, "loved": 40}
+# The longest name a player can give, as the engine checks it (engine/naming.py).
+LONGEST_NAME = 14
 HIDDEN_STATS = {"luck", "talent", "fertility"}
 FRIEND_TIERS = (
     "strangers",
@@ -237,6 +249,7 @@ def blob_cards(blobs, love_max, trips=None, love_full=None):
     return {
         str(blob["_id"]): {
             "name": blob.get("name"),
+            "named": bool(blob.get("named_by_player")),
             "genes": blob.get("genes") or {},
             "life_stage": blob.get("life_stage"),
             "rank": blob.get("rank"),
@@ -292,6 +305,32 @@ def give_love(blob_id):
     if blob is None:
         abort(404)
     action_id = request_love(g.user["_id"], world["_id"], blob["_id"], LOVE_PER_TAP)
+    return jsonify({"action_id": str(action_id)}), 202
+
+
+@bp.route("/blobs/<blob_id>/name", methods=("POST",))
+@login_required
+def name_blob(blob_id):
+    """Ask the engine to name one of the player's own living blobs.
+
+    Only the form is checked here: some text, not too long. The engine decides
+    whether the blob may be named, which is only while it is a child.
+    """
+    world = own_world_or_404()
+    blob = get_db().blobs.find_one(
+        {"_id": object_id_or_404(blob_id), "world_id": world["_id"], "alive": True},
+        {"_id": 1},
+    )
+    if blob is None:
+        abort(404)
+    body = request.get_json(silent=True)
+    name = body.get("name") if isinstance(body, dict) else None
+    name = " ".join(name.split()) if isinstance(name, str) else ""
+    if not name or len(name) > LONGEST_NAME:
+        abort(400)
+    action_id = request_action(
+        g.user["_id"], world["_id"], "name_blob", {"blob_id": blob["_id"], "name": name}
+    )
     return jsonify({"action_id": str(action_id)}), 202
 
 

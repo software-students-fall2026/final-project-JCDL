@@ -209,6 +209,13 @@ function aboutTab(card) {
   const band = window.FamilyTree ? window.FamilyTree.bandName(number) + ' (' + number + ')' : String(number);
   generation.append(el('strong', '', 'Generation: '), document.createTextNode(band));
   box.appendChild(generation);
+  // Only a child can be named, so only a child's card offers it.
+  if (card.life_stage === 'child' && window.Meadow && window.Meadow.nameBlob) {
+    const rename = el('button', 'rel-back', card.named ? 'Rename it' : 'Give it a name');
+    rename.type = 'button';
+    rename.addEventListener('click', () => window.Meadow.nameBlob(shownId));
+    box.appendChild(rename);
+  }
   if (window.FamilyTree) {
     const tree = el('button', 'rel-back', 'See the Blob Tree');
     tree.type = 'button';
@@ -435,13 +442,20 @@ function draw(card) {
   const who = el('div', 'card-who');
   const name = el('h2', '', card.name || 'A blob');
   name.id = 'blob-card-name';
-  const sub = [words(card.life_stage), words(card.rank)].filter(Boolean).join(' · ');
+  // Age and rank as two labelled pills, as on the design canvas.
+  const sub = el('div', 'card-pills');
+  [['Age', words(card.life_stage)], ['Rank', words(card.rank)]].forEach(([label, value]) => {
+    if (!value) return;
+    const pill = el('span', 'card-pill');
+    pill.append(el('span', 'card-pill-label', label), el('span', '', value));
+    sub.appendChild(pill);
+  });
   const relButton = el('button', 'rel-open');
   relButton.type = 'button';
   relButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="#ffb8d1" stroke="#3b2a4f" stroke-width="2.2" stroke-linejoin="round"/></svg>';
   relButton.appendChild(el('span', '', 'Relationships'));
   relButton.addEventListener('click', () => { view = 'rel'; draw(card); });
-  who.append(name, el('div', 'card-sub', sub), el('div', 'card-line', whereabouts(card)), relButton);
+  who.append(name, sub, el('div', 'card-line', whereabouts(card)), relButton);
   top.append(picture, who);
 
   const tabs = el('div', 'card-tabs');

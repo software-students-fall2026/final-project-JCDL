@@ -384,8 +384,66 @@ function wander(element, stage) {
   }, 2400);
 }
 
+// How far a press must move, in pixels, before it is a drag and no longer a click.
+const DRAG_START = 8;
+
+// Where a dragged blob stands, in percent of the stage, for a pointer at (x, y) on the
+// screen. `box` is the stage's rectangle and `lift` how far the blob's middle is above
+// the spot it stands on, in pixels, so the blob stays under the pointer. Kept inside
+// the lane, so a blob cannot be left in the sky or under the corner buttons.
+function dropPoint(x, y, box, lift, area) {
+  const across = ((x - box.left) / box.width) * 100;
+  const up = ((box.bottom - y - lift) / box.height) * 100;
+  return {
+    x: Math.min(area.right, Math.max(area.left, across)),
+    y: Math.min(area.high, Math.max(area.low, up)),
+  };
+}
+
+// Press a blob, move, and it follows the pointer until it is let go. onStart runs once
+// when a press turns into a drag, so the caller can call off the click and the long press.
+function draggable(element, stage, onStart) {
+  let press = null;
+  // The whole page is listened to while a blob is pressed, so a fast pointer that
+  // gets ahead of the blob still carries it.
+  const move = (event) => {
+    if (!press || event.pointerId !== press.id) return;
+    if (!press.moving) {
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_START) return;
+      press.moving = true;
+      element.classList.remove('walking');
+      element.classList.add('dragging');
+      onStart();
+    }
+    const area = lane(stage);
+    const spot = dropPoint(event.clientX, event.clientY, stage.getBoundingClientRect(), element.offsetHeight * 0.29, area);
+    place(element, spot.x, spot.y, area);
+  };
+  const stop = (event) => {
+    if (!press || event.pointerId !== press.id) return;
+    const moved = press.moving;
+    press = null;
+    document.removeEventListener('pointermove', move);
+    document.removeEventListener('pointerup', stop);
+    document.removeEventListener('pointercancel', stop);
+    if (!moved) return;
+    element.classList.remove('dragging');
+    hop(element);
+  };
+  element.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || press) return;
+    press = { id: event.pointerId, x: event.clientX, y: event.clientY, moving: false };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', stop);
+    document.addEventListener('pointercancel', stop);
+  });
+  // The browser's own drag (of the picture, or a text selection) would end the press.
+  element.addEventListener('dragstart', (event) => event.preventDefault());
+}
+
 // options.onTap(blob, element) runs after a click's hop, and options.onMenu(blob, element)
 // on a right-click or a press held for half a second. Without them a click only hops.
+// options.drag lets the player pick a blob up and put it down somewhere else.
 function roam(stage, list, options) {
   const on = options || {};
   addSharedGradients();
@@ -418,6 +476,7 @@ function roam(stage, list, options) {
     }
     let held = false;
     let pressTimer;
+    element.addEventListener('pointerdown', () => { held = false; });
     element.addEventListener('click', () => {
       if (held) { held = false; return; }
       hop(element);
@@ -438,9 +497,10 @@ function roam(stage, list, options) {
       ['pointerup', 'pointerleave', 'pointercancel'].forEach((type) =>
         element.addEventListener(type, () => clearTimeout(pressTimer)));
     }
+    if (on.drag) draggable(element, stage, () => { held = true; clearTimeout(pressTimer); });
     if (stillness.matches) return;
     const again = () => {
-      if (!document.hidden) {
+      if (!document.hidden && !element.classList.contains('dragging')) {
         if (Math.random() < 0.5) wander(element, stage); else hop(element);
       }
       element.roamTimer = setTimeout(again, 2600 + Math.random() * 3800);
@@ -449,5 +509,5 @@ function roam(stage, list, options) {
   });
 }
 
-window.BlobGod = { svg, randomGenes, cleanGenes, roam, SIZE_BY_STAGE };
+window.BlobGod = { svg, randomGenes, cleanGenes, roam, dropPoint, SIZE_BY_STAGE };
 })();

@@ -65,6 +65,13 @@ function row(item) {
   const words = el('span', 'news-words', item.text);
   words.appendChild(el('span', 'news-when', ago(item.at)));
   line.append(picture, words);
+  // A newborn that still has its automatic name can be named from its birth's line.
+  if (item.name_id && window.Meadow && window.Meadow.nameBlob) {
+    const name = el('button', 'btn news-name', 'Name it');
+    name.type = 'button';
+    name.addEventListener('click', () => window.Meadow.nameBlob(item.name_id));
+    line.appendChild(name);
+  }
   return line;
 }
 

@@ -143,7 +143,7 @@ def test_meadow_hands_cards_to_the_page(client, db, signup):
     assert card["love_max"] == 50  # the engine's default until it stores its config
     assert data["per_tap"] == LOVE_PER_TAP and data["love_pool"] == 40
     assert b"blob-card.js" in page and b"meadow.js" in page
-    assert b"Right-click it to open its card" in page
+    assert b"Right-click it to see its stats" in page
     assert b"31337" not in page  # hidden stats never reach the page
 
 
