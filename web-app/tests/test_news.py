@@ -385,3 +385,28 @@ def test_every_shown_type_is_a_contract_event_type():
         "world_ended".split()
     )
     assert set(SHOWN_TYPES) == contract - {"grew_up", "love_level_changed"}
+
+
+def test_a_mishap_reads_as_the_blob_and_a_silly_reason():
+    """ "Pip <reason>.", with a reason from the list, the same every time."""
+    from app.mishaps import REASONS  # pylint: disable=import-outside-toplevel
+
+    died = {**event("died", [PIP], "mishap"), "_id": ObjectId()}
+    text = sentence(died, NAMES)
+    assert text.startswith("Pip ") and text.endswith(".")
+    assert text[len("Pip ") : -1] in REASONS
+    assert sentence(died, NAMES) == text
+
+
+def test_a_mishap_of_an_unknown_blob_still_reads():
+    """A blob with no name is "A blob" here too."""
+    died = {**event("died", [ObjectId()], "mishap"), "_id": ObjectId()}
+    assert sentence(died, NAMES).startswith("A blob ")
+
+
+def test_old_age_and_expedition_deaths_read_as_before():
+    """Only a mishap gets a reason."""
+    assert sentence(event("died", [PIP], "old_age"), NAMES) == "Pip died of old age."
+    assert sentence(event("died", [PIP], "expedition"), NAMES) == (
+        "Pip died on an expedition."
+    )

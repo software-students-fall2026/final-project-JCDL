@@ -15,6 +15,7 @@ from flask import Blueprint, abort, g, jsonify, request
 
 from app.auth import login_required
 from app.db import active_world, get_db, now
+from app.mishaps import reason_for
 
 bp = Blueprint("news", __name__)
 
@@ -81,6 +82,8 @@ ACHIEVEMENTS = {
     "meadow_full": "A full Meadow",
 }
 SOMEONE = "A blob"
+# The death cause of a death by chance. Its sentence gives a silly reason.
+MISHAP = "mishap"
 
 
 def words(value):
@@ -107,6 +110,8 @@ def sentence(event, names):
     second = who[1] if len(who) > 1 else SOMEONE
     detail = event.get("detail")
     kind = event.get("type")
+    if kind == "died" and detail == MISHAP:
+        return f"{first} {reason_for(event)}."
     if kind in TWO_BLOBS:
         return TWO_BLOBS[kind](first, second, detail)
     if kind in ONE_BLOB:
