@@ -30,9 +30,6 @@ const STAT_NAMES = {
 };
 // Half the width of a checkpoint's painted clearing, in percent of the painting.
 const CLEARING = 6;
-// The biomes with a painting of the land alone and the trail as its own picture on
-// top. The others have the trail painted in, so mist covers what is not found yet.
-const OWN_TRAIL = { whispering_woods: true };
 const BADGES = { waiting: '!', exploring: '→', coming_home: '←' };
 const STATES = { waiting: 'Waiting', exploring: 'Exploring', coming_home: 'Coming home' };
 
@@ -217,24 +214,22 @@ function tripsIn(one) {
 }
 
 // Only the trail the world has found shows: up to the furthest checkpoint any blob
-// has reached, and on from there as far as a blob is walking right now. Where the
-// trail is its own picture it is cut off at that point. Where it is painted into the
-// map, mist hides everything past it.
+// has reached, and on from there as far as a blob is walking right now. Each biome has
+// a painting of the land alone and the trail as its own picture on top, which is cut
+// off at that point.
 function drawRoute(one) {
   const name = one.key.replace(/_/g, '-');
-  const own = OWN_TRAIL[one.key];
-  stage.style.backgroundImage = 'url("/static/map-' + name + (own ? '-clean' : '') + '.jpg")';
-  const cover = el('span', own ? 'map-trail' : 'map-mist');
-  if (own) cover.style.backgroundImage = 'url("/static/map-' + name + '-trail.png")';
-  cover.setAttribute('aria-hidden', 'true');
-  uncover(cover, one);
-  return cover;
+  stage.style.backgroundImage = 'url("/static/map-' + name + '-clean.jpg")';
+  const trail = el('span', 'map-trail');
+  trail.style.backgroundImage = 'url("/static/map-' + name + '-trail.png")';
+  trail.setAttribute('aria-hidden', 'true');
+  uncover(trail, one);
+  return trail;
 }
 
-function uncover(cover, one) {
+function uncover(trail, one) {
   const open = uncovered(found(one.checkpoints, tripsIn(one)));
-  if (cover.className === 'map-trail') cover.style.clipPath = 'inset(0 ' + (100 - open) + '% 0 0)';
-  else { cover.style.left = open + '%'; cover.hidden = open >= 100; }
+  trail.style.clipPath = 'inset(0 ' + (100 - open) + '% 0 0)';
 }
 
 function drawStage() {
@@ -351,7 +346,7 @@ function wordLine() {
 // What a trip pays the first time: deity points for each checkpoint on the way that
 // no blob of this world has cleared yet.
 function earns(count) {
-  const pill = el('span', 'map-earns', '+' + count);
+  const pill = el('span', 'map-earns', '✦ +' + count);
   pill.title = 'New ground: ' + count + (count === 1 ? ' deity point' : ' deity points') + ' the first time a blob gets there';
   pill.setAttribute('aria-label', pill.title);
   return pill;
@@ -654,7 +649,7 @@ function update() {
       if (card && card.trip) Object.assign(token.style, percent(tokenPoint(card.trip)));
     });
     const one = biome();
-    const cover = stage.querySelector('.map-trail, .map-mist');
+    const cover = stage.querySelector('.map-trail');
     if (one && cover) uncover(cover, one);
   }
   if (shape(true) !== panelShape) drawPanel();

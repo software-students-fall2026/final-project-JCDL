@@ -477,10 +477,7 @@ button.tree-blob:hover { background: #fffbf2; }
 .map-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 .map-stage { position: relative; aspect-ratio: 16 / 10; background: #cfdbe6 center / cover no-repeat; border: 3px solid var(--ink);
   border-radius: 20px; overflow: hidden; }
-.map-trail, .map-mist { position: absolute; top: 0; bottom: 0; pointer-events: none; }
-.map-trail { left: 0; right: 0; background: center / cover no-repeat; transition: clip-path 1s linear; }
-.map-mist { right: 0; background: linear-gradient(to right, rgba(244, 236, 220, 0), #f4ecdc 48px); transition: left 1s linear; }
-.map-mist[hidden] { display: none; }
+.map-trail { position: absolute; inset: 0; pointer-events: none; background: center / cover no-repeat; transition: clip-path 1s linear; }
 .map-home, .map-node, .map-token { position: absolute; transform: translate(-50%, -50%); }
 .map-home { padding: 2px 12px; background: var(--cream); border: 3px solid var(--ink); border-radius: 999px; font-size: 14px; font-weight: 600; }
 .map-node { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: var(--button);
@@ -535,7 +532,7 @@ button.tree-blob:hover { background: #fffbf2; }
 /* A blob on the move bobs as it walks. */
 .map-token.moving .map-token-picture { animation: map-walk .6s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes map-walk { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-5px) scale(.96, 1.05); } }
-@media (prefers-reduced-motion: reduce) { .map-token, .map-trail, .map-mist { transition: none; } .map-token.moving .map-token-picture { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .map-token, .map-trail { transition: none; } .map-token.moving .map-token-picture { animation: none; } }
 
 /* The speed button and its menu. The speed changes game time only; nothing here
    touches how the blobs move. */
