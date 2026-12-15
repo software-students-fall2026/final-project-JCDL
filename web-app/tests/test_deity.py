@@ -369,3 +369,32 @@ def test_deity_chip_opens_the_pop_up(client, db, signup):
     assert b"data-deity-chip" in page
     assert b"3 deity points. See how to earn and spend them" in page
     assert b"deity.js" in page
+
+
+def test_generations_pay_by_their_place_in_each_five(client, db, signup):
+    """A list of payments is read as the engine reads it: 1, 1, 2, 2, then 3."""
+    own_world(
+        db,
+        signup,
+        achievements=[
+            {"key": "new_generation", "item": number, "points": 1, "earned_at": WHEN}
+            for number in range(1, 6)
+        ],
+    )
+    db.config.insert_one(
+        {
+            "_id": "config",
+            "deity": {"achievements": {"new_generation": [1, 1, 2, 2, 3]}},
+        }
+    )
+    generations = tracks(client)["New generations"]
+    assert [node["pays"] for node in generations.values()] == [1, 1, 2, 2, 3]
+    assert list(generations)[0] == "Generation 6"
+    db.config.update_one(
+        {"_id": "config"}, {"$set": {"deity.achievements.new_generation": []}}
+    )
+    assert tracks(client)["New generations"]["Generation 6"]["pays"] is None
+    db.config.update_one(
+        {"_id": "config"}, {"$set": {"deity.achievements.new_generation": 2}}
+    )
+    assert tracks(client)["New generations"]["Generation 10"]["pays"] == 2

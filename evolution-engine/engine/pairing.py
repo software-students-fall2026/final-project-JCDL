@@ -16,8 +16,13 @@ genes/inheritance.py. This module only decides who pairs and stores the
 result. The rule functions at the top are pure. Only the tick step and the
 function that stores a litter touch MongoDB.
 
+A Matchmake (spec section 11) is the same breeding, asked for by the player
+and paid for with deity points. The rest between breedings does not apply,
+and it always gives at least one child.
+
 Crash safety, the rule engine/clock.py states: the parents are written
-first, then the children, then the world, and the news last. So a crash can
+first, then the children, then the world, and the news and the
+achievements last. So a crash can
 lose a litter or an event, but never gives a pair children twice. A crash
 after the children are stored and before the world is written leaves
 `worlds.generation` one litter behind, until the next child of that
@@ -26,12 +31,16 @@ generation or a higher one is born.
 
 import itertools
 
+from engine.achievements import award_for_births
+from engine.actions import NO_BLOB_FOUND, NOT_UNDERSTOOD, Rejected
 from engine.ageing import age_factor, life_stage, stats_at
 from engine.breeding import can_breed, count_children, pair_can_breed
 from engine.events import add_event
 from engine.friends import ACQUAINTANCES, STRANGERS
 from engine.names import auto_name
-from engine.registry import tick_step
+from engine.purchases import cost_of, spend
+from engine.registry import action_handler, tick_step
+from engine.rng import rng_for
 from genes import table
 from genes.inheritance import inherit
 
@@ -39,6 +48,9 @@ HOUR = 60 * 60
 HOME = "home"
 # How many decimals a stored number keeps, like a founder's.
 DECIMALS = 2
+
+MEADOW_FULL = "The Meadow is full. Expand it before a Matchmake."
+NOT_ABLE = "Both blobs must be living adults at home with breedings left."
 
 
 def friendship_tier(blob, other_id):
@@ -171,17 +183,17 @@ def grandparents_of(ctx, pair):
     return [known[blob_id] for blob_id in ids if blob_id in known]
 
 
-def _have_children(ctx, pair, count):
+def _have_children(ctx, pair, count, rng):
     """Store the children of one pairing, in the order the module docstring gives."""
     world_id = ctx.world["_id"]
     grandparents = grandparents_of(ctx, pair)
     children = [
         make_child(
-            inherit(pair, grandparents, ctx.config, ctx.rng),
+            inherit(pair, grandparents, ctx.config, rng),
             world_id,
             ctx.now,
             ctx.config,
-            ctx.rng,
+            rng,
         )
         for _ in range(count)
     ]
@@ -195,6 +207,7 @@ def _have_children(ctx, pair, count):
     ctx.db.worlds.update_one({"_id": world_id}, {"$max": {"generation": generation}})
     for child_id in child_ids:
         add_event(ctx, "born", [child_id, *parent_ids])
+    award_for_births(ctx, children)
 
 
 @tick_step(order=40)
@@ -219,6 +232,41 @@ def pair_blobs(ctx):
         count = count_children(pair, room, ctx.config, ctx.rng)
         if count == 0:
             continue
-        _have_children(ctx, pair, count)
+        _have_children(ctx, pair, count, ctx.rng)
         room -= count
         bred.update(blob["_id"] for blob in pair)
+
+
+@action_handler("matchmake")
+def matchmake(ctx):
+    """Spend deity points to have two blobs of the player's choice breed.
+
+    Both must be living adults at home with breedings left, and the Meadow
+    must have room. The rest between breedings does not apply. Unlike a
+    pairing of their own, a Matchmake always gives at least one child, so
+    the points are never spent for nothing. The points are taken first, so
+    no child is ever born for free. The rolls come from a generator seeded
+    by the world and the action, so the same action gives the same children.
+    """
+    ids = [ctx.payload.get("blob_a"), ctx.payload.get("blob_b")]
+    if None in ids or ids[0] == ids[1]:
+        raise Rejected(NOT_UNDERSTOOD)
+    world_id = ctx.world["_id"]
+    found = ctx.db.blobs.find({"_id": {"$in": ids}, "world_id": world_id})
+    known = {blob["_id"]: blob for blob in found}
+    if len(known) != len(ids):
+        raise Rejected(NO_BLOB_FOUND)
+    # The lower id first, as a pairing of their own has it.
+    pair = [known[blob_id] for blob_id in sorted(ids)]
+    living = ctx.db.blobs.count_documents({"world_id": world_id, "alive": True})
+    room = ctx.world["capacity"] - living
+    if not all(can_breed(blob, ctx.now, ctx.config, matchmake=True) for blob in pair):
+        raise Rejected(NOT_ABLE)
+    if room <= 0:
+        raise Rejected(MEADOW_FULL)
+    spend(ctx, cost_of(ctx.config, "matchmake"))
+    rng = rng_for(
+        ctx.world["seed"], ctx.world["step"], f"matchmake:{ctx.action['_id']}"
+    )
+    count = max(1, count_children(pair, room, ctx.config, rng))
+    _have_children(ctx, pair, count, rng)

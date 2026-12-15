@@ -195,21 +195,32 @@ def earned_items(world):
     return earned
 
 
+def generation_pay(pays, number):
+    """What generation `number` pays, as the engine reads its config.
+
+    A list pays by the generation's place in its five. A number pays that
+    every time, with `new_generation_fifth` for every fifth when it is set.
+    """
+    each = pays.get("new_generation")
+    if isinstance(each, list):
+        return each[(number - 1) % len(each)] if each else None
+    if number % GENERATION_ROW == 0:
+        return pays.get("new_generation_fifth", each)
+    return each
+
+
 def generation_track(pays, earned):
     """Five generations at a time: the row that holds the next one to be born."""
     numbers = [item for item in earned if isinstance(item, int)]
     first = (max(numbers, default=0) // GENERATION_ROW) * GENERATION_ROW + 1
-    nodes = []
-    for number in range(first, first + GENERATION_ROW):
-        fifth = number % GENERATION_ROW == 0 and "new_generation_fifth" in pays
-        nodes.append(
-            {
-                "label": f"Generation {number}",
-                "pays": pays.get("new_generation_fifth" if fifth else "new_generation"),
-                "earned": number in numbers,
-            }
-        )
-    return nodes
+    return [
+        {
+            "label": f"Generation {number}",
+            "pays": generation_pay(pays, number),
+            "earned": number in numbers,
+        }
+        for number in range(first, first + GENERATION_ROW)
+    ]
 
 
 def tree(world, deity):

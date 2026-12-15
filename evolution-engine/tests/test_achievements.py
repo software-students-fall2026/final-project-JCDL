@@ -86,8 +86,45 @@ def test_a_list_pays_by_checkpoint_and_a_mapping_by_rank(db):
     world = _world(db)
     ctx = _ctx(db, world)
     assert achievements.award(ctx, "checkpoint_cleared", f"{DESERT}:3") == 3
-    assert achievements.award(ctx, "rank_reached", "master") == 3
-    assert achievements.award(ctx, "rank_reached", "professional") == 1
+    assert achievements.award(ctx, "rank_reached", "master") == 5
+    assert achievements.award(ctx, "rank_reached", "professional") == 2
+
+
+def test_each_rank_pays_one_more_than_the_rank_below(db):
+    """The six ranks above Novice pay 1 to 6 deity points, in order."""
+    ranks = "experienced professional hardened veteran master grandmaster".split()
+    pays = DEFAULT_CONFIG["deity"]["achievements"]["rank_reached"]
+    assert [pays[rank] for rank in ranks] == [1, 2, 3, 4, 5, 6]
+
+
+def test_an_evolved_stat_pays_by_how_many_the_world_has_found(db):
+    """The first two found pay 1, the next two 2 and the fifth 3, whichever they are."""
+    world = _world(db)
+    stats = ["regen", "evasion", "heat_resistance", "poison_resistance"]
+    stats.append("physical_resistance")
+    paid = [achievements.award(_ctx(db, world), "evolved_stat", key) for key in stats]
+    assert paid == [1, 1, 2, 2, 3]
+    assert achievements.award(_ctx(db, world), "evolved_stat", "regen") == 0
+    # Another achievement earned in between does not move the count on.
+    other = _world(db)
+    achievements.award(_ctx(db, other), "meadow_full")
+    assert achievements.award(_ctx(db, other), "evolved_stat", "regen") == 1
+
+
+def test_a_list_never_pays_from_before_its_start_or_past_its_end():
+    """A number under 1 pays the first entry, and one past the end the last."""
+    config = {"deity": {"achievements": {"evolved_stat": [1, 2], "cp": [4, 5]}}}
+    assert achievements.payment(config, "evolved_stat", "regen", earned=7) == 2
+    assert achievements.payment(config, "cp", "woods:0") == 4
+    assert achievements.payment(config, "cp", "woods:9") == 5
+
+
+def test_a_stored_config_from_before_the_lists_still_pays():
+    """A number for every generation, and the older key for every fifth."""
+    old = {"deity": {"achievements": {"new_generation": 1, "new_generation_fifth": 4}}}
+    assert [achievements.generation_payment(old, g) for g in (4, 5, 6)] == [1, 4, 1]
+    plain = {"deity": {"achievements": {"new_generation": 2}}}
+    assert achievements.generation_payment(plain, 5) == 2
 
 
 def test_payment_reads_numbers_lists_and_mappings():
@@ -171,29 +208,24 @@ def _earned(db, world):
 def test_the_first_child_of_a_generation_earns_it_once(db):
     """Two children of generation 1 earn one achievement, and later ones none."""
     world = _world(db, capacity=8)
-    pays = DEFAULT_CONFIG["deity"]["achievements"]
     twins = [_child(db, world), _child(db, world)]
-    assert (
-        achievements.award_for_births(_ctx(db, world), twins) == pays["new_generation"]
-    )
+    assert achievements.award_for_births(_ctx(db, world), twins) == 1
     assert achievements.award_for_births(_ctx(db, world), [_child(db, world)]) == 0
-    assert _earned(db, world) == {("new_generation", 1): pays["new_generation"]}
+    assert _earned(db, world) == {("new_generation", 1): 1}
 
 
 def test_every_fifth_generation_pays_more(db):
-    """Generations 4 and 6 pay the usual points, 5 and 10 the bigger ones."""
+    """In each five, generations pay 1, 1, 2, 2 and then 3."""
     world = _world(db, capacity=99)
-    pays = DEFAULT_CONFIG["deity"]["achievements"]
-    assert pays["new_generation_fifth"] > pays["new_generation"]
-    for generation in (4, 5, 6, 10):
+    for generation in range(1, 12):
         child = _child(db, world, generation)
         achievements.award_for_births(_ctx(db, world), [child])
-    assert _earned(db, world) == {
-        ("new_generation", 4): pays["new_generation"],
-        ("new_generation", 5): pays["new_generation_fifth"],
-        ("new_generation", 6): pays["new_generation"],
-        ("new_generation", 10): pays["new_generation_fifth"],
-    }
+    paid = _earned(db, world)
+    assert [paid[("new_generation", g)] for g in range(1, 12)] == [
+        *[1, 1, 2, 2, 3],
+        *[1, 1, 2, 2, 3],
+        1,
+    ]
 
 
 def test_a_big_mutation_is_earned_once(db):

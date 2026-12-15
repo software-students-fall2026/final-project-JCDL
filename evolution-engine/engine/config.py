@@ -163,22 +163,24 @@ DEFAULT_CONFIG = {
     "deity": {
         # Enough for nothing yet, so the first purchase is earned.
         "start_points": 1,
-        # What each achievement pays, by how hard it is. A list pays by the
-        # checkpoint's number, and a mapping by the rank (achievements.payment).
+        # What each achievement pays, by how hard it is. A list pays by a
+        # number, and a mapping by the rank (achievements.payment).
         "achievements": {
-            "new_generation": 1,
-            # Paid instead for every fifth generation.
-            "new_generation_fifth": 3,
+            # By a generation's place in its five: the fifth, the tenth and
+            # so on pay the last entry.
+            "new_generation": [1, 1, 2, 2, 3],
             "checkpoint_cleared": [1, 2, 3],
             "biome_cleared": 2,
-            "evolved_stat": 1,
+            # By how many evolved stats the world has found: the first, the
+            # second and so on.
+            "evolved_stat": [1, 1, 2, 2, 3],
             "rank_reached": {
                 "experienced": 1,
-                "professional": 1,
-                "hardened": 2,
-                "veteran": 2,
-                "master": 3,
-                "grandmaster": 3,
+                "professional": 2,
+                "hardened": 3,
+                "veteran": 4,
+                "master": 5,
+                "grandmaster": 6,
             },
             "first_wild_mate": 1,
             "first_beloved": 1,
