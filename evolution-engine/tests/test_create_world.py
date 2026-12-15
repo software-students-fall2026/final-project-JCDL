@@ -39,7 +39,8 @@ WORLD_FIELDS = {
 BLOB_FIELDS = {
     "stats_history",
     "world_id", "name", "named_by_player", "origin", "parents", "found_by",
-    "generation", "born_at", "genes", "mutations", "base", "evolved", "stats_now",
+    "generation", "born_at", "genes", "mutations", "life", "base", "evolved",
+    "stats_now",
     "hidden", "age", "life_stage", "health_now", "fatigue", "love", "love_level",
     "rank", "location", "expedition_id", "friends", "times_bred", "last_bred_at",
     "alive", "died_at", "death_cause",
@@ -286,3 +287,32 @@ def test_a_queue_retry_after_a_failed_mark_ends_done(db, monkeypatch):
     handle_pending(db, NOW, DEFAULT_CONFIG, registry)
     assert db.actions.find_one()["status"] == "done"
     assert db.worlds.count_documents({}) == 1
+
+
+def test_each_founder_draws_its_own_life_from_the_worlds_seed(db):
+    """Founders get a `life` from a generator of their own, and keep their other rolls."""
+    ctx, _ = _context(db)
+    world_id = module.create_world(ctx, 5)
+    founders = list(db.blobs.find({"world_id": world_id}).sort("_id", 1))
+    lives = [founder["life"] for founder in founders]
+    assert len({tuple(life.values()) for life in lives}) == len(lives)
+    for founder in founders:
+        life = founder["life"]
+        assert life["child_seconds"] <= founder["age"]
+        assert founder["age"] <= life["child_seconds"] + life["adult_seconds"] / 5
+    world = db.worlds.find_one({"_id": world_id})
+    plain = module.make_founders(
+        world_id, world["created_at"], ctx.config, module.rng_for(5, 0, "founders")
+    )
+    for founder, usual in zip(founders, plain):
+        for key in ("name", "genes", "base", "hidden"):
+            assert founder[key] == usual[key]
+
+
+def test_a_founder_made_without_a_life_generator_has_the_usual_life():
+    """Tests and the sandbox can still make a founder with the config's life."""
+    founder = module.make_founder("w", NOW, DEFAULT_CONFIG, random.Random(1))
+    life = DEFAULT_CONFIG["life"]
+    assert founder["life"] == {
+        key: life[key] for key in ("child_seconds", "adult_seconds", "elder_seconds")
+    }
