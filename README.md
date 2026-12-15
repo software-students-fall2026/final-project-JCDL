@@ -7,6 +7,8 @@ A god game about a tiny world of slimes. You raise a bloodline of blobs at home 
 
 This repository is the class version: a small, playable slice of the game. The rules and plans live in [docs/](docs/README.md).
 
+**Play it:** http://159.65.40.34
+
 ## Team
 
 - [Carina Ilie](https://github.com/carinutza)
@@ -31,7 +33,7 @@ Each service has its own GitHub Actions workflow: [web-app.yml](.github/workflow
 - Web app: [diallo24/blob-god-web-app](https://hub.docker.com/r/diallo24/blob-god-web-app)
 - Evolution engine: [diallo24/blob-god-evolution-engine](https://hub.docker.com/r/diallo24/blob-god-evolution-engine)
 
-Each merge to `main` publishes a new version of both.
+Each merge to `main` publishes a new version of both, then updates the live game on our DigitalOcean Droplet.
 
 ## Documentation
 

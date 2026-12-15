@@ -14,6 +14,7 @@ CONTRACT_GROUPS = (
     "blobs",
     "life",
     "love",
+    "mishaps",
     "friends",
     "breeding",
     "meadow",

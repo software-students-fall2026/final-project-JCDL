@@ -243,7 +243,9 @@ def _short_life():
     each second at home.
     """
     config = copy.deepcopy(DEFAULT_CONFIG)
-    config["life"] = {"child_seconds": 100, "adult_seconds": 300, "elder_seconds": 100}
+    config["life"].update(
+        {"child_seconds": 100, "adult_seconds": 300, "elder_seconds": 100}
+    )
     config["blobs"]["age_curve"] = {"at_birth": 0.3, "at_death": 0.6}
     config["expeditions"]["healing"]["per_second"] = 0.01
     config["expeditions"]["fatigue"]["home_recovery_per_second"] = 0.01

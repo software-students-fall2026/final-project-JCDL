@@ -68,6 +68,7 @@ def _world(db, capacity=8, generation=0, world_id="world-1"):
             "status": "active",
             "capacity": capacity,
             "generation": generation,
+            "seed": 1,
         }
     )
 
@@ -802,3 +803,64 @@ def test_matchmake_is_a_registered_action():
     """The queue hands a matchmake action to this handler."""
     load_features(FEATURES)
     assert REGISTRY.handlers["matchmake"] is pairing.matchmake
+
+
+def test_each_child_draws_its_own_life_and_keeps_its_other_rolls(db, monkeypatch):
+    """A child's `life` comes from its own generator, so what it inherits is unchanged."""
+
+    def children(draw):
+        db.blobs.delete_many({})
+        db.worlds.delete_many({})
+        _world(db)
+        _add(db)
+        _add(db)
+        if not draw:
+            monkeypatch.setattr(pairing, "draw_life", lambda _config, _rng: None)
+        pairing.pair_blobs(_step(db))
+        monkeypatch.undo()
+        return _children(db)
+
+    drawn = children(draw=True)
+    plain = children(draw=False)
+    assert len(drawn) == len(plain) > 1
+    lives = [tuple(child["life"].values()) for child in drawn]
+    assert len(set(lives)) == len(lives)
+    for child, usual in zip(drawn, plain):
+        for key in ("name", "genes", "base", "hidden", "mutations"):
+            assert child[key] == usual[key]
+        assert child["life_stage"] == "child"
+
+
+def test_a_matchmake_child_draws_its_own_life_and_keeps_its_other_rolls(
+    db, monkeypatch
+):
+    """A Matchmake child's `life` comes from its own generator too."""
+
+    def children(draw):
+        db.blobs.delete_many({})
+        db.worlds.delete_many({})
+        db.events.delete_many({})
+        _world(db)
+        first, second = _add(db), _add(db)
+        db.worlds.update_one(
+            {"_id": "world-1"}, {"$set": {"deity_points": 5, "seed": 7, "step": 3}}
+        )
+        if not draw:
+            monkeypatch.setattr(pairing, "draw_life", lambda _config, _rng: None)
+        action = {"_id": "same", "payload": {"blob_a": first, "blob_b": second}}
+        world = db.worlds.find_one({"_id": "world-1"})
+        pairing.matchmake(ActionContext(db, action, world, NOW, _config()))
+        monkeypatch.undo()
+        return _children(db)
+
+    drawn = children(draw=True)
+    plain = children(draw=False)
+    assert len(drawn) == len(plain) > 0
+    usual = {"child_seconds": 100, "adult_seconds": 300, "elder_seconds": 100}
+    assert all(child["life"] != usual for child in drawn)
+    assert all(child["life"] == usual for child in plain)
+    again = children(draw=True)
+    assert [child["life"] for child in again] == [child["life"] for child in drawn]
+    for child, other in zip(drawn, plain):
+        for key in ("name", "genes", "base", "hidden", "mutations"):
+            assert child[key] == other[key]
