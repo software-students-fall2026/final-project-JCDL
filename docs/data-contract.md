@@ -391,7 +391,7 @@ This file lists which groups of values exist. For `expeditions` it also lists th
 | `blobs` | The founders' starting stats, the range of each hidden stat, the range of each look gene that is a number, and how stats rise and fall with age |
 | `life` | How long a life and each life stage usually last, and how much a blob's own lengths vary |
 | `love` | The starting cap, how fast the pool refills, how fast a blob's love fades, where each love level starts, how much love slows the ageing of adults and elders, and how much each level helps |
-| `mishaps` | How likely a mishap is in a game day for a child, an adult and an elder, how much love lowers it, and how much less likely it is away |
+| `mishaps` | How likely a mishap is in a game day for a child, an adult and an elder, and how much less likely it is away. Love lowers it through the same protection that slows ageing, set in the `love` group |
 | `friends` | How often blobs at home spend time together, how much a friendship grows each time, how fast it fades while two blobs are apart, where each tier starts, and how much each tier helps pairing |
 | `breeding` | How often blobs pair, the rest between, how many times in a life, how many children, and the odds of blend, throwback and big mutation |
 | `meadow` | The starting capacity, and the size and cost of each expansion |
