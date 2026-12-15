@@ -269,7 +269,7 @@ function makeBeloved(blobId, name, price) {
   const row = el('div', 'button-row');
   row.append(go, back);
   belovedPopup.body.replaceChildren(
-    el('p', 'card-line', who + ' stays Beloved for the rest of its life. A Beloved blob stops ageing while it is at home. It still ages on an expedition, and it can still die there.'),
+    el('p', 'card-line', who + ' stays Beloved for the rest of its life. A Beloved blob never ages and never has a mishap, at home or away. It can still die on an expedition.'),
     el('p', 'card-line', 'This cannot be undone.'),
     row,
     line,

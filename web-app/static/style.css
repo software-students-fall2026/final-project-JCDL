@@ -152,34 +152,50 @@ body.fullscreen .blob { width: calc(clamp(96px, 13vw, 190px) * var(--depth, 1));
 body.meadow-home, body.fullscreen { --ink: #3b2a4f; --cream: #fff7e6; --button: #ffd36b; --muted-ink: #7a6a8c;
   --round: Fredoka, "Trebuchet MS", system-ui, sans-serif; }
 body.meadow-home { margin: 0; font-family: var(--round); color: var(--ink); color-scheme: light; background: #7fb86a; }
-.meadow { position: relative; height: 100vh; min-height: 560px; overflow: hidden; aspect-ratio: auto; border: 0; border-radius: 0;
+/* The HUD scales with the window. --u is one pixel of the 1280x760 design canvas at the
+   window's size, kept between a floor and a cap. Sizes are written as N canvas pixels,
+   calc(N * var(--u, 1px)); outside the Meadow --u is unset and they fall back to N px.
+   Buttons never go under 44px, so they stay easy to tap. */
+.meadow { --u: clamp(0.9px, min(100vw / 1280, 100vh / 760), 1.75px);
+  position: relative; height: 100vh; min-height: 560px; overflow: hidden; aspect-ratio: auto; border: 0; border-radius: 0;
   background: #7fb86a url("meadow-day.jpg") center / cover no-repeat; }
-.meadow .corner { position: absolute; z-index: 150; display: flex; gap: 10px; }
-.meadow .top-left { left: 20px; top: 18px; flex-direction: column; align-items: flex-start; }
-.meadow .top-right { right: 20px; top: 18px; align-items: center; }
-.meadow .bottom-left { left: 20px; bottom: 20px; }
-.meadow .bottom-right { right: 20px; bottom: 20px; gap: 16px; align-items: flex-end; }
-.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 14px 6px 10px;
-  background: var(--cream); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 5px 0 rgba(59, 42, 79, .45);
-  font: 600 18px var(--round); color: var(--ink); }
-.chip.small { min-height: 40px; padding: 4px 14px; font-size: 15px; }
-.chip .bar { display: block; width: 150px; height: 16px; background: #eadfcd; border: 2.5px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.meadow .corner { position: absolute; z-index: 150; display: flex; gap: calc(10 * var(--u, 1px)); }
+.meadow .top-left { left: calc(20 * var(--u, 1px)); top: calc(18 * var(--u, 1px)); flex-direction: column; align-items: flex-start; }
+.meadow .top-right { right: calc(20 * var(--u, 1px)); top: calc(18 * var(--u, 1px)); align-items: center; }
+.meadow .bottom-left { left: calc(20 * var(--u, 1px)); bottom: calc(20 * var(--u, 1px)); }
+.meadow .bottom-right { right: calc(20 * var(--u, 1px)); bottom: calc(20 * var(--u, 1px)); gap: calc(16 * var(--u, 1px)); align-items: flex-end; }
+.chip { display: inline-flex; align-items: center; gap: calc(8 * var(--u, 1px)); min-height: max(44px, calc(48 * var(--u, 1px)));
+  padding: calc(6 * var(--u, 1px)) calc(14 * var(--u, 1px)) calc(6 * var(--u, 1px)) calc(10 * var(--u, 1px));
+  background: var(--cream); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 calc(5 * var(--u, 1px)) 0 rgba(59, 42, 79, .45);
+  font: 600 calc(18 * var(--u, 1px)) var(--round); color: var(--ink); }
+.chip.small { min-height: max(44px, calc(40 * var(--u, 1px))); padding: calc(4 * var(--u, 1px)) calc(14 * var(--u, 1px)); font-size: calc(15 * var(--u, 1px)); }
+.chip .bar { display: block; width: calc(120 * var(--u, 1px)); height: calc(16 * var(--u, 1px)); background: #eadfcd; border: 2.5px solid var(--ink);
+  border-radius: 999px; overflow: hidden; }
 .chip .bar span { display: block; height: 100%; background: #ff8fb3; }
-.round { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; cursor: pointer;
-  background: var(--cream); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 5px 0 rgba(59, 42, 79, .45); }
-.tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; background: none; border: 0;
-  cursor: pointer; color: #fff; font: 600 15px var(--round); text-shadow: 0 2px 0 var(--ink), 0 0 6px var(--ink); }
-.tile .face { display: flex; align-items: center; justify-content: center; width: var(--tile); height: var(--tile);
-  background: var(--cream); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 5px 0 rgba(59, 42, 79, .45); }
+.round { display: flex; align-items: center; justify-content: center; width: max(44px, calc(48 * var(--u, 1px))); height: max(44px, calc(48 * var(--u, 1px)));
+  padding: 0; cursor: pointer;
+  background: var(--cream); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 calc(5 * var(--u, 1px)) 0 rgba(59, 42, 79, .45); }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--u, 1px)); padding: 0; background: none; border: 0;
+  cursor: pointer; color: #fff; font: 600 calc(15 * var(--u, 1px)) var(--round); text-shadow: 0 2px 0 var(--ink), 0 0 6px var(--ink); }
+/* --tile is the face's size in canvas pixels, a plain number set on each tile. */
+.tile .face { display: flex; align-items: center; justify-content: center;
+  width: max(44px, calc(var(--tile, 64) * var(--u, 1px))); height: max(44px, calc(var(--tile, 64) * var(--u, 1px)));
+  background: var(--cream); border: 3px solid var(--ink); border-radius: calc(22 * var(--u, 1px)); box-shadow: 0 calc(5 * var(--u, 1px)) 0 rgba(59, 42, 79, .45); }
+/* The icons follow the same unit, overriding their width and height attributes. */
+.meadow .chip svg { flex: none; width: calc(26 * var(--u, 1px)); height: auto; }
+.meadow .chip.small svg { width: calc(20 * var(--u, 1px)); }
+.meadow .round svg { width: calc(30 * var(--u, 1px)); height: auto; }
+.meadow .tile .face svg { width: calc(var(--tile, 64) * .53 * var(--u, 1px)); height: auto; }
 .tile:disabled { cursor: default; }
 .tile:disabled .face { filter: saturate(.55); opacity: .85; }
 .tile .soon { position: absolute; top: -8px; right: -10px; padding: 1px 8px; background: var(--button); border: 2.5px solid var(--ink);
   border-radius: 999px; color: var(--ink); text-shadow: none; font-size: 12px; }
-.meadow-note { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 6px 16px; border-radius: 999px;
-  background: rgba(59, 42, 79, .72); color: #fff; font: 500 15px var(--round); white-space: nowrap; }
+.meadow-note { position: absolute; left: 50%; bottom: calc(22 * var(--u, 1px)); transform: translateX(-50%);
+  padding: calc(6 * var(--u, 1px)) calc(16 * var(--u, 1px)); border-radius: 999px;
+  background: rgba(59, 42, 79, .72); color: #fff; font: 500 calc(15 * var(--u, 1px)) var(--round); white-space: nowrap; }
 .meadow .blob { width: calc(clamp(130px, 17vw, 250px) * var(--depth, 1)); }
 .blob-name { position: absolute; left: 50%; top: 86%; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
-  font: 600 14px var(--round); color: #fff; text-shadow: 0 2px 0 var(--ink), 0 0 5px var(--ink); }
+  font: 600 calc(14 * var(--u, 1px)) var(--round); color: #fff; text-shadow: 0 2px 0 var(--ink), 0 0 5px var(--ink); }
 .meadow button:focus-visible, .popup button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 /* Pop-ups over the Meadow: a cream card with a pink close button on its corner. */
@@ -206,8 +222,8 @@ body.fullscreen .pill { background: var(--cream); border: 3px solid var(--ink); 
   padding: 8px 14px; box-shadow: 0 5px 0 rgba(59, 42, 79, .45); backdrop-filter: none; }
 body.fullscreen .pill button { color: var(--ink); text-decoration: underline; font-weight: 600; }
 @media (max-width: 720px) {
-  .chip .bar { width: 90px; }
-  .tile .face { --tile: 56px !important; }
+  .chip .bar { width: calc(90 * var(--u, 1px)); }
+  .tile .face { --tile: 56 !important; }
 }
 button.chip { cursor: pointer; }
 
@@ -228,8 +244,9 @@ button.chip { cursor: pointer; }
   text-shadow: -1.5px 0 0 var(--ink), 1.5px 0 0 var(--ink), 0 -1.5px 0 var(--ink), 0 1.5px 0 var(--ink); }
 @keyframes puff { 0% { opacity: 0; margin-bottom: -10px; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; margin-bottom: 26px; } }
 @keyframes sparks { 0% { opacity: 0; margin-bottom: 0; letter-spacing: 2px; } 20% { opacity: 1; } 100% { opacity: 0; margin-bottom: 46px; letter-spacing: 14px; } }
-.meadow-note.hint { top: auto; bottom: 22px; padding: 6px 16px; background: rgba(59, 42, 79, .72); border: 0;
-  box-shadow: none; color: #fff; font-size: 15px; font-weight: 500; pointer-events: none; }
+.meadow-note.hint { top: auto; bottom: calc(22 * var(--u, 1px)); padding: calc(6 * var(--u, 1px)) calc(16 * var(--u, 1px));
+  background: rgba(59, 42, 79, .72); border: 0;
+  box-shadow: none; color: #fff; font-size: calc(15 * var(--u, 1px)); font-weight: 500; pointer-events: none; }
 
 /* A blob's stats card (blob-card.js). */
 .blob-card { width: min(520px, calc(100% - 56px)); display: flex; flex-direction: column; gap: 14px; }
@@ -380,9 +397,10 @@ button.tree-blob:hover { background: #fffbf2; }
 
 /* The News pop-up, from the design canvas: a red badge on the News tile counts what is
    new, and each line of news has the blob it is about drawn beside it. */
-.tile .badge { position: absolute; right: -8px; top: -8px; min-width: 26px; height: 26px; padding: 0 6px; display: flex;
+.tile .badge { position: absolute; right: calc(-8 * var(--u, 1px)); top: calc(-8 * var(--u, 1px)); min-width: calc(26 * var(--u, 1px));
+  height: calc(26 * var(--u, 1px)); padding: 0 calc(6 * var(--u, 1px)); display: flex;
   align-items: center; justify-content: center; background: #f0705a; border: 2.5px solid var(--ink); border-radius: 999px;
-  color: #fff; text-shadow: none; font: 700 14px var(--round); }
+  color: #fff; text-shadow: none; font: 700 calc(14 * var(--u, 1px)) var(--round); }
 .tile .badge[hidden] { display: none; }
 .popup.news { width: min(520px, calc(100% - 56px)); }
 .news-scroll { max-height: calc(100vh - 240px); overflow: auto; margin-bottom: 14px; }
@@ -396,12 +414,14 @@ button.tree-blob:hover { background: #fffbf2; }
 .news-picture.pair .news-blob + .news-blob { margin-left: -40%; }
 .news-picture.star { font-size: 28px; color: #b38cf5; }
 .news-when { display: block; font-size: 13px; color: var(--muted-ink); }
+.news-why { display: block; font-size: 15px; font-style: italic; }
 .news-earlier { margin: 14px 0 0; font: italic 500 14px var(--round); color: var(--muted-ink); }
 
 /* The Deity powers pop-up from the deity chip: one row per purchase with its price,
    and the achievements that earn more. */
 .chip.deity { cursor: pointer; }
-.chip.deity .plus { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-right: -6px;
+.chip.deity .plus { display: flex; align-items: center; justify-content: center; width: calc(28 * var(--u, 1px)); height: calc(28 * var(--u, 1px));
+  margin-right: calc(-6 * var(--u, 1px));
   background: #8ed36b; border: 2.5px solid var(--ink); border-radius: 999px; font-weight: 700; line-height: 1; }
 .popup.deity { width: min(540px, calc(100% - 56px)); }
 .deity-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
@@ -442,14 +462,24 @@ button.tree-blob:hover { background: #fffbf2; }
 .popup.deity .btn.primary:disabled { opacity: .5; cursor: default; }
 .beloved-open { background: #f1e6ff; }
 
-/* The redesigned corners: love, room, deity points and Achievements stack top right;
-   Map and Family sit bottom left; Matchmake stands above News bottom right. */
-.meadow .top-right { flex-direction: column; align-items: flex-end; gap: 8px; }
-.meadow .bottom-left { align-items: flex-end; gap: 16px; }
-.meadow .bottom-right { flex-direction: column; align-items: center; gap: 12px; }
-.map-pills { position: absolute; left: 0; bottom: calc(100% + 8px); display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-.map-pill { padding: 1px 10px; border: 2.5px solid var(--ink); border-radius: 999px; background: var(--cream); color: var(--ink);
-  font: 600 13px var(--round); text-shadow: none; white-space: nowrap; }
+/* The redesigned corners. Top right, as the canvas draws it: the speed chip, then a column
+   with the love bar on top and, under it, the blobs chip beside deity points over the
+   Achievements tile. Map and Family sit bottom left; Matchmake stands above News bottom right. */
+.meadow .top-right { flex-direction: row; align-items: flex-start; gap: calc(10 * var(--u, 1px)); }
+.meadow .hud-stack { display: flex; flex-direction: column; align-items: flex-end; gap: calc(8 * var(--u, 1px)); }
+.meadow .hud-row { display: flex; align-items: flex-start; gap: calc(8 * var(--u, 1px)); }
+.meadow .hud-col { display: flex; flex-direction: column; align-items: center; gap: calc(8 * var(--u, 1px)); }
+.meadow .bottom-left { align-items: flex-end; gap: calc(16 * var(--u, 1px)); }
+.meadow .bottom-right { flex-direction: column; align-items: center; gap: calc(12 * var(--u, 1px)); }
+/* On a phone the speed chip drops under the stack, so the top right stays clear of Profile. */
+@media (max-width: 720px) {
+  .meadow .top-right { flex-direction: column; align-items: flex-end; }
+  .meadow .top-right .speed { order: 1; }
+}
+.map-pills { position: absolute; left: 0; bottom: calc(100% + 8 * var(--u, 1px)); display: flex; flex-direction: column;
+  gap: calc(4 * var(--u, 1px)); align-items: flex-start; }
+.map-pill { padding: calc(1 * var(--u, 1px)) calc(10 * var(--u, 1px)); border: 2.5px solid var(--ink); border-radius: 999px;
+  background: var(--cream); color: var(--ink); font: 600 calc(13 * var(--u, 1px)) var(--round); text-shadow: none; white-space: nowrap; }
 .map-pill.waiting { background: var(--button); }
 .map-pill.exploring { background: #bfe3f5; }
 .map-pill.coming_home { background: #d9efc4; }

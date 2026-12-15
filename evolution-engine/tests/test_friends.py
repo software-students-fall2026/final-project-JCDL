@@ -12,7 +12,7 @@ from test_ageing import _config as _short_life
 from engine import ageing, friends, loop
 from engine.actions import ActionContext
 from engine.clock import StepContext, advance_world
-from engine.config import DEFAULT_CONFIG
+from engine.config import DEFAULT_CONFIG, load_config
 from engine.create_world import create_world
 from engine.features import FEATURES, load_features
 from engine.registry import REGISTRY, Registry
@@ -911,11 +911,14 @@ def test_founders_grow_through_every_tier_and_death_ends_every_friendship(db):
         "time": {"speed": HOUR, "away_cap_seconds": 30 * 24 * HOUR},
         "friends": {"meet_chance_per_hour": 1},
         "breeding": {"pair_chance_per_hour": 0},
+        # Every founder lives the usual life and none has a mishap.
+        "life": {"spread": {"child": 0, "adult": 0, "elder": 0}},
+        "mishaps": {"chance_per_day": {"child": 0, "adult": 0, "elder": 0}},
     }
     db.config.insert_one({"_id": "config", **stored})
     user_id = db.users.insert_one({"last_seen_at": NOW}).inserted_id
     action = {"_id": ObjectId(), "user_id": user_id, "type": "create_world"}
-    world_id = create_world(ActionContext(db, action, None, NOW, DEFAULT_CONFIG), 5)
+    world_id = create_world(ActionContext(db, action, None, NOW, load_config(db)), 5)
     founders = sorted(blob["_id"] for blob in db.blobs.find({"world_id": world_id}))
     assert len(founders) == 4
     pairs = [list(pair) for pair in itertools.combinations(founders, 2)]

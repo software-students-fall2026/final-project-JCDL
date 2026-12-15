@@ -1,0 +1,37 @@
+/* Activities at home and the bubble about what a blob is doing (activities.js).
+   Resting and playing reuse the closed eyes and the happy face the blob drawing already
+   has. Sizes use the Meadow's --u, so they scale with the HUD. */
+
+/* Resting: eyes shut, a slow, low breath, and a "z z z" drifting up. */
+.blob.resting .squash { animation: rest-breathe 3.2s ease-in-out infinite; }
+.blob.resting .eyes-normal { display: none; }
+.blob.resting .eyes-closed { display: inline; }
+.blob.resting::after { content: "z z z"; position: absolute; left: 64%; bottom: 72%; pointer-events: none; white-space: nowrap;
+  color: #fff; font: 700 calc(14 * var(--u, 1px)) var(--round, sans-serif); letter-spacing: .08em;
+  text-shadow: 0 2px 0 var(--ink, #3b2a4f), 0 0 4px var(--ink, #3b2a4f); animation: snore 2.6s ease-in-out infinite; }
+
+/* Playing: a quick wiggle and bounce with the happy face. */
+.blob.playing .hopper { animation: play-bounce .46s ease-in-out infinite alternate; }
+.blob.playing .squash { animation: play-wiggle .46s ease-in-out infinite alternate; }
+.blob.playing .eyes-normal, .blob.playing .mouth-line { display: none; }
+.blob.playing .eyes-happy, .blob.playing .mouth-open { display: inline; }
+
+/* The bubble: a cream card with an ink outline, like the HUD, and a tail to the blob.
+   It lets clicks through, so a click still gives the blob love. */
+.blob-bubble { position: absolute; left: 50%; bottom: 98%; z-index: 5; transform: translateX(-50%);
+  width: max-content; max-width: min(calc(230 * var(--u, 1px)), 60vw); box-sizing: border-box;
+  padding: calc(4 * var(--u, 1px)) calc(12 * var(--u, 1px)); text-align: center; pointer-events: none;
+  background: var(--cream, #fff7e6); border: 2.5px solid var(--ink, #3b2a4f); border-radius: calc(14 * var(--u, 1px));
+  box-shadow: 0 calc(3 * var(--u, 1px)) 0 rgba(59, 42, 79, .35); color: var(--ink, #3b2a4f);
+  font: 600 calc(14 * var(--u, 1px))/1.25 var(--round, sans-serif); animation: bubble-in .25s ease-out; }
+.blob-bubble::after { content: ""; position: absolute; left: 50%; bottom: calc(-6 * var(--u, 1px)); width: calc(10 * var(--u, 1px));
+  height: calc(10 * var(--u, 1px)); background: inherit; border-right: 2.5px solid var(--ink, #3b2a4f);
+  border-bottom: 2.5px solid var(--ink, #3b2a4f); transform: translateX(-50%) rotate(45deg); }
+
+@keyframes rest-breathe { 0%, 100% { transform: scale(1.07, .9); } 50% { transform: scale(1.04, .94); } }
+@keyframes snore { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(.6em, -1.2em); } }
+@keyframes play-bounce { from { transform: translateY(0); } to { transform: translateY(-7%); } }
+@keyframes play-wiggle { from { transform: rotate(-7deg) scale(1.05, .95); } to { transform: rotate(7deg) scale(.96, 1.05); } }
+@keyframes bubble-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (prefers-reduced-motion: reduce) { .blob-bubble, .blob.resting::after { animation: none; } }

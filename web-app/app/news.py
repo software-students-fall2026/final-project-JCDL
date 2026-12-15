@@ -15,6 +15,7 @@ from flask import Blueprint, abort, g, jsonify, request
 
 from app.auth import login_required
 from app.db import active_world, get_db, now
+from app.mishaps import reason_for
 
 bp = Blueprint("news", __name__)
 
@@ -81,6 +82,8 @@ ACHIEVEMENTS = {
     "meadow_full": "A full Meadow",
 }
 SOMEONE = "A blob"
+# The death cause of a death by chance. Its sentence gives a silly reason.
+MISHAP = "mishap"
 
 
 def words(value):
@@ -253,6 +256,18 @@ def new_count(user, world):
     return len(fresh_events(user, world))
 
 
+def why(event):
+    """The line under a mishap death that says what happened, or None.
+
+    The sentence itself stays "Pip died.", so the death is always plain. The silly
+    reason goes underneath as its own sentence: "Tried to hug a cactus and lost."
+    """
+    if event.get("type") != "died" or event.get("detail") != MISHAP:
+        return None
+    reason = reason_for(event)
+    return f"{reason[:1].upper()}{reason[1:]}."
+
+
 def picture(blob):
     """What the pop-up needs to draw a blob: its look, and whether it has died."""
     return {"genes": blob.get("genes") or {}, "gone": blob.get("alive", True) is False}
@@ -278,7 +293,8 @@ def to_name(event, blobs):
 
 
 def items(events, world_id):
-    """Each event as the pop-up draws it: its sentence and the blobs it is about.
+    """Each event as the pop-up draws it: its sentence, the reason for a mishap
+    death (`why`, otherwise None) and the blobs it is about.
 
     A friendship draws both blobs. Every other event draws the first blob it names,
     such as the child of a birth, and an achievement draws none.
@@ -303,6 +319,7 @@ def items(events, world_id):
         answer.append(
             {
                 "text": sentence(event, names),
+                "why": why(event),
                 "group": GROUP_OF.get(event.get("type"), "family"),
                 "at": as_utc(event["at"]).isoformat(),
                 "blobs": [
