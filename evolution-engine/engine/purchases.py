@@ -1,8 +1,8 @@
 """Spending deity points: a bigger love pool, more room, and a Beloved blob.
 
 These are three of the purchases in the game spec, section 11. Opening a
-biome is in engine/achievements.py. Matchmake needs the code that adds
-children to a world, so it comes with breeding.
+biome is in engine/achievements.py. Matchmake adds children to a world, so
+it is with breeding in engine/pairing.py.
 
 Each handler checks every rule first. The points are then taken in one
 update that only matches a world that still has enough, so a world never

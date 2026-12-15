@@ -3,6 +3,10 @@
    the blob and its name on top, then a "Right now" tab (health, fatigue, love) and an
    "About" tab (stats, generation, parents).
 
+   A blob on an expedition shows its trip under "Right now": where it is, how long is
+   left, and what it has gained. The buttons under the tabs are the things the player
+   can do with this blob: give love, make it Beloved, send it out, or find it on the map.
+
    Use it from a page as window.BlobCard, after blob.js:
      BlobCard.open(id, cards) shows one blob's card. cards is every living blob's card,
                               keyed by id, as the server's blob_cards() makes them
@@ -58,8 +62,71 @@ function meter(label, value, fraction, colour) {
 
 function whereabouts(card) {
   if (card.location === 'home') return 'At home in the Meadow.';
-  if (card.location) return 'Away on an expedition.';
-  return '';
+  const trip = card.trip;
+  if (!trip) return card.location ? 'Away on an expedition.' : '';
+  if (trip.state === 'waiting') return 'Waiting at checkpoint ' + trip.checkpoint + ' of the ' + trip.biome_name + '.';
+  if (trip.state === 'coming_home') return 'Walking home from the ' + trip.biome_name + '.';
+  return 'Exploring the ' + trip.biome_name + '.';
+}
+
+function about(seconds) {
+  return window.Actions ? window.Actions.about(seconds) : 'some time';
+}
+function capital(text) { return text.charAt(0).toUpperCase() + text.slice(1); }
+
+// The trip of a blob that is away: how far along it is and what it has gained.
+function tripPanel(card) {
+  const trip = card.trip;
+  const box = el('div', 'trip-panel');
+  let line;
+  if (trip.state === 'waiting') {
+    line = 'It is waiting at checkpoint ' + trip.checkpoint + ' for you to choose: keep going or come home.';
+  } else if (trip.state === 'exploring') {
+    box.appendChild(meter('To checkpoint ' + (trip.checkpoint + 1), Math.round((trip.share || 0) * 100) + '%', trip.share || 0, '#ffd36b'));
+    line = capital(about(trip.seconds_left)) + ' left. It cannot be called back.';
+  } else {
+    box.appendChild(meter('Walking home', Math.round((trip.share || 0) * 100) + '%', trip.share || 0, '#8ed36b'));
+    line = capital(about(trip.seconds_left)) + ' left.';
+  }
+  box.appendChild(el('p', 'card-line', line));
+  const gains = Object.entries(trip.gains || {}).filter(([, amount]) => Number(amount) > 0);
+  if (gains.length || trip.new_rank) {
+    const chips = el('div', 'gain-chips');
+    chips.appendChild(el('span', 'gain-title', trip.state === 'waiting' ? 'At this checkpoint' : 'So far this trip'));
+    gains.forEach(([key, amount]) => {
+      const label = (STATS.find(([stat]) => stat === key) || [key, words(key)])[1];
+      chips.appendChild(el('span', 'gain-chip', '+' + (Math.round(amount * 100) / 100) + ' ' + label));
+    });
+    if (trip.new_rank) chips.appendChild(el('span', 'gain-chip rank', 'New rank: ' + words(card.rank)));
+    box.appendChild(chips);
+  }
+  return box;
+}
+
+// What the player can do with this blob, as buttons under the tabs.
+function actionRow(card) {
+  const id = shownId;
+  const row = el('div', 'card-actions');
+  const add = (className, text, onClick) => {
+    const one = el('button', 'btn ' + className, text);
+    one.type = 'button';
+    one.addEventListener('click', onClick);
+    row.appendChild(one);
+    return one;
+  };
+  const meadow = window.Meadow;
+  if (card.location === 'home') {
+    if (meadow) add('primary', 'Give love', () => meadow.give(id, dialog.querySelector('.card-picture')));
+    if (card.love_level === 'loved' && window.Deity && meadow) {
+      const price = ((meadow.data.shop || {}).make_beloved || {}).price;
+      add('primary', 'Make Beloved · ' + price, () => window.Deity.makeBeloved(id, card.name, price));
+    }
+    if (window.ExpeditionMap) add('primary', 'Send out', () => { dialog.close(); window.ExpeditionMap.open(id); });
+  } else if (card.trip && window.ExpeditionMap) {
+    const waiting = card.trip.state === 'waiting';
+    add('primary', waiting ? 'Keep going or come home' : 'Find on the map', () => { dialog.close(); window.ExpeditionMap.open(id); });
+  }
+  return row;
 }
 
 function nowTab(card) {
@@ -71,6 +138,7 @@ function nowTab(card) {
   const tired = stamina > 0 && (Number(card.fatigue) || 0) / stamina > TIRED;
   box.appendChild(meter('Fatigue', tired ? 'Tired' : 'Rested', share(card.fatigue, stamina), tired ? '#f08a7a' : '#7cc4f0'));
   box.appendChild(meter('Love', LEVELS[card.love_level] || words(card.love_level), share(card.love, card.love_max), '#ff8fb3'));
+  if (card.trip) box.appendChild(tripPanel(card));
   return box;
 }
 
@@ -125,7 +193,7 @@ function withYou(card) {
   hearts.setAttribute('aria-label', 'Love level ' + (level + 1) + ' of 5');
   LOVE_ORDER.forEach((_, n) => hearts.appendChild(el('span', n <= level ? 'heart on' : 'heart', '♥')));
   row.append(el('span', 'rel-level', LEVELS[card.love_level] || 'Stranger'), hearts);
-  const note = card.love_level === 'beloved' ? 'Beloved for life.' : 'Click it on the Meadow to give it love.';
+  const note = card.love_level === 'beloved' ? 'Beloved for life.' : 'Click it on the Meadow to give it love. Love fades slowly.';
   box.append(heading('With you'), row, el('div', 'rel-note', note));
   return box;
 }
@@ -179,7 +247,6 @@ let shownId = null;
 let everyone = {};
 let tab = 'now';
 let view = 'card';
-const belovedWords = {}; // blob id to the last words about making it Beloved
 
 function build() {
   dialog = el('dialog', 'popup blob-card');
@@ -207,22 +274,6 @@ function draw(card) {
   relButton.appendChild(el('span', '', 'Relationships'));
   relButton.addEventListener('click', () => { view = 'rel'; draw(card); });
   who.append(name, el('div', 'card-sub', sub), el('div', 'card-line', whereabouts(card)), relButton);
-  // A Loved blob at home can be made Beloved with deity points (game spec, section 11).
-  if (card.love_level === 'loved' && card.location === 'home' && window.Deity) {
-    const id = shownId;
-    const word = el('span', 'deity-word');
-    word.setAttribute('role', 'status');
-    // The card redraws every few seconds, so the engine's answer is kept per blob.
-    if (belovedWords[id]) { word.textContent = belovedWords[id][0]; word.dataset.kind = belovedWords[id][1]; }
-    const beloved = el('button', 'rel-open beloved-open', 'Make Beloved');
-    beloved.type = 'button';
-    beloved.addEventListener('click', () => window.Deity.makeBeloved(id, (text, kind) => {
-      belovedWords[id] = [text, kind];
-      word.textContent = text;
-      word.dataset.kind = kind;
-    }));
-    who.append(beloved, word);
-  }
   top.append(picture, who);
 
   const tabs = el('div', 'card-tabs');
@@ -236,7 +287,7 @@ function draw(card) {
     tabs.appendChild(button);
   });
 
-  dialog.append(close, top, tabs, tab === 'now' ? nowTab(card) : aboutTab(card));
+  dialog.append(close, top, tabs, tab === 'now' ? nowTab(card) : aboutTab(card), actionRow(card));
 }
 
 function open(id, cards) {

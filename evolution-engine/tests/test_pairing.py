@@ -9,7 +9,8 @@ from test_ageing import _config as _short_life
 from test_ageing import _events, _friend
 
 from engine import loop, pairing
-from engine.actions import ActionContext
+from engine.achievements import TOO_FEW_POINTS
+from engine.actions import NO_BLOB_FOUND, NOT_UNDERSTOOD, ActionContext, Rejected
 from engine.clock import StepContext
 from engine.config import DEFAULT_CONFIG
 from engine.create_world import create_world, make_founder
@@ -348,7 +349,44 @@ def test_a_pairing_marks_both_parents_and_tells_of_each_child(db):
     children = [child["_id"] for child in _children(db)]
     assert len(children) == 3
     assert [_parent(db, blob_id) for blob_id in parents] == [(1, NOW), (1, NOW)]
-    assert _events(db) == [("born", [child, *parents], None) for child in children]
+    assert _events(db) == [
+        *[("born", [child, *parents], None) for child in children],
+        ("achievement", [], "new_generation"),
+    ]
+
+
+def test_a_birth_earns_its_achievements(db):
+    """A first child of generation 1 pays the world, and a later one does not."""
+    _world(db)
+    db.worlds.update_one({"_id": "world-1"}, {"$set": {"deity_points": 1}})
+    _add(db)
+    _add(db)
+    pairing.pair_blobs(_step(db, _config(max_children=1)))
+    world = db.worlds.find_one({"_id": "world-1"})
+    assert [(e["key"], e["item"]) for e in world["achievements"]] == [
+        ("new_generation", 1)
+    ]
+    assert world["deity_points"] == 1 + 1
+    for blob in db.blobs.find({"origin": {"$ne": "born"}}):
+        db.blobs.update_one({"_id": blob["_id"]}, {"$set": {"last_bred_at": None}})
+    pairing.pair_blobs(_step(db, _config(max_children=1), seed=2))
+    assert len(_children(db)) == 2
+    world = db.worlds.find_one({"_id": "world-1"})
+    earned = [e["key"] for e in world["achievements"]]
+    assert earned.count("new_generation") == 1
+
+
+def test_the_child_that_fills_the_meadow_earns_meadow_full(db):
+    """Two parents and one child fill a Meadow with room for three."""
+    _world(db, capacity=3)
+    _add(db)
+    _add(db)
+    pairing.pair_blobs(_step(db))
+    world = db.worlds.find_one({"_id": "world-1"})
+    assert {e["key"] for e in world["achievements"]} == {
+        "new_generation",
+        "meadow_full",
+    }
 
 
 def test_a_pairing_with_no_children_changes_nothing(db):
@@ -610,3 +648,157 @@ def test_a_world_left_running_has_children_and_outlives_its_founders(db):
     for child, ids in zip(children, born):
         assert ids[1:] == child["parents"]
         assert len(child["parents"]) == 2
+
+
+# Matchmake.
+
+
+def _match(db, first, second, points=5, **world):
+    """Ask for a Matchmake of two blobs in a world with `points` deity points."""
+    fields = {"deity_points": points, "seed": 7, "step": 3, **world}
+    db.worlds.update_one({"_id": "world-1"}, {"$set": fields})
+    action = {
+        "_id": ObjectId(),
+        "type": "matchmake",
+        "payload": {"blob_a": first, "blob_b": second},
+    }
+    stored = db.worlds.find_one({"_id": "world-1"})
+    ctx = ActionContext(db, action, stored, NOW, _config())
+    return pairing.matchmake(ctx)
+
+
+def _points(db):
+    return db.worlds.find_one({"_id": "world-1"})["deity_points"]
+
+
+def test_a_matchmake_gives_children_and_takes_the_points(db):
+    """The two have children at once, each has bred, and the price is paid."""
+    _world(db)
+    parents = sorted([_add(db), _add(db)])
+    _match(db, parents[1], parents[0])
+    children = _children(db)
+    assert len(children) == 3
+    assert all(child["parents"] == parents for child in children)
+    assert [_parent(db, blob_id) for blob_id in parents] == [(1, NOW), (1, NOW)]
+    # 5 points, less the price, plus what the births earned.
+    world = db.worlds.find_one({"_id": "world-1"})
+    earned = {entry["key"]: entry["points"] for entry in world["achievements"]}
+    assert earned["new_generation"] == 1
+    price = DEFAULT_CONFIG["deity"]["costs"]["matchmake"]
+    assert _points(db) == 5 - price + sum(earned.values())
+    kinds = [kind for kind, _, _ in _events(db)]
+    assert kinds[:3] == ["born", "born", "born"]
+    assert set(kinds[3:]) == {"achievement"}
+
+
+def test_a_matchmake_skips_the_rest_between_breedings(db):
+    """Two blobs that bred a moment ago can be matched, though not pair alone."""
+    _world(db)
+    first = _add(db, times_bred=1, last_bred_at=NOW)
+    second = _add(db, times_bred=1, last_bred_at=NOW)
+    pairing.pair_blobs(_step(db))
+    assert not _children(db)
+    _match(db, first, second)
+    assert len(_children(db)) == 3
+    assert _parent(db, first) == (2, NOW)
+
+
+def test_a_matchmake_always_gives_a_child(db):
+    """Even when every child roll fails, the points buy one child."""
+    _world(db)
+    first, second = _add(db), _add(db)
+    db.worlds.update_one(
+        {"_id": "world-1"}, {"$set": {"deity_points": 5, "seed": 7, "step": 3}}
+    )
+    action = {"_id": ObjectId(), "payload": {"blob_a": first, "blob_b": second}}
+    world = db.worlds.find_one({"_id": "world-1"})
+    config = _config(child_chance=0.0)
+    pairing.matchmake(ActionContext(db, action, world, NOW, config))
+    assert len(_children(db)) == 1
+    assert _parent(db, first) == (1, NOW)
+    price = DEFAULT_CONFIG["deity"]["costs"]["matchmake"]
+    earned = db.worlds.find_one({"_id": "world-1"})["achievements"]
+    assert _points(db) == 5 - price + sum(entry["points"] for entry in earned)
+
+
+def test_a_matchmake_never_fills_the_meadow_past_its_room(db):
+    """With room for one more, one child is born."""
+    _world(db, capacity=3)
+    first, second = _add(db), _add(db)
+    _match(db, first, second)
+    assert len(_children(db)) == 1
+
+
+def test_the_same_matchmake_action_gives_the_same_children(db):
+    """The rolls are seeded by the world and the action, not by the clock."""
+    names = []
+    for world_id in ("world-1", "world-2"):
+        _world(db, world_id=world_id)
+        first = _add(db, world_id=world_id)
+        second = _add(db, world_id=world_id)
+        db.worlds.update_one(
+            {"_id": world_id}, {"$set": {"deity_points": 5, "seed": 7, "step": 3}}
+        )
+        action = {"_id": "same", "payload": {"blob_a": first, "blob_b": second}}
+        world = db.worlds.find_one({"_id": world_id})
+        pairing.matchmake(ActionContext(db, action, world, NOW, _config()))
+        names.append([child["name"] for child in _children(db, world_id)])
+    assert names[0] == names[1] and names[0]
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        ({"life_stage": "child"}, pairing.NOT_ABLE),
+        ({"life_stage": "elder"}, pairing.NOT_ABLE),
+        ({"location": "travelling"}, pairing.NOT_ABLE),
+        ({"alive": False}, pairing.NOT_ABLE),
+        ({"times_bred": 3}, pairing.NOT_ABLE),
+        ({"world_id": "world-2"}, NO_BLOB_FOUND),
+    ],
+)
+def test_a_matchmake_is_refused_for_a_blob_that_cannot_breed(db, changes, reason):
+    """Either blob failing a rule refuses it, and nothing is paid or born."""
+    _world(db)
+    first, second = _add(db), _add(db, **changes)
+    for pair in ((first, second), (second, first)):
+        with pytest.raises(Rejected) as refused:
+            _match(db, *pair)
+        assert refused.value.reason == reason
+    assert _points(db) == 5
+    assert not _children(db)
+    assert _parent(db, first) == (0, None)
+
+
+def test_a_matchmake_is_refused_in_a_full_meadow_or_without_points(db):
+    """A full Meadow or too few points refuses it, and nothing changes."""
+    _world(db, capacity=2)
+    first, second = _add(db), _add(db)
+    with pytest.raises(Rejected) as refused:
+        _match(db, first, second)
+    assert refused.value.reason == pairing.MEADOW_FULL
+    db.worlds.update_one({"_id": "world-1"}, {"$set": {"capacity": 8}})
+    with pytest.raises(Rejected) as refused:
+        _match(db, first, second, points=1)
+    assert refused.value.reason == TOO_FEW_POINTS
+    assert not _children(db) and _points(db) == 1
+    assert _parent(db, first) == (0, None)
+
+
+@pytest.mark.parametrize("payload", [{}, {"blob_a": 1}, {"blob_a": 1, "blob_b": 1}])
+def test_a_matchmake_needs_two_different_blobs(db, payload):
+    """A missing blob, or the same blob twice, is not understood."""
+    _world(db)
+    db.worlds.update_one({"_id": "world-1"}, {"$set": {"deity_points": 5}})
+    world = db.worlds.find_one({"_id": "world-1"})
+    action = {"_id": ObjectId(), "payload": payload}
+    with pytest.raises(Rejected) as refused:
+        pairing.matchmake(ActionContext(db, action, world, NOW, _config()))
+    assert refused.value.reason == NOT_UNDERSTOOD
+    assert _points(db) == 5
+
+
+def test_matchmake_is_a_registered_action():
+    """The queue hands a matchmake action to this handler."""
+    load_features(FEATURES)
+    assert REGISTRY.handlers["matchmake"] is pairing.matchmake
