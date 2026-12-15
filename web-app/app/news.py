@@ -273,6 +273,25 @@ def picture(blob):
     return {"genes": blob.get("genes") or {}, "gone": blob.get("alive", True) is False}
 
 
+def to_name(event, blobs):
+    """The id of a newborn the player can still name, or None.
+
+    That is the child of a birth, while it is alive, still a child and still has
+    its automatic name.
+    """
+    if event.get("type") != "born":
+        return None
+    child = blobs.get((event.get("blob_ids") or [None])[0])
+    if (
+        child is None
+        or child.get("alive", True) is False
+        or child.get("life_stage") != "child"
+        or child.get("named_by_player")
+    ):
+        return None
+    return str(child["_id"])
+
+
 def items(events, world_id):
     """Each event as the pop-up draws it: its sentence, the reason for a mishap
     death (`why`, otherwise None) and the blobs it is about.
@@ -288,7 +307,7 @@ def items(events, world_id):
         blob["_id"]: blob
         for blob in get_db().blobs.find(
             {"_id": {"$in": list(ids)}, "world_id": world_id},
-            {"name": 1, "genes": 1, "alive": 1},
+            {"name": 1, "genes": 1, "alive": 1, "life_stage": 1, "named_by_player": 1},
         )
     }
     names = {blob_id: blob.get("name") for blob_id, blob in blobs.items()}
@@ -306,6 +325,7 @@ def items(events, world_id):
                 "blobs": [
                     picture(blobs[blob_id]) for blob_id in drawn if blob_id in blobs
                 ],
+                "name_id": to_name(event, blobs),
             }
         )
     return answer

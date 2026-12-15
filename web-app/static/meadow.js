@@ -416,9 +416,107 @@ function showLost(lost) {
   close.className = 'btn primary';
   close.textContent = 'Back to the Meadow';
   close.addEventListener('click', () => dialog.close());
-  dialog.append(title, where, kept, close);
+  const row = document.createElement('div');
+  row.className = 'btn-row';
+  row.appendChild(close);
+  if (treeOpener && window.FamilyTree) {
+    const tree = document.createElement('button');
+    tree.type = 'button';
+    tree.className = 'btn';
+    tree.textContent = 'See the Blob Tree';
+    tree.addEventListener('click', () => { dialog.close(); treeOpener.click(); });
+    row.appendChild(tree);
+  }
+  dialog.append(title, where, kept, row);
   document.body.appendChild(dialog);
   dialog.showModal();
+}
+
+// Naming a child: "A blob is born!" for one that still has its automatic name, and the
+// same pop-up to rename one. The engine has the last word: only a child can be named.
+const LONGEST_NAME = 14; // as the engine checks it (engine/naming.py)
+const ASKED_KEY = 'blob-god-name-asked';
+
+function askedAlready() {
+  try { return JSON.parse(window.localStorage.getItem(ASKED_KEY)) || []; } catch (error) { return []; }
+}
+function rememberAsked(id) {
+  try { window.localStorage.setItem(ASKED_KEY, JSON.stringify([...askedAlready().filter((one) => one !== id), id].slice(-200))); } catch (error) { /* asked again next visit */ }
+}
+
+function nameBlob(id) {
+  const card = data.cards[id];
+  if (!card || card.life_stage !== 'child') return false;
+  rememberAsked(id);
+  const make = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const dialog = make('dialog', 'popup name-card');
+  dialog.setAttribute('aria-labelledby', 'name-card-title');
+  const top = make('div', 'card-top');
+  const picture = make('div', 'card-picture');
+  picture.innerHTML = window.BlobGod.svg(card.genes, 90); // drawn from numbers only
+  const who = make('div', 'card-who');
+  const title = make('h2', '', card.named ? 'Rename ' + card.name : 'A blob is born!');
+  title.id = 'name-card-title';
+  const parents = card.parents || [];
+  who.append(title, make('div', 'card-line', parents.length ? 'A child of ' + parents.join(' and ') + '.' : 'A new child in the Meadow.'));
+  top.append(picture, who);
+  const label = make('label', 'name-field');
+  const input = make('input');
+  input.type = 'text';
+  input.maxLength = LONGEST_NAME;
+  input.value = card.name || '';
+  input.autocomplete = 'off';
+  label.append(make('span', '', 'Give it a name'), input);
+  const word = make('p', 'deity-word');
+  word.setAttribute('role', 'status');
+  const keep = make('button', 'btn primary', 'Keep this name');
+  keep.type = 'button';
+  const later = make('button', 'btn', 'Later');
+  later.type = 'button';
+  later.addEventListener('click', () => dialog.close());
+  const save = async () => {
+    const name = input.value.trim().replace(/\s+/g, ' ');
+    if (!name) { word.textContent = 'A name needs at least one letter.'; word.dataset.kind = 'no'; input.focus(); return; }
+    keep.disabled = true;
+    const answer = await window.Actions.run('/blobs/' + id + '/name', { name }, (text, kind) => {
+      word.textContent = text;
+      word.dataset.kind = kind;
+    });
+    keep.disabled = false;
+    if (!answer || answer.status !== 'done') return;
+    card.name = name;
+    card.named = true;
+    window.BlobCard.update(card);
+    // The name under the blob on the stage changes in place, without reloading the page.
+    const stage = document.querySelector('.stage');
+    const onStage = stage && stage.querySelector('.blob[data-blob-id="' + id + '"]:not(.leaving)');
+    if (onStage && window.BlobGod.rename) window.BlobGod.rename(onStage, name);
+    dialog.close();
+  };
+  keep.addEventListener('click', save);
+  input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); save(); } });
+  const row = make('div', 'btn-row');
+  row.append(keep, later);
+  dialog.append(top, label, make('p', 'card-line muted-ink', 'You can change it until it grows up.'), row, word);
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => { dialog.remove(); askAboutNewborns(); });
+  document.body.appendChild(dialog);
+  dialog.showModal();
+  input.select();
+  return true;
+}
+
+// A child that still has its automatic name is offered a name once, one child at a time.
+function askAboutNewborns() {
+  if (document.querySelector('dialog[open]')) return;
+  const asked = askedAlready();
+  const next = Object.keys(data.cards).find((id) => data.cards[id].life_stage === 'child' && !data.cards[id].named && !asked.includes(id));
+  if (next) nameBlob(next);
 }
 
 // The News button opens what happened since the player last looked.
@@ -539,11 +637,15 @@ async function refresh() {
     lost.forEach((card) => { card.told = true; });
     showLost(lost);
   }
+  // A child born since the page was drawn is offered a name as it arrives, once no
+  // other pop-up is open, as one already there was when the page loaded.
+  askAboutNewborns();
 }
 
 setInterval(refresh, REFRESH_MS);
 document.addEventListener('visibilitychange', refresh);
 
-window.stageOptions = { onTap: giveLove, onMenu: openCard };
-window.Meadow = { data, refresh, give: (id, element) => giveLove({ id }, element) };
+window.stageOptions = { onTap: giveLove, onMenu: openCard, drag: true };
+window.Meadow = { data, refresh, nameBlob, give: (id, element) => giveLove({ id }, element) };
+document.addEventListener('DOMContentLoaded', askAboutNewborns);
 })();

@@ -77,7 +77,7 @@
   {% if not stage_blobs %}
   <p class="meadow-note">Your blobs are all away from home.</p>
   {% else %}
-  <p class="meadow-note hint">Click a blob to give it love. Right-click it to open its card.</p>
+  <p class="meadow-note hint">Click a blob to give it love. Drag it to move it. Right-click it to see its stats.</p>
   {% endif %}
   {% else %}
   {# Signed up, and the engine has not made the founders yet: the Meadow waits for them
@@ -85,7 +85,26 @@
   <div class="corner top-right">
     <form method="post" action="{{ url_for('auth.logout') }}"><button class="chip small" type="submit">Log out</button></form>
   </div>
-  <p class="meadow-note" role="status">Your world is being made. Your four founders are on their way…</p>
+  {# The canvas's waiting card: four founders hop while the engine makes the world. #}
+  <section class="making" role="status">
+    <div class="making-blobs" aria-hidden="true" data-making-blobs></div>
+    <h2>Your world is being made</h2>
+    <p>Your four founders are on their way to the Meadow.</p>
+  </section>
+  <script>
+    // Decorative blobs only: plain looks, so nothing a player breeds for is given away.
+    // blob.js loads after this, so they are drawn once the page has been read.
+    document.addEventListener('DOMContentLoaded', () => {
+      const row = document.querySelector('[data-making-blobs]');
+      [108, 92, 100, 88].forEach((size, i) => {
+        const one = document.createElement('span');
+        one.style.width = size + 'px';
+        one.style.animationDelay = (i * 0.4) + 's';
+        one.innerHTML = window.BlobGod.svg(window.BlobGod.randomGenes(), 85);
+        row.appendChild(one);
+      });
+    });
+  </script>
   <script>setTimeout(() => window.location.reload(), 3000);</script>
   {% endif %}
 </main>
@@ -136,9 +155,24 @@
   <button class="close" type="button" aria-label="Close" data-close><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg></button>
   <h2 id="profile-title">Profile</h2>
   <p>Playing as <strong>{{ g.user.username }}</strong></p>
-  <form method="post" action="{{ url_for('auth.logout') }}">
-    <button class="btn primary" type="submit">Log out</button>
-  </form>
+  {# The canvas's Profile: Log out and Delete, with Delete asking once more. #}
+  <div class="profile-step" data-profile-step="main">
+    <div class="btn-row">
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <button class="btn primary" type="submit">Log out</button>
+      </form>
+      <button class="btn" type="button" data-profile-go="delete">Delete my account</button>
+    </div>
+  </div>
+  <div class="profile-step" data-profile-step="delete" hidden>
+    <p>Delete your account, your world and every blob in it? This cannot be undone.</p>
+    <div class="btn-row">
+      <button class="btn primary" type="button" data-profile-go="main">Keep my world</button>
+      <form method="post" action="{{ url_for('auth.delete_account') }}">
+        <button class="btn danger" type="submit">Yes, delete it</button>
+      </form>
+    </div>
+  </div>
 </dialog>
 <script>
   // Corner buttons open their pop-up; the close button, Escape or a click outside closes it.
@@ -148,6 +182,15 @@
     popup.addEventListener('click', (event) => { if (event.target === popup) popup.close(); });
     popup.querySelector('[data-close]').addEventListener('click', () => popup.close());
   });
+  // The Profile pop-up shows one step at a time and always opens on the first.
+  const profile = document.getElementById('profile');
+  const showStep = (name) => profile.querySelectorAll('[data-profile-step]').forEach((step) => {
+    step.hidden = step.dataset.profileStep !== name;
+  });
+  profile.querySelectorAll('[data-profile-go]').forEach((button) => {
+    button.addEventListener('click', () => showStep(button.dataset.profileGo));
+  });
+  profile.addEventListener('close', () => showStep('main'));
 </script>
 {% endif %}
 {% else %}

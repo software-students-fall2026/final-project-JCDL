@@ -3,7 +3,16 @@
 import math
 
 from bson import ObjectId
-from flask import Blueprint, abort, g, jsonify, redirect, render_template, url_for
+from flask import (
+    Blueprint,
+    abort,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 
 from app.auth import login_required
 from app.db import (
@@ -11,6 +20,7 @@ from app.db import (
     get_db,
     now,
     pending_create_world,
+    request_action,
     request_love,
     request_world,
 )
@@ -24,6 +34,7 @@ bp = Blueprint("world", __name__)
 # Only what the page needs. Hidden stats, seed and step never leave the server.
 BLOB_FIELDS = {
     "name": 1,
+    "named_by_player": 1,
     "genes": 1,
     "life_stage": 1,
     "stats_now": 1,
@@ -49,6 +60,8 @@ LOVE_PER_TAP = 1
 DEFAULT_MOST_LOVE = 50
 DEFAULT_REFILL_PER_HOUR = 1.25
 DEFAULT_LEVEL_STARTS = {"liked": 4, "cared_for": 20, "loved": 40}
+# The longest name a player can give, as the engine checks it (engine/naming.py).
+LONGEST_NAME = 14
 HIDDEN_STATS = {"luck", "talent", "fertility"}
 FRIEND_TIERS = (
     "strangers",
@@ -81,7 +94,7 @@ def home():
         world=meadow_hud(world, blobs),
         blobs=blobs,
         stage_blobs=stage_blobs(blobs),
-        cards=blob_cards(blobs, most_love(), trips_by_blob(world["_id"])),
+        cards=blob_cards(blobs, most_love(), trips_by_blob(world["_id"]), loved_at()),
         refill=love_refill(world),
         speed=speed_menu(world),
         shop=shop(world),
@@ -151,7 +164,9 @@ def meadow_state():
     return jsonify(
         {
             "world": meadow_hud(world, blobs),
-            "cards": blob_cards(blobs, most_love(), trips_by_blob(world["_id"])),
+            "cards": blob_cards(
+                blobs, most_love(), trips_by_blob(world["_id"]), loved_at()
+            ),
             "home": [blob["id"] for blob in stage_blobs(blobs)],
             "refill": love_refill(world),
             "shop": shop(world),
@@ -191,8 +206,17 @@ def most_love():
     return (config.get("love") or {}).get("most_per_blob") or DEFAULT_MOST_LOVE
 
 
-def blob_cards(blobs, love_max, trips=None):
+def loved_at():
+    """The love at which a blob is Loved, where its love bar is full."""
+    return love_levels()[-1]["starts"]
+
+
+def blob_cards(blobs, love_max, trips=None, love_full=None):
     """What each blob's stats card shows, keyed by the blob's id.
+
+    `love_full` is the love that fills a card's love bar: where Loved starts,
+    so the bar is full exactly when the blob can be made Beloved. A blob can
+    hold more, up to `love_max`, which keeps it Loved while love fades.
 
     Only fields the player may see: never `hidden`, and hidden stat keys are
     taken out of `mutations` (data contract section 5). `trips` is each away
@@ -209,6 +233,7 @@ def blob_cards(blobs, love_max, trips=None):
     return {
         str(blob["_id"]): {
             "name": blob.get("name"),
+            "named": bool(blob.get("named_by_player")),
             "genes": blob.get("genes") or {},
             "life_stage": blob.get("life_stage"),
             "rank": blob.get("rank"),
@@ -219,6 +244,7 @@ def blob_cards(blobs, love_max, trips=None):
             "fatigue": blob.get("fatigue"),
             "love": blob.get("love") or 0,
             "love_max": love_max,
+            "love_full": love_full or love_max,
             "love_level": blob.get("love_level") or "stranger",
             "location": blob.get("location"),
             "trip": trips.get(str(blob["_id"])),
@@ -263,6 +289,32 @@ def give_love(blob_id):
     if blob is None:
         abort(404)
     action_id = request_love(g.user["_id"], world["_id"], blob["_id"], LOVE_PER_TAP)
+    return jsonify({"action_id": str(action_id)}), 202
+
+
+@bp.route("/blobs/<blob_id>/name", methods=("POST",))
+@login_required
+def name_blob(blob_id):
+    """Ask the engine to name one of the player's own living blobs.
+
+    Only the form is checked here: some text, not too long. The engine decides
+    whether the blob may be named, which is only while it is a child.
+    """
+    world = own_world_or_404()
+    blob = get_db().blobs.find_one(
+        {"_id": object_id_or_404(blob_id), "world_id": world["_id"], "alive": True},
+        {"_id": 1},
+    )
+    if blob is None:
+        abort(404)
+    body = request.get_json(silent=True)
+    name = body.get("name") if isinstance(body, dict) else None
+    name = " ".join(name.split()) if isinstance(name, str) else ""
+    if not name or len(name) > LONGEST_NAME:
+        abort(400)
+    action_id = request_action(
+        g.user["_id"], world["_id"], "name_blob", {"blob_id": blob["_id"], "name": name}
+    )
     return jsonify({"action_id": str(action_id)}), 202
 
 

@@ -42,9 +42,9 @@ _SCALED = {
     "m_cost": ("deity.costs.expand_meadow.first", 1),
     "m_coststep": ("deity.costs.expand_meadow.step", 1),
     "m_biome": ("deity.costs.open_biome", 1),
-    "m_cp1": ("deity.achievements.checkpoint_cleared.0", 1),
-    "m_cp2": ("deity.achievements.checkpoint_cleared.1", 1),
-    "m_cp3": ("deity.achievements.checkpoint_cleared.2", 1),
+    "m_cp1": ("deity.achievements.checkpoint_cleared.whispering_woods:1", 1),
+    "m_cp2": ("deity.achievements.checkpoint_cleared.whispering_woods:2", 1),
+    "m_cp3": ("deity.achievements.checkpoint_cleared.whispering_woods:3", 1),
     "m_bio": ("deity.achievements.biome_cleared", 1),
 }
 

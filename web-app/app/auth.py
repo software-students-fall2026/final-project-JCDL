@@ -17,7 +17,7 @@ from flask import (
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app.db import get_db, now, request_world
+from app.db import get_db, now, request_action, request_world
 
 bp = Blueprint("auth", __name__)
 
@@ -107,5 +107,20 @@ def login():
 @bp.route("/logout", methods=("POST",))
 def logout():
     """End the login session."""
+    session.clear()
+    return redirect(url_for("auth.login"))
+
+
+@bp.route("/account/delete", methods=("POST",))
+@login_required
+def delete_account():
+    """Delete the player's account for good (data contract, Deleting an account).
+
+    The `users` document goes straight away, so the player is logged out and
+    the username is free. The engine then deletes everything else of theirs.
+    """
+    user_id = g.user["_id"]
+    request_action(user_id, None, "delete_account", {})
+    get_db().users.delete_one({"_id": user_id})
     session.clear()
     return redirect(url_for("auth.login"))

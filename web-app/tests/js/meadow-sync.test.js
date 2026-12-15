@@ -53,6 +53,7 @@ class Element {
   }
   closest() { return null; }
   querySelector(query) {
+    if (query === '.blob-name') return this.find((one) => one !== this && one.classList.contains('blob-name'));
     const id = /data-blob-id="([^"]+)"/.exec(query);
     const notLeaving = query.includes(':not(.leaving)');
     return id ? this.children.find((child) => child.dataset.blobId === id[1]
@@ -60,6 +61,13 @@ class Element {
   }
   click() { (this.listeners.click || []).forEach((handler) => handler({})); }
   blur() { this.blurred = true; }
+  select() {}
+  focus() {}
+  find(test) {
+    if (test(this)) return this;
+    for (const child of this.children) { const found = child.find(test); if (found) return found; }
+    return null;
+  }
   showModal() { this.open = true; }
   close() { this.open = false; }
 }
@@ -69,11 +77,12 @@ const card = (id, extra = {}) => ({ id, name: 'Blob ' + id, genes: {}, life_stag
 // A Meadow with the given cards and blobs at home. `still` turns on reduced motion.
 // server.cards and server.home are what the next /meadow/state answers. Each number put in
 // server.delays makes one read that long to come back, with the world as it was when asked.
-function meadow(t, { cards, home, still = false }) {
+function meadow(t, { cards, home, still = false, names = false }) {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
   const server = { cards: JSON.parse(JSON.stringify(cards)), home: home.slice(), delays: [] };
   const page = { reloads: 0, posts: [], opened: [] };
   const stage = new Element('main');
+  if (names) stage.dataset.names = '';
   const body = new Element('body');
   const note = new Element('p');
   note.className = 'meadow-note hint';
@@ -99,7 +108,10 @@ function meadow(t, { cards, home, still = false }) {
       getElementById: (id) => (id === 'meadow-data'
         ? { textContent: JSON.stringify({ love_pool: 50, love_cap: 100, per_tap: 5, refill: {}, cards, home }) }
         : null),
-      querySelector: (query) => ({ '.stage': stage, '.meadow-note': note })[query] || null,
+      querySelector: (query) => {
+        if (query === 'dialog[open]') return body.children.find((child) => child.open) || null;
+        return ({ '.stage': stage, '.meadow-note': note })[query] || null;
+      },
       addEventListener: () => {},
       createElement: (tag) => new Element(tag),
     },
@@ -107,6 +119,8 @@ function meadow(t, { cards, home, still = false }) {
     matchMedia: () => ({ matches: still }),
     innerWidth: 1200,
     BlobCard: { update() {}, open(id) { page.opened.push(id); } },
+    Actions: { run: async (url, body) => { page.posts.push(url + ' ' + JSON.stringify(body)); return { status: 'done' }; } },
+    localStorage: { store: {}, getItem(key) { return this.store[key] || null; }, setItem(key, value) { this.store[key] = value; } },
     fetch, setTimeout, clearTimeout, setInterval, Date, JSON, Math, Object, Number, String, Promise, Error, Array, Set,
   };
   context.window = context;
@@ -121,6 +135,7 @@ function meadow(t, { cards, home, still = false }) {
   page.document = context.document;
   page.refresh = () => context.Meadow.refresh();
   page.lostCards = () => body.children.filter((child) => child.classList.contains('lost-card'));
+  page.nameCards = () => body.children.filter((child) => child.classList.contains('name-card'));
   page.data = context.Meadow.data;
   page.blob = (id) => stage.querySelector('.blob[data-blob-id="' + id + '"]');
   page.ids = () => stage.children.filter((child) => child.dataset.blobId).map((child) => child.dataset.blobId);
@@ -166,7 +181,7 @@ test('a blob born or come home pops onto the stage and can be tapped', async (t)
   assert.strictEqual(page.blob('a'), a);
   d.click(); // the Meadow's own tap, given to a blob added after the page was drawn
   await wait(t, 100);
-  assert.deepStrictEqual(page.posts, ['/blobs/d/love']);
+  assert.deepStrictEqual(page.posts.filter((url) => url.endsWith('/love')), ['/blobs/d/love']);
   assert.strictEqual(page.reloads, 0);
 });
 
@@ -284,4 +299,42 @@ test('a blob that leaves stops its wandering, drops a held press and the keyboar
   assert.deepStrictEqual(page.posts, []); // no love was sent
   assert.deepStrictEqual(page.opened, []); // and the held press did not open its card
   assert.strictEqual(b.isConnected, false);
+});
+
+test('a child born while the page is open is offered a name as it arrives, once', async (t) => {
+  const page = meadow(t, { cards: { a: card('a') }, home: ['a'] });
+  page.server.cards.d = card('d', { life_stage: 'child', named: false });
+  page.server.home = ['a', 'd'];
+  await wait(t, REFRESH_MS + 100);
+  assert.ok(page.blob('d'), 'the newborn is on the stage');
+  assert.strictEqual(page.nameCards().length, 1);
+  page.nameCards()[0].close();
+  await wait(t, 3 * REFRESH_MS);
+  assert.strictEqual(page.nameCards().length, 1); // "Later" is not asked again
+  assert.strictEqual(page.reloads, 0);
+});
+
+test('naming a child changes the name under it on the stage, without a reload', async (t) => {
+  const page = meadow(t, { cards: { a: card('a'), d: card('d', { life_stage: 'child', named: false }) }, home: ['a', 'd'], names: true });
+  const d = page.blob('d');
+  await wait(t, REFRESH_MS + 100); // the refresh offers the name pop-up
+  const dialog = page.nameCards()[0];
+  assert.ok(dialog, 'the name pop-up is open');
+  dialog.find((one) => one.tagName === 'input').value = 'Pip';
+  dialog.find((one) => one.textContent === 'Keep this name').click();
+  await wait(t, 100);
+  assert.strictEqual(page.blob('d'), d); // the same blob, not drawn again
+  assert.strictEqual(d.querySelector('.blob-name').textContent, 'Pip');
+  assert.strictEqual(d.attributes['aria-label'], 'Pip');
+  await wait(t, 3 * REFRESH_MS);
+  assert.strictEqual(page.reloads, 0);
+});
+
+test('a blob that arrives after the page was drawn can be dragged, like the others', async (t) => {
+  const page = meadow(t, { cards: { a: card('a') }, home: ['a'] });
+  page.server.cards.e = card('e');
+  page.server.home = ['a', 'e'];
+  await wait(t, REFRESH_MS + 100);
+  assert.ok(page.blob('a').listeners.dragstart, 'a blob drawn with the page can be dragged');
+  assert.ok(page.blob('e').listeners.dragstart, 'a blob added later can be dragged too');
 });
