@@ -1,6 +1,9 @@
 """Deity points: what the player has, what they can buy, and how they earn more.
 
-The game spec (section 11) has five purchases. Each one is a real action for the
+The game spec (section 11) has five purchases. The page offers each one where it
+is used: the Desert on the map, a bigger love pool in "Your love", more room in
+"Your blobs", Beloved on a blob's card and Matchmake from its own button. Each
+one is a real action for the
 engine (data contract, `actions`). The web app only checks that a request is well
 formed and about the player's own world and blobs; the engine judges the rest,
 deity points included, and marks the action done or rejected. The page follows
@@ -35,20 +38,31 @@ BIOMES = {
     "sunscorch_desert": "Sunscorch Desert",
 }
 
-# The achievements the game spec lists, in its order, with words for the player.
-# `first_wild_mate` is left out: wild blobs are not in the class version.
-ACHIEVEMENTS = (
-    ("new_generation", "A new generation", "Each time a new generation is born"),
-    ("checkpoint_cleared", "A checkpoint cleared", "Once for each checkpoint"),
-    ("biome_cleared", "A biome cleared", "All three of its checkpoints"),
-    ("evolved_stat", "A new evolved stat", "Once for each evolved stat"),
-    ("rank_reached", "A new rank", "Once for each rank"),
-    ("first_beloved", "The first Beloved blob", "Once"),
-    ("first_big_mutation", "The first big mutation", "Once"),
-    ("first_old_age_death", "The first death of old age", "Once"),
-    ("all_evolved_stats", "Every evolved stat on one blob", "Once"),
-    ("meadow_full", "The Meadow full", "Once"),
+# The ranks above Rookie, lowest first (data contract, Rank).
+RANKS = (
+    "experienced",
+    "professional",
+    "hardened",
+    "veteran",
+    "master",
+    "grandmaster",
 )
+# How many evolved stats there are (data contract, section 3).
+EVOLVED_STATS = 5
+CHECKPOINTS = 3
+# Achievements earned once per world, in the game spec's order, with the words
+# the player reads. `first_wild_mate` is left out: wild blobs are not in the
+# class version.
+FIRSTS = (
+    ("first_beloved", "First Beloved"),
+    ("first_big_mutation", "First big mutation"),
+    ("first_old_age_death", "First death of old age"),
+    ("all_evolved_stats", "Every evolved stat on one blob"),
+    ("meadow_full", "The Meadow is full"),
+)
+# Generations are shown five at a time, as every fifth pays more.
+GENERATION_ROW = 5
+DEFAULT_MAX_TIMES_BRED = 3
 
 PURCHASES = (
     "open_biome",
@@ -88,10 +102,11 @@ def next_biome(world):
 
 
 def purchases(world, config):
-    """The five purchases as the pop-up lists them, with today's prices.
+    """The five purchases with today's prices, for the page to offer in place.
 
-    `state` is `buy` for one the pop-up sends, `owned` when there is nothing
-    left to buy, and `on_blob` for one the player starts from a blob's card.
+    `state` is `buy` for one the page sends as it is, `owned` when there is
+    nothing left to buy, and `on_blob` for one the player starts from a blob's
+    card. `adds` is how much a bigger love pool or a bigger Meadow adds.
     """
     deity, meadow, love = config
     costs = {**DEFAULT_COSTS, **(deity.get("costs") or {})}
@@ -121,6 +136,7 @@ def purchases(world, config):
             f"and {room} more after this.",
             "price": price(costs["expand_meadow"], expansions),
             "state": "buy",
+            "adds": room,
         },
         {
             "key": "raise_love_cap",
@@ -129,6 +145,7 @@ def purchases(world, config):
             f"{love.get('cap_raise', DEFAULT_CAP_RAISE)} more after this.",
             "price": price(costs["raise_love_cap"], raises),
             "state": "buy",
+            "adds": love.get("cap_raise", DEFAULT_CAP_RAISE),
         },
         {
             "key": "matchmake",
@@ -147,51 +164,150 @@ def purchases(world, config):
     ]
 
 
-def pays_text(pays):
-    """What an achievement pays, as the pop-up shows it after a plus sign.
+def pay_for(pays, number=None, item=None):
+    """What one achievement pays, as the engine reads its config.
 
-    The engine's payment is a number, a list by checkpoint, or a mapping by
-    rank. A list or mapping shows as its range, such as `1–3`. None when the
-    config names no payment.
+    A number pays the same every time. A list pays by `number`, counted from
+    1, and its last entry pays for any number past its end. A mapping pays by
+    `item`. None when the config names no payment.
     """
     if isinstance(pays, dict):
-        pays = list(pays.values())
-    if not isinstance(pays, list):
-        return pays
-    if not pays:
-        return None
-    low, high = min(pays), max(pays)
-    return low if low == high else f"{low}–{high}"
+        return pays.get(item)
+    if isinstance(pays, list):
+        if not pays:
+            return None
+        return pays[min(number or 1, len(pays)) - 1]
+    return pays
 
 
-def achievements(world, deity):
-    """Every achievement, what it pays and how many times the world has earned it."""
-    pays = deity.get("achievements") or {}
+def title_of(value):
+    """An enum value as a name: `whispering_woods` is "Whispering woods"."""
+    text = str(value or "").replace("_", " ")
+    return text[:1].upper() + text[1:]
+
+
+def earned_items(world):
+    """Each achievement key the world has earned, with the items it was earned for."""
     earned = {}
     for entry in world.get("achievements") or []:
         if isinstance(entry, dict) and entry.get("key"):
-            earned[entry["key"]] = earned.get(entry["key"], 0) + 1
-    rows = []
-    for key, title, how in ACHIEVEMENTS:
-        row = {
-            "key": key,
-            "title": title,
-            "how": how,
-            "points": pays_text(pays.get(key)),
-            "earned": earned.get(key, 0),
+            earned.setdefault(entry["key"], []).append(entry.get("item"))
+    return earned
+
+
+def generation_pay(pays, number):
+    """What generation `number` pays, as the engine reads its config.
+
+    A list pays by the generation's place in its five. A number pays that
+    every time, with `new_generation_fifth` for every fifth when it is set.
+    """
+    each = pays.get("new_generation")
+    if isinstance(each, list):
+        return each[(number - 1) % len(each)] if each else None
+    if number % GENERATION_ROW == 0:
+        return pays.get("new_generation_fifth", each)
+    return each
+
+
+def generation_track(pays, earned):
+    """Five generations at a time: the row that holds the next one to be born."""
+    numbers = [item for item in earned if isinstance(item, int)]
+    first = (max(numbers, default=0) // GENERATION_ROW) * GENERATION_ROW + 1
+    return [
+        {
+            "label": f"Generation {number}",
+            "pays": generation_pay(pays, number),
+            "earned": number in numbers,
         }
-        if isinstance(pays.get(key), list):
-            row["how"] += ", more for each checkpoint further in"
-        if isinstance(pays.get(key), dict):
-            row["how"] += ", more for each higher rank"
-        if key == "new_generation" and "new_generation_fifth" in pays:
-            row["how"] += f", {pays['new_generation_fifth']} for every fifth"
-        rows.append(row)
-    return rows
+        for number in range(first, first + GENERATION_ROW)
+    ]
+
+
+def tree(world, deity):
+    """Every achievement as the Achievements pop-up draws it: tracks of nodes.
+
+    Each node has the words the player reads, the deity points it pays and
+    whether the world has earned it. Evolved stats are counted, not named:
+    the second node is earned once the world has found any two.
+    """
+    pays = deity.get("achievements") or {}
+    earned = earned_items(world)
+    found = len(earned.get("evolved_stat", []))
+    tracks = [
+        {
+            "title": "Evolved stats",
+            "nodes": [
+                {
+                    "label": "1 found" if number == 1 else f"{number} found",
+                    "pays": pay_for(pays.get("evolved_stat"), number),
+                    "earned": found >= number,
+                }
+                for number in range(1, EVOLVED_STATS + 1)
+            ],
+        },
+        {
+            "title": "New generations",
+            "nodes": generation_track(pays, earned.get("new_generation", [])),
+        },
+        {
+            "title": "Ranks",
+            "nodes": [
+                {
+                    "label": title_of(rank),
+                    "pays": pay_for(pays.get("rank_reached"), item=rank),
+                    "earned": rank in earned.get("rank_reached", []),
+                }
+                for rank in RANKS
+            ],
+        },
+    ]
+    for biome, name in BIOMES.items():
+        nodes = [
+            {
+                "label": f"Checkpoint {number}",
+                "pays": pay_for(pays.get("checkpoint_cleared"), number),
+                "earned": f"{biome}:{number}" in earned.get("checkpoint_cleared", []),
+            }
+            for number in range(1, CHECKPOINTS + 1)
+        ]
+        nodes.append(
+            {
+                "label": "All three",
+                "pays": pay_for(pays.get("biome_cleared")),
+                "earned": biome in earned.get("biome_cleared", []),
+            }
+        )
+        tracks.append({"title": name, "nodes": nodes})
+    tracks.append(
+        {
+            "title": "Firsts",
+            "nodes": [
+                {
+                    "label": words,
+                    "pays": pay_for(pays.get(key)),
+                    "earned": key in earned,
+                }
+                for key, words in FIRSTS
+            ],
+        }
+    )
+    return tracks
+
+
+def most_breedings():
+    """How many times a blob can have children in its life, from the config."""
+    config = get_db().config.find_one({"_id": "config"}, {"breeding": 1}) or {}
+    most = (config.get("breeding") or {}).get("max_times_bred")
+    return DEFAULT_MAX_TIMES_BRED if most is None else most
 
 
 def matchmaking_adults(world):
-    """The adults at home, oldest first: the blobs Matchmake can pick from."""
+    """The blobs Matchmake can pick from, oldest first.
+
+    Only adults at home that have breedings left (game spec, section 11). The
+    rest between breedings does not apply to a Matchmake, so it is not checked.
+    The engine still has the final say.
+    """
     blobs = (
         get_db()
         .blobs.find(
@@ -201,18 +317,26 @@ def matchmaking_adults(world):
                 "life_stage": "adult",
                 "location": "home",
             },
-            {"name": 1, "genes": 1},
+            {"name": 1, "genes": 1, "times_bred": 1},
         )
         .sort("born_at", 1)
     )
+    most = most_breedings()
     return [
         {
             "id": str(blob["_id"]),
             "name": blob.get("name"),
             "genes": blob.get("genes") or {},
+            "left": most - (blob.get("times_bred") or 0),
         }
         for blob in blobs
+        if (blob.get("times_bred") or 0) < most
     ]
+
+
+def shop(world):
+    """The purchases keyed by their action type, for the Meadow page's own data."""
+    return {item["key"]: item for item in purchases(world, deity_config())}
 
 
 def own_world_or_404():
@@ -226,14 +350,14 @@ def own_world_or_404():
 @bp.route("/deity")
 @login_required
 def deity_powers():
-    """The deity points pop-up's contents, as JSON."""
+    """The points, prices, achievements and Matchmake's blobs, as JSON."""
     world = own_world_or_404()
     config = deity_config()
     return jsonify(
         {
             "points": world.get("deity_points") or 0,
             "purchases": purchases(world, config),
-            "achievements": achievements(world, config[0]),
+            "tree": tree(world, config[0]),
             "adults": matchmaking_adults(world),
         }
     )

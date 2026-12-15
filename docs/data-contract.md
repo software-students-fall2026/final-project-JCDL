@@ -159,17 +159,17 @@ The Meadow:
 A world keeps running while its player is away, up to the cap on time away in the `time` group. Past the cap it pauses: `last_tick_at` stops moving. When the player comes back, the engine first skips the paused time on the world, then moves every stored time that waits on the clock forward by the same amount, so nothing that was waiting happens all at once:
 
 - `blobs.last_bred_at`, for living blobs,
-- `expeditions.stretch_started_at` and `next_change_at`, for running trips.
+- `expeditions.stretch_started_at`, `next_change_at` and `doomed_at`, for running trips.
 
 `age` is a counter, so it needs no shift. Why the world pauses instead of catching up is in [../ai/decisions.md](../ai/decisions.md).
 
 #### Changing speed
 
-The stored times above are real times, worked out at the speed in force when they were set. When a `set_speed` action changes a world's speed, the engine rescales each of them, for the same documents as above, so that the game time between it and now stays the same:
+The stored times above are real times, worked out at the speed in force when they were set. When a `set_speed` action changes a world's speed, the engine rescales each of them, `doomed_at` included, for the same documents as above. It rescales them around the world's clock, `last_tick_at`, not the real time now: the game time up to `last_tick_at` has already been counted at the old speed, and the clock covers the rest at the new speed. So the game time between each stored time and `last_tick_at` stays the same:
 
-`new time = now + (old time - now) * old speed / new speed`
+`new time = last_tick_at + (old time - last_tick_at) * old speed / new speed`
 
-This holds for a time still to come, such as `next_change_at`, and for one already past, such as `last_bred_at`. A blob halfway through a stretch is still halfway through it. The engine writes the new `speed` before it rescales, under the same crash rule as a pause.
+This holds for a time still to come, such as `next_change_at`, and for one already past, such as `last_bred_at`. A blob doomed on its stretch still dies at the same point of it, before the checkpoint. A blob halfway through a stretch is still halfway through it. The engine writes the new `speed` before it rescales, under the same crash rule as a pause.
 
 ### `blobs`
 

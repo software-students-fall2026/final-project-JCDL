@@ -110,6 +110,114 @@ def test_a_blob_without_a_name_and_an_unknown_type_still_read():
     )
 
 
+TRIP_CASES = [
+    ("checkpoint_reached", [PIP], "2:grew", "Pip reached checkpoint 2."),
+    (
+        "checkpoint_reached",
+        [PIP],
+        "3:breakthrough",
+        "Pip reached checkpoint 3 and had a breakthrough.",
+    ),
+    ("checkpoint_reached", [PIP], "1:died", "Pip died at checkpoint 1."),
+    ("checkpoint_reached", [PIP], None, "Pip reached a checkpoint."),
+]
+
+
+@pytest.mark.parametrize("kind, ids, detail, expected", TRIP_CASES)
+def test_a_checkpoint_has_a_sentence(kind, ids, detail, expected):
+    """The checkpoint's number and its result, from a detail such as `2:grew`."""
+    assert sentence(event(kind, ids, detail), NAMES) == expected
+
+
+def test_a_trip_shows_only_its_latest_line(client, db, signup):
+    """Setting off and every checkpoint fold into the newest line of that trip."""
+    _, world_id = news_world(db, signup)
+    db.events.delete_many({})
+    db.events.insert_many(
+        [
+            event("expedition_left", [PIP], "whispering_woods", 1, world_id),
+            event("checkpoint_reached", [PIP], "1:grew", 2, world_id),
+            event("expedition_returned", [PIP], "came_home", 3, world_id),
+            event("expedition_left", [PIP], "whispering_woods", 4, world_id),
+            event("checkpoint_reached", [PIP], "1:grew", 5, world_id),
+            event("rank_up", [PIP], "veteran", 6, world_id),
+            event("checkpoint_reached", [PIP], "2:grew", 7, world_id),
+        ]
+    )
+    fresh = client.get("/news").get_json()["fresh"]
+    assert [(item["group"], item["text"]) for item in fresh] == [
+        ("expeditions", "Pip reached checkpoint 2."),
+        ("growth", "Pip reached the rank of Veteran."),
+        ("expeditions", "Pip came home from its expedition."),
+    ]
+    assert client.get("/meadow/state").get_json()["news_new"] == 3
+
+
+def test_a_trip_that_ended_in_death_shows_only_the_death(client, db, signup):
+    """The death is under Births and deaths. Expeditions has no line for that trip."""
+    _, world_id = news_world(db, signup)
+    db.events.delete_many({})
+    db.events.insert_many(
+        [
+            event("expedition_left", [FERN], "whispering_woods", 1, world_id),
+            event("checkpoint_reached", [FERN], "1:grew", 2, world_id),
+            event("died", [FERN], "expedition", 3, world_id),
+            event("expedition_returned", [FERN], "died", 3.5, world_id),
+            event("expedition_left", [PIP], "sunscorch_desert", 4, world_id),
+            event("checkpoint_reached", [PIP], "1:died", 5, world_id),
+            event("died", [PIP], "expedition", 5.5, world_id),
+        ]
+    )
+    fresh = client.get("/news").get_json()["fresh"]
+    assert [(item["group"], item["text"]) for item in fresh] == [
+        ("family", "Pip died on an expedition."),
+        ("family", "Fern died on an expedition."),
+    ]
+
+
+def test_every_line_names_its_group_and_the_groups_come_in_order(client, db, signup):
+    """Five groups, and each kind of news lands in the right one."""
+    _, world_id = news_world(db, signup)
+    db.events.insert_one(event("evolved_stat_gained", [PIP], "regen", 5, world_id))
+    news = client.get("/news").get_json()
+    assert [group["title"] for group in news["groups"]] == [
+        "Expeditions",
+        "Births and deaths",
+        "Friendships",
+        "Ranks and stats",
+        "Achievements and deity points",
+    ]
+    assert [item["group"] for item in news["fresh"]] == [
+        "growth",
+        "deity",
+        "family",
+        "friends",
+    ]
+    keys = {group["key"] for group in news["groups"]}
+    assert all(item["group"] in keys for item in news["fresh"])
+
+
+def test_earlier_news_goes_back_from_a_given_time(client, db, signup):
+    """Only lines before the time asked for, newest first, and never growing up."""
+    news_world(db, signup)
+    before = (START + timedelta(minutes=4)).isoformat()
+    older = client.get("/news/earlier", query_string={"before": before}).get_json()
+    assert [item["text"] for item in older["earlier"]] == [
+        "Fern died of old age.",
+        "Pip and Fern became acquaintances.",
+    ]
+    everything = client.get("/news/earlier").get_json()["earlier"]
+    assert len(everything) == 3
+    assert client.get("/news/earlier?before=soon").status_code == 400
+
+
+def test_earlier_news_needs_a_login_and_a_world(client, signup):
+    """A visitor goes to the login page. A player with no world gets not found."""
+    assert client.get("/news/earlier").status_code == 302
+    signup()
+    assert client.get("/news/earlier").status_code == 404
+
+
 def news_world(db, signup):
     """A signed-up player with a world, its blobs, and some news over five minutes."""
     signup()
@@ -272,7 +380,8 @@ def test_every_shown_type_is_a_contract_event_type():
     """The shown list only names types the contract has, and leaves out two."""
     contract = set(
         "born grew_up died befriended friendship_grew friendship_ended "
-        "love_level_changed expedition_left expedition_returned rank_up "
-        "evolved_stat_gained achievement world_ended".split()
+        "love_level_changed expedition_left expedition_returned "
+        "checkpoint_reached rank_up evolved_stat_gained achievement "
+        "world_ended".split()
     )
     assert set(SHOWN_TYPES) == contract - {"grew_up", "love_level_changed"}
