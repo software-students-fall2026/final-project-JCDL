@@ -17,6 +17,7 @@ FEATURES = (
     "engine.trips",
     "engine.achievements",
     "engine.purchases",
+    "engine.speed",
 )
 
 
