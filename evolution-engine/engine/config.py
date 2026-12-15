@@ -128,7 +128,7 @@ DEFAULT_CONFIG = {
     },
     "mishaps": {
         # The chance of a mishap in one game day, by life stage. A blob that
-        # never gets love has about a 4% chance of one in its whole life.
+        # never gets love has about a 4% chance (3.8%) of one in its whole life.
         "chance_per_day": {"child": 0.008, "adult": 0.002, "elder": 0.018},
         # The share of that chance left while the blob is away from home.
         "away_share": 0.1,
