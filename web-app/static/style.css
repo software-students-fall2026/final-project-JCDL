@@ -514,6 +514,7 @@ button.tree-blob:hover { background: #fffbf2; }
 .map-destinations { display: flex; flex-direction: column; gap: 8px; }
 .map-destination { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px; background: #fff;
   border: 3px solid #e2d3bd; border-radius: 16px; font: 500 15px var(--round); color: var(--ink); cursor: pointer; text-align: left; }
+.map-earns { flex: none; margin-left: 8px; padding: 0 8px; background: #e6d9fb; border: 2px solid var(--ink); border-radius: 999px; font: 700 13px/1.5 var(--round); color: var(--ink); }
 .map-destination strong { font-weight: 700; font-size: 16px; }
 .map-destination.chosen { border-color: var(--ink); background: #fff3c9; }
 .map-destination:disabled { opacity: .6; cursor: default; }

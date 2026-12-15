@@ -441,3 +441,55 @@ def test_a_travelling_blob_has_no_plan(client, db, signup):
     _, pip = own_world(db, signup, location="travelling")
     url = f"/expeditions/plan/{pip['_id']}?biome={WOODS}"
     assert client.get(url).status_code == 400
+
+
+def test_the_plan_shows_what_new_ground_pays(client, db, signup):
+    """Only checkpoints no blob of the world has cleared pay, and each pays once."""
+    world_id, pip = own_world(db, signup, checkpoint_visits={WOODS: [1, 1, 0]})
+    db.config.update_one(
+        {"_id": "config"},
+        {
+            "$set": {
+                "deity.achievements": {
+                    "checkpoint_cleared": [1, 2, 3],
+                    "biome_cleared": 2,
+                }
+            }
+        },
+    )
+    url = f"/expeditions/plan/{pip['_id']}?biome={WOODS}"
+    plan = client.get(url).get_json()
+    # Nothing is cleared: the trip pays for every checkpoint on the way, and
+    # the last one also pays for the whole biome.
+    assert [d["earns"] for d in plan["destinations"]] == [1, 3, 8]
+    db.worlds.update_one(
+        {"_id": world_id},
+        {
+            "$set": {
+                "achievements": [
+                    {"key": "checkpoint_cleared", "item": f"{WOODS}:1"},
+                    {"key": "checkpoint_cleared", "item": f"{WOODS}:3"},
+                    {"key": "biome_cleared", "item": WOODS},
+                    "not an entry",
+                ]
+            }
+        },
+    )
+    plan = client.get(url).get_json()
+    assert [d["earns"] for d in plan["destinations"]] == [0, 2, 2]
+
+
+def test_a_waiting_blob_sees_what_the_next_checkpoint_pays(client, db, signup):
+    """Keep going shows the points for the next checkpoint alone."""
+    world_id, pip = own_world(db, signup)
+    db.config.update_one(
+        {"_id": "config"},
+        {"$set": {"deity.achievements": {"checkpoint_cleared": [1, 2, 3]}}},
+    )
+    running_trip(db, world_id, pip, checkpoint=1)
+    onward = client.get(f"/expeditions/plan/{pip['_id']}").get_json()["onward"]
+    assert onward["next"]["earns"] == 2
+    # With no payment in the config it pays nothing known.
+    db.config.update_one({"_id": "config"}, {"$unset": {"deity": ""}})
+    onward = client.get(f"/expeditions/plan/{pip['_id']}").get_json()["onward"]
+    assert onward["next"]["earns"] == 0

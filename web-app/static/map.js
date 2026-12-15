@@ -348,6 +348,15 @@ function wordLine() {
   return line;
 }
 
+// What a trip pays the first time: deity points for each checkpoint on the way that
+// no blob of this world has cleared yet.
+function earns(count) {
+  const pill = el('span', 'map-earns', '+' + count);
+  pill.title = 'New ground: ' + count + (count === 1 ? ' deity point' : ' deity points') + ' the first time a blob gets there';
+  pill.setAttribute('aria-label', pill.title);
+  return pill;
+}
+
 function sendPanel(card, one) {
   const parts = [header(card), el('h3', '', 'How far?')];
   if (!plan || !plan.destinations) {
@@ -365,6 +374,7 @@ function sendPanel(card, one) {
     pick.setAttribute('aria-pressed', String(picked === place.checkpoint));
     const note = place.allowed ? about(place.about_seconds) : 'Reach checkpoint ' + (place.checkpoint - 1) + ' first';
     pick.append(el('strong', '', 'Checkpoint ' + place.checkpoint), el('span', '', note));
+    if (place.allowed && place.earns > 0) pick.appendChild(earns(place.earns));
     pick.disabled = !place.allowed;
     list.appendChild(pick);
   });
@@ -396,7 +406,9 @@ function outPanel(id, card) {
   if (trip.state === 'waiting') {
     const onward = plan && plan.onward;
     if (onward && onward.next) {
-      parts.push(button('btn primary', 'Keep going to checkpoint ' + onward.next.checkpoint, () => openCheck(card, biome(), 'keep')));
+      const keep = button('btn primary', 'Keep going to checkpoint ' + onward.next.checkpoint, () => openCheck(card, biome(), 'keep'));
+      if (onward.next.earns > 0) keep.appendChild(earns(onward.next.earns));
+      parts.push(keep);
     }
     const homeNote = onward && onward.home_seconds !== null && onward.home_seconds !== undefined ? ' · ' + about(onward.home_seconds) : '';
     parts.push(button('btn primary', 'Come home' + homeNote, () => choose(id, 'come_home')));

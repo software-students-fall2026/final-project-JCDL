@@ -49,7 +49,6 @@ RANKS = (
 )
 # How many evolved stats there are (data contract, section 3).
 EVOLVED_STATS = 5
-CHECKPOINTS = 3
 # Achievements earned once per world, in the game spec's order, with the words
 # the player reads. `first_wild_mate` is left out: wild blobs are not in the
 # class version.
@@ -228,7 +227,8 @@ def tree(world, deity):
 
     Each node has the words the player reads, the deity points it pays and
     whether the world has earned it. Evolved stats are counted, not named:
-    the second node is earned once the world has found any two.
+    the second node is earned once the world has found any two. What a
+    checkpoint pays is on the Map, where the blob is sent, not here.
     """
     pays = deity.get("achievements") or {}
     earned = earned_items(world)
@@ -261,23 +261,6 @@ def tree(world, deity):
             ],
         },
     ]
-    for biome, name in BIOMES.items():
-        nodes = [
-            {
-                "label": f"Checkpoint {number}",
-                "pays": pay_for(pays.get("checkpoint_cleared"), number),
-                "earned": f"{biome}:{number}" in earned.get("checkpoint_cleared", []),
-            }
-            for number in range(1, CHECKPOINTS + 1)
-        ]
-        nodes.append(
-            {
-                "label": "All three",
-                "pays": pay_for(pays.get("biome_cleared")),
-                "earned": biome in earned.get("biome_cleared", []),
-            }
-        )
-        tracks.append({"title": name, "nodes": nodes})
     tracks.append(
         {
             "title": "Firsts",
