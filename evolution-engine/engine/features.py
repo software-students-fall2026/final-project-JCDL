@@ -19,6 +19,7 @@ FEATURES = (
     "engine.purchases",
     "engine.speed",
     "engine.account",
+    "engine.naming",
 )
 
 
