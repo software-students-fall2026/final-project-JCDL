@@ -525,6 +525,8 @@ button.tree-blob:hover { background: #fffbf2; }
 .check-table th, .check-table td { padding: 8px 6px; text-align: left; border-bottom: 2px dashed #e2d3bd; }
 .check-table thead th { font-size: 14px; color: var(--muted-ink); }
 .check-pill { display: inline-block; min-width: 64px; padding: 1px 10px; border: 2.5px solid var(--ink); border-radius: 999px; font-weight: 700; text-align: center; }
+.check-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 12px; font-size: 14px; }
+.check-legend .check-pill { min-width: 0; padding: 0 8px; font-size: 13px; }
 .check-pill.green { background: #8ed36b; }
 .check-pill.gold { background: #ffd36b; }
 .check-pill.red { background: #f08a7a; }

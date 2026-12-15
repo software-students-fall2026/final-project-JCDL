@@ -476,7 +476,7 @@ let check = null;
 function checkRow(row, name) {
   const line = el('tr');
   const has = row.has === null || row.has === undefined ? 'None' : String(whole(row.has));
-  const mark = { green: '✓', gold: '▾', red: '▼' }[row.colour] || '';
+  const mark = { green: '▲', gold: '▾', red: '▼' }[row.colour] || '';
   const pill = el('span', 'check-pill ' + row.colour, has + ' ' + mark);
   const words = { green: 'meets it', gold: 'somewhat below', red: 'well below' }[row.colour] || '';
   pill.setAttribute('aria-label', name + ' has ' + has + ', ' + words);
@@ -501,6 +501,19 @@ function checkTable(place, name) {
   place.check.forEach((row) => rows.appendChild(checkRow(row, name)));
   table.append(top, rows);
   return table;
+}
+
+// What the three marks in the table mean, as on the design canvas.
+function checkLegend() {
+  const legend = el('p', 'check-legend');
+  [['green', '▲', 'At or above'], ['gold', '▾', 'A little under'], ['red', '▼', 'Far under']].forEach(([colour, mark, words]) => {
+    const item = el('span');
+    const pill = el('span', 'check-pill ' + colour, mark);
+    pill.setAttribute('aria-hidden', 'true');
+    item.append(pill, document.createTextNode(' ' + words));
+    legend.appendChild(item);
+  });
+  return legend;
 }
 
 function openCheck(card, one, kind) {
@@ -536,6 +549,7 @@ function openCheck(card, one, kind) {
     }
     parts.push(checkTable(one, name));
   });
+  parts.push(checkLegend());
   if (plan.tired) parts.push(el('p', 'check-warning', name + ' is tired. A tired blob is more likely to die and takes more damage.'));
   if (plan.hurt) parts.push(el('p', 'check-warning', name + ' is hurt. Damage comes off the health it has left.'));
   parts.push(el('p', 'card-line muted-ink', 'This is advice only. Any blob may go, and the colours promise nothing.'));
@@ -586,7 +600,7 @@ function build() {
   const close = button('close', undefined, () => dialog.close());
   close.setAttribute('aria-label', 'Close');
   close.innerHTML = CLOSE_ICON;
-  const title = el('h2', '', 'Expeditions');
+  const title = el('h2', '', 'Expedition map');
   title.id = 'map-title';
   tabs = el('div', 'card-tabs');
   tabs.setAttribute('role', 'tablist');

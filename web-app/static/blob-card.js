@@ -209,6 +209,14 @@ function aboutTab(card) {
   const band = window.FamilyTree ? window.FamilyTree.bandName(number) + ' (' + number + ')' : String(number);
   generation.append(el('strong', '', 'Generation: '), document.createTextNode(band));
   box.appendChild(generation);
+  if (window.FamilyTree) {
+    const tree = el('button', 'rel-back', 'See the Blob Tree');
+    tree.type = 'button';
+    // The Meadow's own Family button knows how to open a blob picked in the tree.
+    const family = document.querySelector('[data-family-tree]');
+    tree.addEventListener('click', () => (family ? family.click() : window.FamilyTree.open()));
+    box.appendChild(tree);
+  }
   return box;
 }
 
