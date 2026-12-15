@@ -15,6 +15,7 @@ from engine.config import DEFAULT_CONFIG
 from engine.create_world import make_founder
 from engine.features import FEATURES
 from expeditions import rules
+from genes.table import EVOLVED_STATS
 
 NOW = datetime(2026, 12, 12, 12, 0, 0)
 WOODS = "whispering_woods"
@@ -680,6 +681,8 @@ def test_stamina_gained_at_home_is_rounded(db):
     """The Stamina a trip teaches is kept to 2 decimals, like other gains."""
     world = _world(db)
     config = _config(die=False)
+    # A gain with a long tail, so this fails if the rounding is taken away.
+    config["expeditions"]["stamina"]["per_checkpoint"] = 0.123456
     blob, at = _waiting(db, world, config)
     _act(
         db,
@@ -691,9 +694,38 @@ def test_stamina_gained_at_home_is_rounded(db):
         choice="come_home",
     )
     _run(db, world, at, _trip(db, blob)["next_change_at"] + timedelta(hours=1), config)
-    gain = _trip(db, blob)["stamina_gain"]
-    stamina = db.blobs.find_one({"_id": blob["_id"]})["base"]["stamina"]
-    assert gain > 0 and gain == round(gain, 2) and stamina == round(stamina, 2)
+    assert _trip(db, blob)["stamina_gain"] == 0.12
+    assert db.blobs.find_one({"_id": blob["_id"]})["base"]["stamina"] == 10.12
+
+
+def _arrival_news(db, world, evolved, gains):
+    """The news of a blob with `evolved` stats clearing checkpoint 2 with `gains`."""
+    blob = _blob(db, world, evolved=evolved)
+    ctx = StepContext(db, world, NOW, _config(), 4, 3600, random.Random(1))
+    gained = {"gains": gains, "rank": blob["rank"]}
+    trips._news_of_arrival(  # pylint: disable=protected-access
+        ctx, blob, (WOODS, 2), {"result": "survived"}, gained
+    )
+    stored = db.worlds.find_one({"_id": world["_id"]})
+    return {entry["key"] for entry in stored["achievements"]}
+
+
+def test_the_last_evolved_stat_on_one_blob_is_an_achievement(db):
+    """A blob that learns the one evolved stat it lacked now holds them all."""
+    *most, last = EVOLVED_STATS
+    earned = _arrival_news(db, _world(db), {key: 1 for key in most}, {last: 1})
+    assert "all_evolved_stats" in earned and "evolved_stat" in earned
+
+
+def test_a_blob_still_missing_an_evolved_stat_does_not_earn_it(db):
+    """Learning a stat, or growing ones it has, is not holding every stat."""
+    first, *rest = EVOLVED_STATS
+    earned = _arrival_news(db, _world(db), {}, {first: 1})
+    assert "evolved_stat" in earned and "all_evolved_stats" not in earned
+    whole = {key: 1 for key in EVOLVED_STATS}
+    grown = _arrival_news(db, _world(db), whole, {first: 1, "strength": 1})
+    assert "all_evolved_stats" not in grown
+    assert rest
 
 
 # Achievements
