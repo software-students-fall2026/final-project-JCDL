@@ -793,3 +793,36 @@ This replaces three parts of the #45 entry above ("Making friends at home"): the
 - The speed is `config.time.speed`, as `can_breed` reads it. A per-world speed (#64) changes that later.
 - The per-pair rate, the average of the love multipliers, one pairing per blob per step, the shuffle, the rounding, the parent order and the write order are not in the spec, the data contract or the text of #46. They are listed as assumptions in the pull request for #46.
 - The data contract lists `blobs.checkpoint_visits` as always present. A child gets an empty one. `make_founder` in `engine/create_world.py` does not write it, and that is not changed here.
+
+## 2026-12-14: Love slows ageing, random life lengths, mishaps and an immortal Beloved (Leo)
+
+**Decided:** The team agreed these rules for a blob's life and death. They are written into spec sections 7, 8 and 12 and the data contract (#173), and built in #104, #105, #174 and #175.
+
+- **Love slows ageing.** An adult or an elder ages more slowly the more love it has; a child always ages at the usual pace. On each step, age grows by the step's game time times `1 - shield`, where `shield = min(1, love / stop_at) ** power`. The starting values are `stop_at` 45 and `power` 2, so a blob ages at 100% speed at 0 love, 56% at 30, 21% at 40 and not at all from 45 up. A blob kept at 45 or more never dies of old age.
+- **Each blob has its own life length.** It is drawn once when the blob joins the world and stored in `blobs.life`. One normal roll `z`, held between -2.5 and 3.5, stretches each stage of `config.life` by `exp(spread * z)`. The spreads are 0.02 for childhood, 0.04 for adulthood and 0.55 for the elder stage. A life is about 6.4 days at z = -1, 7 at 0, 8 at +1, 9.5 at +2 and 11.9 at +3, and about 15% of lives pass 8 days, 4.5% pass 9 and 1% pass 10.
+- **Mishaps.** Any blob except a Beloved one can die by chance, with death cause `mishap`. The starting chances per game day are 0.2% for an adult, 0.5% for a child and 2% for an elder. They are multiplied by `1 - shield` and by 0.1 while the blob is away. A step rolls `1 - exp(-chance * days * multipliers)`, so the result does not depend on step size or speed. A blob that never gets love has about a 4% chance of a mishap over its life.
+- **The mishap reason is the web app's.** The engine stores only the cause. The web app picks a silly reason from its own list, the same one each time for one event.
+- **Beloved.** A Beloved blob never ages and never has a mishap, at home or away. It can still die of expedition dangers.
+- **`blobs.life` is never sent to the browser.**
+- **`first_old_age_death`** is earned only by a death of old age, never by a mishap or an expedition death.
+
+This replaces "Love does not lengthen a life yet" in the #43 entry (2026-12-12) and the per-level `life` share in `config.love.level_effects`, which is removed. `level_effects` keeps `pairing` and `luck`.
+
+**Problem:** #104 planned a fixed share of life for each love level. With the config values, a Loved blob would get about 16.8 extra hours on a 7-day life, which is not worth the love it takes. Every life was the same length and old age was the only death at home, so deaths were fully predictable. The team wanted love to matter in days, some chance in how long a blob lives, and rare surprise deaths.
+
+**Options considered:**
+- A fixed bonus for each love level, added to the lifespan. This was the plan in #104. Rejected: the bonus is small, and when a level changes the end of life jumps, so an elder past its new end would die at once.
+- Love slowing childhood as well. Rejected: a loved child would stay a child, and unable to breed, for weeks.
+- Love lengthening only the elder stage. Rejected: a loved blob would live on as an elder with lowered stats.
+- Varying only the elder stage. Rejected by Leo: the whole life should vary, with more weight on the elder stage and less on childhood.
+- The same mishap chance at home and away. Rejected by Leo: an expedition already has its own dangers, so a mishap there should be very rare.
+- A Beloved blob immortal everywhere, including expedition dangers. Rejected: trips would carry no risk for Beloved blobs, and the trip rules would need changes.
+- The engine storing the mishap reason in the `died` event. Rejected: player-facing text lives with the web app, as the activity lines do, so the contract only gains one death cause.
+
+**Why this one:** Love that slows ageing is worth more the more is given, and it never makes the end of life jump. A blob whose love fades simply starts ageing again. One roll for the whole life keeps a blob's stages in proportion. A chance per game day stays fair at any step size and game speed. Keeping expedition dangers for Beloved blobs keeps trips risky and leaves the trip code alone.
+
+**Known limits:**
+- The numbers are starting values to tune in play.
+- Love fades slowly (0.05 a game hour), so a blob filled to 50 love and then left alone gains about 16 days of life in total.
+- `age` is now the blob's biological age, not the time since it was born, and the web app draws its size from that.
+- Blobs stored before `blobs.life` existed use `config.life`.
