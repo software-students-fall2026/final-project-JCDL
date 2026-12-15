@@ -362,7 +362,7 @@ The queue of player requests. The web app adds a document and never touches it a
 | `name_blob` | `blob_id`, `name` | Name or rename a blob | The blob is not a child |
 | `send_expedition` | `blob_id`, `biome`, `checkpoint` | Send a blob into a biome, to stop first at `checkpoint` (1 to 3). It passes the checkpoints before it without stopping | The blob is not at home, the biome is not open, `checkpoint` is not a whole number from 1 to the biome's last checkpoint, or it is above 1 and the blob's `checkpoint_visits` for the checkpoint before it is 0 |
 | `expedition_choice` | `blob_id`, `choice` | For a blob waiting at a checkpoint: keep going to the next checkpoint, or come home. `choice` is a Choice | The blob is not waiting at a checkpoint, or `choice` is `keep_going` at the third checkpoint |
-| `matchmake` | `blob_a`, `blob_b` | Have two blobs breed | Either is not an adult at home, either has no breedings left, the Meadow is full, or there are too few deity points. The rest between breedings does not apply |
+| `matchmake` | `blob_a`, `blob_b` | Have two blobs breed | Either is not an adult at home, either has no breedings left, the Meadow is full, or there are too few deity points. The rest between breedings does not apply, and at least one child is born |
 | `open_biome` | `biome` | Open a biome | It is already open, or there are too few deity points |
 | `expand_meadow` | none | Make more room | There are too few deity points |
 | `raise_love_cap` | none | Raise the cap on the love pool | There are too few deity points |

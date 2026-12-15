@@ -218,7 +218,7 @@ More may be added. Ideas for them are collected in [ideas/achievements.md](ideas
 **Spending.** The player spends them on five things:
 
 - **Opening the second biome.** A new world has only the Whispering Woods open.
-- **Matchmake.** The player picks two adult blobs at home to have children, instead of waiting for them to pair up on their own. The rest between breedings does not apply, but both blobs must have breedings left.
+- **Matchmake.** The player picks two adult blobs at home to have children, instead of waiting for them to pair up on their own. The rest between breedings does not apply, but both blobs must have breedings left. Unlike a pairing of their own (section 9), a Matchmake always gives at least one child.
 - **A bigger love pool.** Raises the cap on the player's love.
 - **Expanding the Meadow.** Makes room for more blobs. Each expansion adds more room than the last and costs more.
 - **Making a blob Beloved.** Only for a blob that is already Loved (section 8).
