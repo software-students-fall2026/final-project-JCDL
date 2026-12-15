@@ -187,6 +187,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `parents` | list of id | E | Two for a blob born in the world, empty for a founder or a wild blob |
 | `found_by` | id or null | E | For a wild blob, the blob that found it. Not used in the class version, which has no wild blobs (see [Provisional parts](#9-provisional-parts)) |
 | `generation` | number | E | 0 for a founder or a wild blob. For a blob born in the world, one more than its higher parent |
+| `life` | object | E | `child_seconds`, `adult_seconds`, `elder_seconds`: this blob's own stage lengths, in game seconds, drawn when it joins the world. Its life ends when `age` reaches their sum. A blob stored before this field existed has none and uses the lengths in `config.life` |
 | `born_at` | time | E | For a founder or a wild blob, when it joined the world |
 | `genes` | object | E | `hue`, `eyes`, `legs`, `spikes`, `shape`, `element`, `pattern`, `sheen`. `hue` is a number, an angle in degrees on the colour wheel. `eyes`, `legs` and `spikes` are whole numbers. `pattern` and `sheen` are plain numbers. They are not drawn yet: the agreed design does not use them, and they are kept so later designs can. `shape` is a Shape and `element` is an Element, see [Enums](#7-enums). `element` is purely cosmetic and has no effect on stats, expeditions or anything else in play |
 | `mutations` | list of string | E | The stat keys and gene keys that came from a big mutation at birth. Empty for most blobs. Hidden stats are left out when sent to the browser |
@@ -208,7 +209,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 
 | Field | Type | By | Notes |
 |---|---|---|---|
-| `age` | number | E | Stored, not worked out from `born_at`, because a Beloved blob at home stops ageing. Founders start at different ages early in adulthood |
+| `age` | number | E | Stored, not worked out from `born_at`, because love slows the ageing of adults and elders and a Beloved blob does not age. Founders start at different ages early in adulthood |
 | `life_stage` | enum | E | Life stage |
 | `health_now` | number | E | Health left, from 0 up to `stats_now.health`. Kept up to date at home and away. When age raises `stats_now.health`, this rises by the same amount. When age lowers it, this is only cut down to the new limit |
 | `fatigue` | number | E | From 0 up to `stats_now.stamina`. Kept up to date at home and away. When age raises `stats_now.stamina`, this stays as it is. When age lowers it, this is only cut down to the new limit |
@@ -297,7 +298,7 @@ A blob that lives can keep going, so one log can hold several results. Whether t
 
 `stretch_started_at` and `next_change_at` are real times, like every time in this file. Durations in `config` are in game seconds, so the engine turns them into real time with the world's speed before it stores them.
 
-A blob that dies of old age during a trip ends it: the engine sets `status`, `ended_at` and `outcome` `died` as for any death, and the blob's `death_cause` is `old_age`.
+A blob that dies of old age during a trip ends it: the engine sets `status`, `ended_at` and `outcome` `died` as for any death, and the blob's `death_cause` is `old_age`. A blob that dies in a mishap during a trip ends it the same way, with `death_cause` `mishap`.
 
 **Indexes:** `world_id` with `status`; `blob_id`.
 
@@ -388,8 +389,9 @@ This file lists which groups of values exist. For `expeditions` it also lists th
 |---|---|
 | `time` | The default speed of a world, the speeds a player can choose (`speed_choices`, a list of numbers), and the cap on time away (in game time) |
 | `blobs` | The founders' starting stats, the range of each hidden stat, the range of each look gene that is a number, and how stats rise and fall with age |
-| `life` | How long a blob lives and how long each life stage lasts |
-| `love` | The starting cap, how fast the pool refills, how fast a blob's love fades, where each love level starts, and how much each level helps |
+| `life` | How long a life and each life stage usually last, and how much a blob's own lengths vary |
+| `love` | The starting cap, how fast the pool refills, how fast a blob's love fades, where each love level starts, how much love slows the ageing of adults and elders, and how much each level helps |
+| `mishaps` | How likely a mishap is in a game day for a child, an adult and an elder, how much love lowers it, and how much less likely it is away |
 | `friends` | How often blobs at home spend time together, how much a friendship grows each time, how fast it fades while two blobs are apart, where each tier starts, and how much each tier helps pairing |
 | `breeding` | How often blobs pair, the rest between, how many times in a life, how many children, and the odds of blend, throwback and big mutation |
 | `meadow` | The starting capacity, and the size and cost of each expansion |
@@ -477,6 +479,7 @@ The web app can read every collection, so it must leave these out of anything it
 - **`worlds.step`**, for the same reason as the seed.
 - **`expeditions.doomed_at` and `expeditions.rolled`.** They tell how a trip will go before the blob gets there.
 - **Hidden stat keys in `blobs.mutations`.**
+- **`blobs.life`.** It tells when a blob will die of old age.
 - **Anything from another user's world.**
 
 ## 6. What is not stored
@@ -487,6 +490,7 @@ The web app can read every collection, so it must leave these out of anything it
 - **How many blobs are waiting, exploring and coming home.** The web app counts them from `location` and `heading`.
 - **Activities at home and the activity lines.** They are for show and change no rule, so the web app picks and animates them itself. The lists of lines live with the web app's own files.
 - **A blob's size.** The web app draws it from `age`.
+- **The reason for a mishap.** The engine stores only the death cause `mishap`. The web app picks the reason the news shows, the same one every time for one event. The list of reasons lives with the web app's own files.
 - **Pairs.** Two blobs pair, breed and are done. Only `times_bred` and `last_bred_at` remember it.
 - **Login sessions.** They are kept in signed cookies, not in the database.
 - **The rules themselves.** Which checkpoint tests which stat, and how the odds work, live in `config` and the engine's code.
@@ -505,7 +509,7 @@ Stored as lowercase strings, exactly as written here.
 | Love level | `stranger`, `liked`, `cared_for`, `loved`, `beloved` |
 | Rank | `rookie`, `experienced`, `professional`, `hardened`, `veteran`, `master`, `grandmaster` |
 | Location | `home`, `travelling`, `resting` |
-| Death cause | `old_age`, `expedition` |
+| Death cause | `old_age`, `mishap`, `expedition` |
 | Biome | `whispering_woods`, `sunscorch_desert` |
 | Expedition status | `running`, `finished` |
 | Outcome | `died`, `came_home`, `wild_mate` |
@@ -536,7 +540,7 @@ Stat keys, used in `base`, `evolved`, `stats_now`, `hidden` and `gains`:
 | 4. Stats | `blobs.base`, `evolved`, `stats_now`, `hidden`, `stats_history` |
 | 5. States | `blobs.age`, `life_stage`, `health_now`, `fatigue`, `love_level`, `rank`, `location` |
 | 6. Life at home | `blobs.friends`, with each friendship's `strength` and `tier`. Activities are not stored |
-| 7. Life and death | `blobs.age`, `life_stage`, `health_now`, `fatigue`, `alive`, `died_at`, `death_cause` |
+| 7. Life and death | `blobs.age`, `life`, `life_stage`, `health_now`, `fatigue`, `alive`, `died_at`, `death_cause` |
 | 8. Love | `worlds.love_pool`, `love_cap`; `blobs.love`, `love_level` |
 | 9. Breeding | `blobs.parents`, `found_by`, `mutations`, `times_bred`, `last_bred_at` |
 | 10. Ranks | `blobs.rank` |
