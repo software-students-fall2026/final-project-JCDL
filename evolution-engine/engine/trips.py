@@ -19,7 +19,7 @@ into real time with `time.speed` before they are stored.
 
 from datetime import timedelta
 
-from engine.achievements import award
+from engine.achievements import award, holds_every_evolved_stat
 from engine.actions import NOT_UNDERSTOOD, Rejected
 from engine.ageing import age_factor, stats_at
 from engine.events import add_event
@@ -327,10 +327,16 @@ def _news_of_arrival(ctx, blob, where, outcome, gained):
     award(ctx, "checkpoint_cleared", f"{biome}:{number}")
     if number == len(ctx.config["expeditions"]["biomes"][biome]["checkpoints"]):
         award(ctx, "biome_cleared", biome)
-    for key in gained["gains"]:
-        if key not in blob["base"] and key not in blob["evolved"]:
-            add_event(ctx, "evolved_stat_gained", blob_id, key)
-            award(ctx, "evolved_stat", key)
+    learned = [
+        key
+        for key in gained["gains"]
+        if key not in blob["base"] and key not in blob["evolved"]
+    ]
+    for key in learned:
+        add_event(ctx, "evolved_stat_gained", blob_id, key)
+        award(ctx, "evolved_stat", key)
+    if learned and holds_every_evolved_stat([*blob["evolved"], *learned]):
+        award(ctx, "all_evolved_stats")
     if gained["rank"] != blob["rank"]:
         add_event(ctx, "rank_up", blob_id, gained["rank"])
         award(ctx, "rank_reached", gained["rank"])
