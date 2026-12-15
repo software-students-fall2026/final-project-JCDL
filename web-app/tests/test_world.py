@@ -279,6 +279,26 @@ def test_meadow_room_count_has_its_own_span(client, db, signup):
     assert "<span data-room-text>4 / " in page
 
 
+def test_meadow_loads_the_activities_after_the_blobs(client, db, signup):
+    """activities.js finds the blobs roam() put down, so it must load after that runs,
+    and it acts only on a stage marked as the Meadow."""
+    signup()
+    make_world(db, db.users.find_one()["_id"])
+    page = client.get("/").data.decode()
+    assert "/static/activities.css" in page
+    assert page.index("BlobGod.roam(") < page.index("/static/activities.js")
+    assert 'class="stage meadow"' in page
+    for name in ["activities.js", "activities.css"]:
+        assert client.get(f"/static/{name}").status_code == 200
+
+
+def test_login_page_is_not_the_meadow(client):
+    """Login's decorative blobs get no activities: its stage is not marked as the Meadow."""
+    page = client.get("/login").data.decode()
+    assert 'class="stage"' in page
+    assert "meadow" not in page.split('class="stage', 1)[1].split('"', 1)[0]
+
+
 def test_meadow_hud_handles_missing_numbers():
     """A world stored before these fields existed still shows a Meadow, not an error."""
     assert meadow_hud({}, []) == {
