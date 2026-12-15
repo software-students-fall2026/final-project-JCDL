@@ -90,7 +90,7 @@ def test_a_list_pays_by_checkpoint_and_a_mapping_by_rank(db):
     assert achievements.award(ctx, "rank_reached", "professional") == 2
 
 
-def test_each_rank_pays_one_more_than_the_rank_below(db):
+def test_each_rank_pays_one_more_than_the_rank_below():
     """The six ranks above Novice pay 1 to 6 deity points, in order."""
     ranks = "experienced professional hardened veteran master grandmaster".split()
     pays = DEFAULT_CONFIG["deity"]["achievements"]["rank_reached"]
