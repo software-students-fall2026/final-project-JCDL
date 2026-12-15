@@ -60,11 +60,12 @@ def test_an_adult_is_least_likely_and_an_elder_most_likely():
     assert _rate(chances["elder"], DAY) == pytest.approx(0.02)
 
 
-def test_the_default_chances_are_small_and_ordered():
-    """The agreed starting values: a mishap is rare at every age."""
-    per_day = DEFAULT_CONFIG["mishaps"]["chance_per_day"]
-    assert per_day["adult"] < per_day["child"] < per_day["elder"] <= 0.02
-    assert DEFAULT_CONFIG["mishaps"]["away_share"] == 0.1
+def test_the_default_chances_are_the_agreed_ones():
+    """The starting values in ai/decisions.md (2026-12-14)."""
+    assert DEFAULT_CONFIG["mishaps"] == {
+        "chance_per_day": {"child": 0.005, "adult": 0.002, "elder": 0.02},
+        "away_share": 0.1,
+    }
 
 
 def test_a_beloved_blob_never_has_a_mishap():

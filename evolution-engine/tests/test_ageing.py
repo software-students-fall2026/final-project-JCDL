@@ -717,6 +717,41 @@ def test_a_blob_lives_and_grows_by_its_own_life():
     assert (died, changes["age"]) == (True, 600)
 
 
+def test_the_default_life_and_love_settings_are_the_agreed_ones():
+    """The starting values in ai/decisions.md (2026-12-14)."""
+    life = DEFAULT_CONFIG["life"]
+    assert life["spread"] == {"child": 0.02, "adult": 0.04, "elder": 0.55}
+    assert life["z_range"] == [-2.5, 3.5]
+    assert DEFAULT_CONFIG["love"]["ageing"] == {"stop_at": 45, "power": 2}
+    assert all("life" not in effects for effects in
+               DEFAULT_CONFIG["love"]["level_effects"].values())  # fmt: skip
+
+
+def test_the_longest_and_shortest_default_lives():
+    """At the ends of the range a life is about 5.7 and 13.7 days."""
+
+    class Fixed:  # pylint: disable=too-few-public-methods
+        """A generator whose normal roll is always z."""
+
+        def __init__(self, z):
+            self.z = z
+
+        def normalvariate(self, _mean, _sigma):
+            """The fixed roll."""
+            return self.z
+
+    day = 24 * 3600
+    longest = ageing.draw_life(DEFAULT_CONFIG, Fixed(99))
+    shortest = ageing.draw_life(DEFAULT_CONFIG, Fixed(-99))
+    assert longest == {
+        "child_seconds": round(day * math.exp(0.02 * 3.5)),
+        "adult_seconds": round(5 * day * math.exp(0.04 * 3.5)),
+        "elder_seconds": round(day * math.exp(0.55 * 3.5)),
+    }
+    assert sum(longest.values()) / day == pytest.approx(13.68, abs=0.01)
+    assert sum(shortest.values()) / day == pytest.approx(5.73, abs=0.01)
+
+
 def test_one_seed_draws_the_same_life():
     """A life comes only from its generator."""
     config = _config()
