@@ -10,6 +10,7 @@ import importlib
 FEATURES = (
     "engine.create_world",
     "engine.ageing",
+    "engine.mishaps",
     "engine.recovery",
     "engine.love",
     "engine.friends",

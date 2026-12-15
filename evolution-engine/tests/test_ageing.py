@@ -1,6 +1,7 @@
 """Tests for ageing, life stages, death of old age and a world ending."""
 
 import copy
+import math
 import random
 from datetime import datetime, timedelta
 
@@ -8,9 +9,10 @@ import pytest
 from bson import ObjectId
 
 from engine import ageing, friends, loop
+from engine import love as love_rules
 from engine.actions import ActionContext
 from engine.clock import StepContext, advance_world
-from engine.config import DEFAULT_CONFIG
+from engine.config import DEFAULT_CONFIG, load_config
 from engine.create_world import create_world
 from engine.features import FEATURES, load_features
 from engine.registry import REGISTRY, Registry
@@ -25,7 +27,9 @@ CHILD_ENDS, ELDER_STARTS, LIFE_ENDS = 100, 400, 500
 def _config(speed=1):
     """The default config with a short life and the given world speed."""
     config = copy.deepcopy(DEFAULT_CONFIG)
-    config["life"] = {"child_seconds": 100, "adult_seconds": 300, "elder_seconds": 100}
+    config["life"].update(
+        {"child_seconds": 100, "adult_seconds": 300, "elder_seconds": 100}
+    )
     config["blobs"]["age_curve"] = {"at_birth": 0.3, "at_death": 0.6}
     config["time"]["speed"] = speed
     return config
@@ -153,13 +157,14 @@ def test_an_adult_has_its_full_stats_unchanged():
     "love_level, location, ages",
     [
         ("beloved", "home", False),
-        ("beloved", "travelling", True),
-        ("beloved", "resting", True),
+        ("beloved", "travelling", False),
+        ("beloved", "resting", False),
         ("loved", "home", True),
+        ("stranger", "travelling", True),
     ],
 )
-def test_only_a_beloved_blob_at_home_stops_ageing(love_level, location, ages):
-    """Time stands still for a Beloved blob at home, and for no one else."""
+def test_only_a_beloved_blob_never_ages(love_level, location, ages):
+    """Time stands still for a Beloved blob, at home or away, and for no one else."""
     blob = _blob(love_level=love_level, location=location)
     assert ageing.is_ageing(blob) is ages
 
@@ -396,11 +401,15 @@ def test_a_beloved_blob_at_home_does_not_age(db):
     assert _events(db) == []
 
 
-def test_a_beloved_blob_on_an_expedition_ages(db):
-    """Away from home a Beloved blob ages like any other."""
-    blob_id = _add(db, age=200, love_level="beloved", location="travelling")
-    ageing.age_blobs(_step(db, game_seconds=10))
-    assert db.blobs.find_one({"_id": blob_id})["age"] == 210
+def test_a_beloved_blob_on_an_expedition_does_not_age(db):
+    """Away from home a Beloved blob is left as it was, even at the end of life."""
+    blob_id = _add(
+        db, age=499, life_stage="elder", love_level="beloved", location="travelling"
+    )
+    before = db.blobs.find_one({"_id": blob_id})
+    ageing.age_blobs(_step(db, game_seconds=50))
+    assert db.blobs.find_one({"_id": blob_id}) == before
+    assert _events(db) == []
 
 
 def test_a_blob_dies_of_old_age_at_the_end_of_its_life(db):
@@ -648,10 +657,13 @@ def test_founders_live_their_whole_lives_and_the_world_ends(db):
             "time": {"speed": 3600, "away_cap_seconds": 30 * 24 * 3600},
             "friends": {"meet_chance_per_hour": 0},
             "breeding": {"pair_chance_per_hour": 0},
+            # Every founder lives the usual life and none has a mishap.
+            "life": {"spread": {"child": 0, "adult": 0, "elder": 0}},
+            "mishaps": {"chance_per_day": {"child": 0, "adult": 0, "elder": 0}},
         }
     )
     action = {"_id": ObjectId(), "user_id": user_id, "type": "create_world"}
-    world_id = create_world(ActionContext(db, action, None, NOW, DEFAULT_CONFIG), 5)
+    world_id = create_world(ActionContext(db, action, None, NOW, load_config(db)), 5)
     start = {blob["_id"]: blob["age"] for blob in db.blobs.find()}
     assert all(24 * 3600 <= age <= 48 * 3600 for age in start.values())
 
@@ -672,4 +684,259 @@ def test_founders_live_their_whole_lives_and_the_world_ends(db):
     assert world["status"] == "ended"
     assert world["ended_at"] == max(blob["died_at"] for blob in founders)
     kinds = sorted(kind for kind, _, _ in _events(db, world_id))
-    assert kinds == sorted(["grew_up"] * 4 + ["died"] * 4 + ["world_ended"])
+    assert kinds == sorted(
+        ["grew_up"] * 4 + ["died"] * 4 + ["achievement", "world_ended"]
+    )
+    assert [entry["key"] for entry in world["achievements"]] == ["first_old_age_death"]
+    assert world["deity_points"] == DEFAULT_CONFIG["deity"]["start_points"] + 1
+
+
+# Each blob's own life (#174).
+
+
+def test_a_blob_without_its_own_life_has_the_usual_one():
+    """A blob stored before `life` existed, or no blob, gets `config.life`."""
+    usual = {"child_seconds": 100, "adult_seconds": 300, "elder_seconds": 100}
+    assert ageing.stage_lengths(_blob(), _config()) == usual
+    assert ageing.stage_lengths(None, _config()) == usual
+
+
+def test_a_blob_lives_and_grows_by_its_own_life():
+    """Its stages, its stats and its death follow its stored `life`."""
+    life = {"child_seconds": 50, "adult_seconds": 250, "elder_seconds": 300}
+    blob = _blob(life=life)
+    config = _config()
+    assert ageing.lifespan_seconds(blob, config) == 600
+    assert ageing.life_stage(49, config, blob) == "child"
+    assert ageing.life_stage(299, config, blob) == "adult"
+    assert ageing.life_stage(300, config, blob) == "elder"
+    assert ageing.age_factor(450, blob, config) == pytest.approx(0.8)
+    _, died = ageing.grow_older(_blob(age=590, life=life), 5, config)
+    assert died is False
+    changes, died = ageing.grow_older(_blob(age=590, life=life), 50, config)
+    assert (died, changes["age"]) == (True, 600)
+
+
+def test_one_seed_draws_the_same_life():
+    """A life comes only from its generator."""
+    config = _config()
+    first = ageing.draw_life(config, random.Random(4))
+    assert first == ageing.draw_life(config, random.Random(4))
+    assert set(first) == {"child_seconds", "adult_seconds", "elder_seconds"}
+
+
+@pytest.mark.parametrize("z", [-1.0, 0.0, 1.0, 2.0])
+def test_one_roll_stretches_the_elder_stage_most_and_childhood_least(z):
+    """Each stage is its usual length times exp(spread * z)."""
+
+    class Fixed:  # pylint: disable=too-few-public-methods
+        """A generator whose normal roll is always z."""
+
+        @staticmethod
+        def normalvariate(_mean, _sigma):
+            """The fixed roll."""
+            return z
+
+    config = copy.deepcopy(DEFAULT_CONFIG)
+    life = ageing.draw_life(config, Fixed())
+    usual = config["life"]
+    spread = usual["spread"]
+    for stage in ("child", "adult", "elder"):
+        key = f"{stage}_seconds"
+        assert life[key] == round(usual[key] * math.exp(spread[stage] * z))
+    shares = [life[f"{stage}_seconds"] / usual[f"{stage}_seconds"] for stage in
+              ("child", "adult", "elder")]  # fmt: skip
+    if z > 0:
+        assert shares[0] < shares[1] < shares[2]
+    elif z < 0:
+        assert shares[0] > shares[1] > shares[2]
+
+
+def test_a_roll_far_out_is_held_inside_the_range():
+    """A huge roll gives the longest life the range allows, and no more."""
+
+    class Huge:  # pylint: disable=too-few-public-methods
+        """A generator whose normal roll is far out on either side."""
+
+        def __init__(self, z):
+            self.z = z
+
+        def normalvariate(self, _mean, _sigma):
+            """The fixed roll."""
+            return self.z
+
+    config = copy.deepcopy(DEFAULT_CONFIG)
+    low, high = config["life"]["z_range"]
+    assert ageing.draw_life(config, Huge(50)) == ageing.draw_life(config, Huge(high))
+    assert ageing.draw_life(config, Huge(-50)) == ageing.draw_life(config, Huge(low))
+
+
+def test_most_lives_are_near_a_week_and_each_extra_day_is_rarer():
+    """Over many blobs the default lives are about seven days, skewed long."""
+    config = copy.deepcopy(DEFAULT_CONFIG)
+    day = 24 * 3600
+    lives = sorted(
+        sum(ageing.draw_life(config, random.Random(seed)).values()) / day
+        for seed in range(4000)
+    )
+    median = lives[len(lives) // 2]
+    assert 6.9 < median < 7.1
+    longer = [sum(life > days for life in lives) / len(lives) for days in (8, 9, 10)]
+    assert 0.10 < longer[0] < 0.20
+    assert 0.02 < longer[1] < 0.08
+    assert longer[2] < 0.03
+    assert longer[0] > longer[1] > longer[2]
+    assert sum(life < 6.5 for life in lives) / len(lives) < 0.25
+    # The shortest life the range allows, at z = -2.5, is about 5.7 days.
+    assert min(lives) > 5.7
+
+
+# Love slows ageing (#104).
+
+
+@pytest.mark.parametrize(
+    "love, speed",
+    [(0, 1.0), (10, 0.95), (20, 0.80), (30, 0.56), (40, 0.21), (45, 0.0), (50, 0.0)],
+)
+def test_an_adult_ages_more_slowly_the_more_love_it_has(love, speed):
+    """1 - min(1, love / 45) ** 2 of the usual pace."""
+    blob = _blob(love=love)
+    assert ageing.ageing_speed(blob, _config()) == pytest.approx(speed, abs=0.01)
+
+
+def test_an_elder_is_slowed_by_love_and_a_child_is_not():
+    """Only a child grows at the usual pace whatever its love."""
+    config = _config()
+    assert ageing.ageing_speed(_blob(age=450, love=30), config) < 1
+    assert ageing.ageing_speed(_blob(age=50, love=50), config) == 1
+
+
+def test_a_blob_with_no_love_field_ages_at_the_usual_pace():
+    """A blob stored without `love` counts as having none."""
+    assert ageing.ageing_speed(_blob(), _config()) == 1
+
+
+def test_a_beloved_blob_has_no_ageing_speed():
+    """Beloved stops the clock, whatever its love."""
+    assert ageing.ageing_speed(_blob(love_level="beloved", love=0), _config()) == 0
+
+
+def test_a_loved_adult_ages_by_its_share_of_the_step(db):
+    """Love 30 ages a blob by about 56% of the step's game time."""
+    blob_id = _add(db, age=200, love=30)
+    ageing.age_blobs(_step(db, game_seconds=100))
+    assert db.blobs.find_one({"_id": blob_id})["age"] == pytest.approx(255.6, abs=0.1)
+
+
+def test_a_blob_kept_at_high_love_never_dies_of_old_age():
+    """At 45 love an elder's age stands still, so its life never ends."""
+    config = _config()
+    blob = _blob(age=450, life_stage="elder", love=45)
+    for _ in range(100):
+        changes, died = ageing.grow_older(blob, 1000, config)
+        assert died is False
+        blob.update(changes)
+    assert blob["age"] == 450
+
+
+def _seconds_lived(blob, config, step=5):
+    """Game seconds until the blob dies of old age, its love fading as it would."""
+    lived = 0
+    while True:
+        changes, died = ageing.grow_older(blob, step, config)
+        blob.update(changes)
+        blob["love"] = love_rules.faded(blob["love"], step, config)
+        lived += step
+        if died:
+            return lived
+
+
+def test_a_blob_left_alone_after_love_dies_later_than_an_unloved_twin():
+    """Love that fades still bought time, and the loved blob dies in the end."""
+    config = _config()
+    config["love"]["fade_per_hour"] = 0.1 * 3600  # 50 love fades in 500 s.
+    unloved = _seconds_lived(_blob(age=200, love=0), config)
+    loved = _seconds_lived(_blob(age=200, love=50), config)
+    assert unloved == 300
+    assert loved > unloved + 100
+
+
+def test_an_ageing_blob_never_gets_younger():
+    """A blob already past the end of its life is not moved back to it."""
+    changes, died = ageing.grow_older(_blob(age=520, life_stage="elder"), 10, _config())
+    assert (died, changes["age"]) == (True, 520)
+
+
+# The first death of old age (#105).
+
+
+def _world(db, **fields):
+    """Store an active world with its starting deity points and no achievements."""
+    db.worlds.insert_one(
+        {"_id": "world-1", "status": "active", "deity_points": 1, "achievements": []}
+        | fields
+    )
+
+
+def test_the_first_death_of_old_age_earns_its_achievement(db):
+    """One entry, its points and one achievement event, in the same step."""
+    _world(db)
+    blob_id = _add(db, age=495, life_stage="elder")
+    ctx = _step(db, game_seconds=10)
+    ageing.age_blobs(ctx)
+    ageing.award_first_old_age_death(ctx)
+    world = db.worlds.find_one({"_id": "world-1"})
+    points = DEFAULT_CONFIG["deity"]["achievements"]["first_old_age_death"]
+    assert world["deity_points"] == 1 + points
+    assert world["achievements"] == [
+        {"key": "first_old_age_death", "item": None, "points": points, "earned_at": NOW}
+    ]
+    assert _events(db) == [
+        ("died", [blob_id], "old_age"),
+        ("achievement", [], "first_old_age_death"),
+    ]
+
+
+def test_a_second_death_of_old_age_earns_nothing(db):
+    """The achievement is earned once per world."""
+    _world(db)
+    _add(db, age=495, life_stage="elder")
+    ageing.award_first_old_age_death(_step(db))
+    ageing.age_blobs(_step(db, game_seconds=10))
+    ageing.award_first_old_age_death(_step(db))
+    _add(db, age=495, life_stage="elder")
+    ageing.age_blobs(_step(db, game_seconds=10))
+    ageing.award_first_old_age_death(_step(db))
+    world = db.worlds.find_one({"_id": "world-1"})
+    assert len(world["achievements"]) == 1
+    assert [kind for kind, _, _ in _events(db)].count("achievement") == 1
+
+
+@pytest.mark.parametrize("cause", ["mishap", "expedition"])
+def test_another_death_earns_nothing(db, cause):
+    """Only `old_age` counts."""
+    _world(db)
+    _add(db, alive=False, location=None, death_cause=cause)
+    ageing.award_first_old_age_death(_step(db))
+    assert db.blobs.count_documents({}) == 1
+    assert db.worlds.find_one({"_id": "world-1"})["achievements"] == []
+    assert _events(db) == []
+
+
+def test_a_death_whose_award_was_lost_still_earns_it(db):
+    """An engine that stopped after the death earns the award on the next step."""
+    _world(db)
+    _add(db, age=500, life_stage="elder", alive=False, location=None,
+         death_cause="old_age")  # fmt: skip
+    ageing.award_first_old_age_death(_step(db))
+    world = db.worlds.find_one({"_id": "world-1"})
+    assert [entry["key"] for entry in world["achievements"]] == ["first_old_age_death"]
+
+
+def test_the_award_runs_after_every_death_and_before_the_world_ends():
+    """Its step sits between the steps that kill blobs and the world's end."""
+    load_features()
+    orders = {step.name: step.order for step in REGISTRY.steps()}
+    assert orders["age_blobs"] < orders["mishaps"] < orders["move_trips"]
+    assert orders["move_trips"] < orders["award_first_old_age_death"]
+    assert orders["award_first_old_age_death"] < orders["end_empty_world"]

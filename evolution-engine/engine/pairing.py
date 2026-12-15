@@ -33,7 +33,7 @@ import itertools
 
 from engine.achievements import award_for_births
 from engine.actions import NO_BLOB_FOUND, NOT_UNDERSTOOD, Rejected
-from engine.ageing import age_factor, life_stage, stats_at
+from engine.ageing import age_factor, draw_life, life_stage, stage_lengths, stats_at
 from engine.breeding import can_breed, count_children, pair_can_breed
 from engine.events import add_event
 from engine.friends import ACQUAINTANCES, STRANGERS
@@ -114,10 +114,14 @@ def make_child(inherited, world_id, now, config, rng):
     A child is born at home at age 0, at full health for its age and with
     no fatigue, no love and no friends. Its full-grown stats are kept to two
     decimals, like a founder's, and `stats_now` is what they are at birth.
+    Its `life` is `inherited["life"]` when the caller drew one (see
+    `_have_children`), and the usual one in the config otherwise.
     """
+    life = inherited.get("life") or stage_lengths(None, config)
     grown = {
         "base": _rounded(inherited["base"]),
         "evolved": _rounded(inherited["evolved"]),
+        "life": life,
     }
     stats = stats_at(grown, age_factor(0, grown, config))
     # Every field of the contract is written out here, as it is for a founder
@@ -134,12 +138,13 @@ def make_child(inherited, world_id, now, config, rng):
         "born_at": now,
         "genes": _rounded_genes(inherited["genes"]),
         "mutations": list(inherited["mutations"]),
+        "life": life,
         "base": grown["base"],
         "evolved": grown["evolved"],
         "stats_now": stats,
         "hidden": _rounded(inherited["hidden"]),
         "age": 0,
-        "life_stage": life_stage(0, config),
+        "life_stage": life_stage(0, config, grown),
         "health_now": stats["health"],
         "fatigue": 0,
         "love": 0,
@@ -184,13 +189,20 @@ def grandparents_of(ctx, pair):
     return [known[blob_id] for blob_id in ids if blob_id in known]
 
 
-def _have_children(ctx, pair, count, rng):
-    """Store the children of one pairing, in the order the module docstring gives."""
+def _have_children(ctx, pair, count, rng, life_rng):
+    """Store the children of one pairing, in the order the module docstring gives.
+
+    `life_rng` draws each child's life, apart from `rng`, so drawing lives
+    does not change who is born or what they inherit.
+    """
     world_id = ctx.world["_id"]
     grandparents = grandparents_of(ctx, pair)
     children = [
         make_child(
-            inherit(pair, grandparents, ctx.config, rng),
+            {
+                **inherit(pair, grandparents, ctx.config, rng),
+                "life": draw_life(ctx.config, life_rng),
+            },
             world_id,
             ctx.now,
             ctx.config,
@@ -233,7 +245,9 @@ def pair_blobs(ctx):
         count = count_children(pair, room, ctx.config, ctx.rng)
         if count == 0:
             continue
-        _have_children(ctx, pair, count, ctx.rng)
+        label = f"pair_blobs:life:{pair[0]['_id']}:{pair[1]['_id']}"
+        life_rng = rng_for(ctx.world["seed"], ctx.step, label)
+        _have_children(ctx, pair, count, ctx.rng, life_rng)
         room -= count
         bred.update(blob["_id"] for blob in pair)
 
@@ -271,4 +285,7 @@ def matchmake(ctx):
     )
     count = max(1, count_children(pair, room, ctx.config, rng))
     spend(ctx, cost_of(ctx.config, "matchmake"))
-    _have_children(ctx, pair, count, rng)
+    life_rng = rng_for(
+        ctx.world["seed"], ctx.world["step"], f"matchmake:{ctx.action['_id']}:life"
+    )
+    _have_children(ctx, pair, count, rng, life_rng)

@@ -83,9 +83,17 @@ DEFAULT_CONFIG = {
         "age_curve": {"at_birth": 0.3, "at_death": 0.6},
     },
     "life": {
+        # The usual length of each stage. Each blob draws its own lengths
+        # once, when it joins the world, and keeps them (`blobs.life`).
         "child_seconds": 1 * DAY,
         "adult_seconds": 5 * DAY,
         "elder_seconds": 1 * DAY,
+        # One normal roll z, held inside z_range, stretches each stage by
+        # exp(spread * z). Childhood varies least and the elder stage most:
+        # a life is about 6.4 days at z = -1, 7 at 0, 8 at +1, 9.5 at +2 and
+        # 11.9 at +3 (ai/decisions.md, 2026-12-14).
+        "spread": {"child": 0.02, "adult": 0.04, "elder": 0.55},
+        "z_range": [-2.5, 3.5],
     },
     "love": {
         # A small pool that refills from empty in 4 game hours, so a blob
@@ -103,15 +111,27 @@ DEFAULT_CONFIG = {
         # Liked sits just under the starting pool, so a new player who gives
         # one founder the whole pool sees it become Liked and stay Liked.
         "level_starts": {"liked": 4, "cared_for": 20, "loved": 40},
-        # How much each level helps: extra life (a share of the lifespan),
-        # extra pairing chance (a multiplier) and extra luck.
+        # How much each level helps: extra pairing chance (a multiplier) and
+        # extra luck. Love lengthens a life through `ageing` below instead.
         "level_effects": {
-            "stranger": {"life": 0.0, "pairing": 1.0, "luck": 0},
-            "liked": {"life": 0.02, "pairing": 1.1, "luck": 0.25},
-            "cared_for": {"life": 0.05, "pairing": 1.25, "luck": 0.5},
-            "loved": {"life": 0.1, "pairing": 1.5, "luck": 1},
-            "beloved": {"life": 0.1, "pairing": 1.5, "luck": 1.5},
+            "stranger": {"pairing": 1.0, "luck": 0},
+            "liked": {"pairing": 1.1, "luck": 0.25},
+            "cared_for": {"pairing": 1.25, "luck": 0.5},
+            "loved": {"pairing": 1.5, "luck": 1},
+            "beloved": {"pairing": 1.5, "luck": 1.5},
         },
+        # How love slows the ageing of adults and elders. A blob's shield is
+        # min(1, love / stop_at) ** power, and it ages at 1 - shield of the
+        # usual pace: 100% at 0 love, 56% at 30, 21% at 40, 0% from stop_at.
+        # The same shield lowers the chance of a mishap.
+        "ageing": {"stop_at": 45, "power": 2},
+    },
+    "mishaps": {
+        # The chance of a mishap in one game day, by life stage. A blob that
+        # never gets love has about a 4% chance of one in its whole life.
+        "chance_per_day": {"child": 0.005, "adult": 0.002, "elder": 0.02},
+        # The share of that chance left while the blob is away from home.
+        "away_share": 0.1,
     },
     "friends": {
         # The chance that one pair of blobs at home spends time together in
