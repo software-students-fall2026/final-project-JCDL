@@ -217,6 +217,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `rank` | enum | E | Rank. A new blob is `rookie` |
 | `location` | enum or null | E | Location. `travelling` is on the way to a checkpoint or on the way home, `resting` is waiting at a checkpoint. Null once the blob is dead |
 | `expedition_id` | id or null | E | The running expedition, while the blob is away |
+| `stats_history` | list of object | E | One entry each time the blob comes home alive from an expedition, oldest first: `at` (date, when it came home), `expedition_id` (id) and `stats` (object, its `stats_now` at that moment, stat key to number). Never a hidden stat. A blob that has never come home from a trip has an empty list. The web app draws the graphs in the blob's bio from it (game spec, section 3) |
 | `checkpoint_visits` | object | E | Biome to a list of 3 numbers: how many times this blob has reached each checkpoint of that biome, the first entry for checkpoint 1. A missing biome is all 0. The player can see the counts. A checkpoint with a count above 0 is one the blob knows the way to, so stretches to it are quicker (game spec, section 12) |
 
 **Friends and breeding.**
@@ -361,7 +362,7 @@ The queue of player requests. The web app adds a document and never touches it a
 | `name_blob` | `blob_id`, `name` | Name or rename a blob | The blob is not a child |
 | `send_expedition` | `blob_id`, `biome`, `checkpoint` | Send a blob into a biome, to stop first at `checkpoint` (1 to 3). It passes the checkpoints before it without stopping | The blob is not at home, the biome is not open, `checkpoint` is not a whole number from 1 to the biome's last checkpoint, or it is above 1 and the blob's `checkpoint_visits` for the checkpoint before it is 0 |
 | `expedition_choice` | `blob_id`, `choice` | For a blob waiting at a checkpoint: keep going to the next checkpoint, or come home. `choice` is a Choice | The blob is not waiting at a checkpoint, or `choice` is `keep_going` at the third checkpoint |
-| `matchmake` | `blob_a`, `blob_b` | Have two blobs breed | Either is not an adult at home, either has no breedings left, the Meadow is full, or there are too few deity points. The rest between breedings does not apply |
+| `matchmake` | `blob_a`, `blob_b` | Have two blobs breed | Either is not an adult at home, either has no breedings left, the Meadow is full, or there are too few deity points. The rest between breedings does not apply, and at least one child is born |
 | `open_biome` | `biome` | Open a biome | It is already open, or there are too few deity points |
 | `expand_meadow` | none | Make more room | There are too few deity points |
 | `raise_love_cap` | none | Raise the cap on the love pool | There are too few deity points |
@@ -427,6 +428,7 @@ Each checkpoint:
 | `odds.rank_relief_curve` | curve | From rank to the share of a shortfall that rank makes up for |
 | `odds.wild_mate_curve` | curve | From how ready the blob is to its chance of a wild mate, if it lives |
 | `odds.luck_weight` | number | How far one point of luck pushes the odds |
+| `readiness.hurt_at` | number | For the pop-up before sending: a blob whose `health_now` is below this share of its Health is shown as hurt. The web app reads it |
 | `fatigue.tired_share` | number | Fatigue, as a share of the blob's limit, past which the blob is tired. The web app reads it to mark a blob tired, and `hurt_curve` is 0 up to it |
 | `fatigue.hurt_curve` | curve | From fatigue, as a share of the blob's limit, to how tired the blob is: 0 for not at all, 1 for helpless. It leaves 0 at `tired_share` |
 | `fatigue.rest_recovery_per_second` | number | The share of its limit a blob recovers while waiting at a checkpoint |
@@ -480,7 +482,7 @@ The web app can read every collection, so it must leave these out of anything it
 ## 6. What is not stored
 
 - **Where a blob is on the map.** How a blob's token moves across the map is for show, so the web app draws it itself from `location`, `checkpoint`, `heading`, `stretch_started_at` and `next_change_at`.
-- **The colours before sending.** The web app colours each of a blob's stats green, gold or red from `stats_now`, the checkpoint's `recommended` levels and `readiness.low_at`.
+- **The colours before sending.** The web app colours each of a blob's stats green, gold or red from `stats_now`, the checkpoint's `recommended` levels and `readiness.low_at`. It warns that a blob is hurt from `health_now`, the Health in `stats_now` and `readiness.hurt_at`.
 - **The gains shown on a blob's card.** The web app adds them up from the trip's `log`.
 - **How many blobs are waiting, exploring and coming home.** The web app counts them from `location` and `heading`.
 - **Activities at home and the activity lines.** They are for show and change no rule, so the web app picks and animates them itself. The lists of lines live with the web app's own files.
@@ -531,7 +533,7 @@ Stat keys, used in `base`, `evolved`, `stats_now`, `hidden` and `gains`:
 |---|---|
 | 2. The world | `users`, and the `delete_account` and `set_speed` actions; `worlds.status`, `capacity`, `last_tick_at`, `speed`; `users.last_seen_at` for the cap on time away; `events` for what happened meanwhile |
 | 3. A blob | `blobs.name`, `named_by_player`, `genes`, `parents`, `generation`, `origin` |
-| 4. Stats | `blobs.base`, `evolved`, `stats_now`, `hidden` |
+| 4. Stats | `blobs.base`, `evolved`, `stats_now`, `hidden`, `stats_history` |
 | 5. States | `blobs.age`, `life_stage`, `health_now`, `fatigue`, `love_level`, `rank`, `location` |
 | 6. Life at home | `blobs.friends`, with each friendship's `strength` and `tier`. Activities are not stored |
 | 7. Life and death | `blobs.age`, `life_stage`, `health_now`, `fatigue`, `alive`, `died_at`, `death_cause` |
