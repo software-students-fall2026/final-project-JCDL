@@ -61,7 +61,7 @@ def test_an_adult_is_least_likely_and_an_elder_most_likely():
 
 
 def test_the_default_chances_are_the_agreed_ones():
-    """The starting values Leo set on 2026-12-15: child 0.8%, adult 0.2%, elder 1.8%."""
+    """The values Leo set on 2026-12-14: child 0.8%, adult 0.2%, elder 1.8%."""
     assert DEFAULT_CONFIG["mishaps"] == {
         "chance_per_day": {"child": 0.008, "adult": 0.002, "elder": 0.018},
         "away_share": 0.1,
@@ -112,7 +112,7 @@ def test_no_game_time_gives_no_chance():
 
 
 def test_a_lifetime_with_no_love_rarely_ends_in_a_mishap():
-    """About 4% of blobs that never get love have a mishap in a default life."""
+    """About 4% (3.8%) of blobs that never get love have a mishap in a default life."""
     config = copy.deepcopy(DEFAULT_CONFIG)
     life = config["life"]
     blob = _blob(love=0)
