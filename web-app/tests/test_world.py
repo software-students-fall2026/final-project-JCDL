@@ -1,6 +1,7 @@
 """Each player asks for their own world and sees only that world."""
 
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 
 from bson import ObjectId
 
@@ -197,6 +198,85 @@ def test_meadow_corners_show_the_worlds_numbers(client, db, signup):
     assert "Meadow room: 4 of 6" in page  # the blob away still has its place
     assert "3 deity points" in page
     assert "Playing as <strong>godzilla</strong>" in page
+
+
+class _TopRight(HTMLParser):
+    """Records, for each button in the top-right corner, its hook and the classes around it."""
+
+    VOID = {
+        "area",
+        "br",
+        "col",
+        "embed",
+        "hr",
+        "img",
+        "input",
+        "link",
+        "meta",
+        "source",
+        "wbr",
+    }
+
+    def __init__(self):
+        super().__init__()
+        self.stack = []  # class lists of the open elements inside the corner
+        self.buttons = []  # (hook, own classes, enclosing classes), in page order
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = (attrs.get("class") or "").split()
+        if not self.stack and "top-right" not in classes:
+            return
+        if tag == "button":
+            hook = next(
+                name
+                for name in attrs
+                if name.startswith("data-") and name != "data-open"
+            )
+            enclosing = [c for level in self.stack for c in level]
+            self.buttons.append((hook, classes, enclosing))
+        if tag not in self.VOID:
+            self.stack.append(classes)
+
+    def handle_startendtag(self, tag, attrs):
+        """Self-closed tags such as the icons' <path/> open nothing."""
+
+    def handle_endtag(self, tag):
+        if self.stack and tag not in self.VOID:
+            self.stack.pop()
+
+
+def test_meadow_top_right_follows_the_canvas(client, db, signup):
+    """Speed first, then a column: love on top, the blobs chip beside deity points, and
+    the Achievements tile under deity points."""
+    signup()
+    make_world(db, db.users.find_one()["_id"])
+    parser = _TopRight()
+    parser.feed(client.get("/").data.decode())
+    hooks = [hook for hook, _, _ in parser.buttons]
+    assert hooks == [
+        "data-speed-chip",
+        "data-love-chip",
+        "data-room-chip",
+        "data-deity-chip",
+        "data-achievements",
+    ]
+    found = {hook: (own, enclosing) for hook, own, enclosing in parser.buttons}
+    assert "hud-stack" not in found["data-speed-chip"][1]
+    assert "hud-row" not in found["data-love-chip"][1]
+    assert "hud-row" in found["data-room-chip"][1]
+    assert "hud-col" not in found["data-room-chip"][1]
+    assert "hud-col" in found["data-deity-chip"][1]
+    assert "hud-col" in found["data-achievements"][1]
+    assert "tile" in found["data-achievements"][0]  # a square tile now, not a pill chip
+
+
+def test_meadow_room_count_has_its_own_span(client, db, signup):
+    """meadow.js rewrites only the count, so the blobs chip keeps its icon."""
+    signup()
+    make_world(db, db.users.find_one()["_id"])
+    page = client.get("/").data.decode()
+    assert "<span data-room-text>4 / " in page
 
 
 def test_meadow_hud_handles_missing_numbers():

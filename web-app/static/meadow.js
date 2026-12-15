@@ -433,7 +433,8 @@ function sameList(a, b) {
 function showCorners(world) {
   const room = document.querySelector('[data-room-chip]');
   if (room) {
-    room.textContent = world.living + ' / ' + world.capacity + ' blobs';
+    // Only the count's own span, so the chip keeps its blob icon.
+    (room.querySelector('[data-room-text]') || room).textContent = world.living + ' / ' + world.capacity + ' blobs';
     room.setAttribute('aria-label', 'Meadow room: ' + world.living + ' of ' + world.capacity + '. Show all your blobs');
   }
   const deity = document.querySelector('[data-deity-chip]');
