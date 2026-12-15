@@ -109,6 +109,7 @@ One world. A user's current world is the one with their `user_id` and status `ac
 | `seed` | number | E | Starts the world's random numbers, so a test can repeat an exact result |
 | `step` | number | E | How many steps the engine has moved this world forward. With `seed`, it fixes the random numbers of every step, so no roll is ever repeated or skipped |
 | `generation` | number | E | The highest generation born so far |
+| `speed` | number or null | E | How fast this world's clock runs: game seconds per real second. Null means the default, `time.speed` in `config`. Changed only by the `set_speed` action. See [Changing speed](#changing-speed) |
 
 Love and deity points:
 
@@ -161,6 +162,14 @@ A world keeps running while its player is away, up to the cap on time away in th
 - `expeditions.stretch_started_at` and `next_change_at`, for running trips.
 
 `age` is a counter, so it needs no shift. Why the world pauses instead of catching up is in [../ai/decisions.md](../ai/decisions.md).
+
+#### Changing speed
+
+The stored times above are real times, worked out at the speed in force when they were set. When a `set_speed` action changes a world's speed, the engine rescales each of them, for the same documents as above, so that the game time between it and now stays the same:
+
+`new time = now + (old time - now) * old speed / new speed`
+
+This holds for a time still to come, such as `next_change_at`, and for one already past, such as `last_bred_at`. A blob halfway through a stretch is still halfway through it. The engine writes the new `speed` before it rescales, under the same crash rule as a pause.
 
 ### `blobs`
 
@@ -285,7 +294,7 @@ A blob that lives can keep going, so one log can hold several results. Whether t
 - **Come home.** The engine sets `heading` to `home`, the blob's `location` to `travelling`, and the two times to the start and end of the way home. On the way home the engine heals the blob and adds no fatigue.
 - **The end.** When the blob reaches home, or dies, the engine sets `status`, `ended_at`, `outcome` and, for a living blob, `stamina_gain`. It sets `heading`, `doomed_at`, `rolled` and the two times to null. A living blob's `location` becomes `home` and its `expedition_id` null at the same moment.
 
-`stretch_started_at` and `next_change_at` are real times, like every time in this file. Durations in `config` are in game seconds, so the engine turns them into real time with the speed in the `time` group before it stores them.
+`stretch_started_at` and `next_change_at` are real times, like every time in this file. Durations in `config` are in game seconds, so the engine turns them into real time with the world's speed before it stores them.
 
 A blob that dies of old age during a trip ends it: the engine sets `status`, `ended_at` and `outcome` `died` as for any death, and the blob's `death_cause` is `old_age`.
 
@@ -356,6 +365,7 @@ The queue of player requests. The web app adds a document and never touches it a
 | `open_biome` | `biome` | Open a biome | It is already open, or there are too few deity points |
 | `expand_meadow` | none | Make more room | There are too few deity points |
 | `raise_love_cap` | none | Raise the cap on the love pool | There are too few deity points |
+| `set_speed` | `speed` | Run the world's clock at another speed | `speed` is not one of the choices in `time.speed_choices` |
 | `make_beloved` | `blob_id` | Make a blob Beloved, for good | Its love level is not `loved`, it is not at home, or there are too few deity points |
 | `delete_account` | none | Delete the account and everything in it | Never |
 
@@ -371,11 +381,11 @@ A single document with `_id: "config"`. It holds every tuning number in the game
 
 This file lists which groups of values exist. For `expeditions` it also lists the keys. The values themselves are not part of the contract.
 
-**Game time and real time.** Every duration and rate in `config` is in game time, including the cap on time away. The world's speed, `time.speed`, turns game time into real time: at speed 300, 300 game seconds pass in one real second. The one exception is the engine's own upkeep in the `time` group, such as how late a player may come back before their world counts as paused. Those are real seconds, and their keys say so.
+**Game time and real time.** Every duration and rate in `config` is in game time, including the cap on time away. A world's speed turns game time into real time: at speed 300, 300 game seconds pass in one real second. Each world runs at its own `worlds.speed`, or at `time.speed` while that is null. The one exception is the engine's own upkeep in the `time` group, such as how late a player may come back before their world counts as paused. Those are real seconds, and their keys say so.
 
 | Group | What it tunes |
 |---|---|
-| `time` | How fast the world moves, and the cap on time away (in game time) |
+| `time` | The default speed of a world, the speeds a player can choose (`speed_choices`, a list of numbers), and the cap on time away (in game time) |
 | `blobs` | The founders' starting stats, the range of each hidden stat, the range of each look gene that is a number, and how stats rise and fall with age |
 | `life` | How long a blob lives and how long each life stage lasts |
 | `love` | The starting cap, how fast the pool refills, how fast a blob's love fades, where each love level starts, and how much each level helps |
@@ -387,7 +397,7 @@ This file lists which groups of values exist. For `expeditions` it also lists th
 
 #### The `expeditions` group
 
-Every duration is in game seconds and its key ends in `_seconds`. A rate ends in `_per_second` and is also per game second. The world's clock runs at the speed set in the `time` group, so one setting speeds up a whole trip for a demo.
+Every duration is in game seconds and its key ends in `_seconds`. A rate ends in `_per_second` and is also per game second. The world's clock runs at the world's speed, so one setting speeds up a whole trip.
 
 **Biomes and checkpoints.** `biomes` has one entry per Biome, keyed by the enum value.
 
@@ -502,7 +512,7 @@ Stored as lowercase strings, exactly as written here.
 | Checkpoint result | `died`, `grew`, `breakthrough`, `wild_mate` |
 | Friendship tier | `strangers`, `acquaintances`, `friends`, `close_friends`, `best_friends` |
 | Event type | `born`, `grew_up`, `died`, `befriended`, `friendship_grew`, `friendship_ended`, `love_level_changed`, `expedition_left`, `expedition_returned`, `checkpoint_reached`, `rank_up`, `evolved_stat_gained`, `achievement`, `world_ended` |
-| Action type | `create_world`, `give_love`, `name_blob`, `send_expedition`, `expedition_choice`, `matchmake`, `open_biome`, `expand_meadow`, `raise_love_cap`, `make_beloved`, `delete_account` |
+| Action type | `create_world`, `give_love`, `name_blob`, `send_expedition`, `expedition_choice`, `matchmake`, `open_biome`, `expand_meadow`, `raise_love_cap`, `make_beloved`, `set_speed`, `delete_account` |
 | Action status | `pending`, `done`, `rejected` |
 | Curve shape | `linear`, `logistic`, `exponential` |
 | Achievement | `new_generation`, `checkpoint_cleared`, `biome_cleared`, `evolved_stat`, `rank_reached`, `first_wild_mate`, `first_beloved`, `first_big_mutation`, `first_old_age_death`, `all_evolved_stats`, `meadow_full` |
@@ -519,7 +529,7 @@ Stat keys, used in `base`, `evolved`, `stats_now`, `hidden` and `gains`:
 
 | Game spec section | Stored in |
 |---|---|
-| 2. The world | `users`, and the `delete_account` action; `worlds.status`, `capacity`, `last_tick_at`; `users.last_seen_at` for the cap on time away; `events` for what happened meanwhile |
+| 2. The world | `users`, and the `delete_account` and `set_speed` actions; `worlds.status`, `capacity`, `last_tick_at`, `speed`; `users.last_seen_at` for the cap on time away; `events` for what happened meanwhile |
 | 3. A blob | `blobs.name`, `named_by_player`, `genes`, `parents`, `generation`, `origin` |
 | 4. Stats | `blobs.base`, `evolved`, `stats_now`, `hidden` |
 | 5. States | `blobs.age`, `life_stage`, `health_now`, `fatigue`, `love_level`, `rank`, `location` |
