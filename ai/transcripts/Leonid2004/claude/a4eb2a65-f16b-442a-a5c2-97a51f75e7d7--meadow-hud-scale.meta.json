@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-15T04:00:15+00:00",
+  "branches": [
+    "meadow-hud-scale"
+  ],
+  "tool": "claude",
+  "session_id": "a4eb2a65-f16b-442a-a5c2-97a51f75e7d7",
+  "git_user_name": "Leonid2004",
+  "git_user_email": "leophilo7@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
+  "last_saved": "2026-12-15T04:00:15+00:00",
+  "last_event": "Stop",
+  "source_file": "a4eb2a65-f16b-442a-a5c2-97a51f75e7d7.jsonl",
+  "source_sha256": "b97000a0c81c8c0b963244fa5763fbd887e193154f9651b1f239c542727fc906",
+  "copy": {
+    "records": 573,
+    "skipped": 178,
+    "shortened": 26,
+    "redacted": 4,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 1
+}
