@@ -28,6 +28,13 @@ def fixture_speed_registry():
     return registry
 
 
+def _world(add_world, **fields):
+    """A world whose clock and player were last here at NOW, unless given."""
+    fields.setdefault("last_seen_at", NOW)
+    fields.setdefault("last_tick_at", NOW)
+    return add_world(**fields)
+
+
 def _set(db, add_action, registry, world, value, config=None):
     """Queue and handle a set_speed action. Returns its stored document."""
     action_id = add_action(
@@ -81,7 +88,9 @@ def test_a_speed_that_is_not_a_choice_is_rejected(
     db, add_world, add_action, speed_registry, bad
 ):
     """Only the speeds in time.speed_choices can be picked."""
-    world = add_world()
+    world = _world(
+        add_world,
+    )
     done = _set(db, add_action, speed_registry, world, bad)
     assert done["status"] == "rejected"
     assert done["reason"] == speed.NOT_A_CHOICE
@@ -92,7 +101,9 @@ def test_picking_a_speed_stores_it_and_rescales_every_timer(
     db, add_world, add_action, speed_registry
 ):
     """Trips and the rest between breedings keep their game time."""
-    world = add_world()
+    world = _world(
+        add_world,
+    )
     blob = db.blobs.insert_one(
         {
             "world_id": world["_id"],
@@ -106,7 +117,7 @@ def test_picking_a_speed_stores_it_and_rescales_every_timer(
             "status": "running",
             "stretch_started_at": NOW - timedelta(hours=2),
             "next_change_at": NOW + timedelta(hours=2),
-            "doomed_at": None,
+            "doomed_at": NOW + timedelta(hours=1),
         }
     ).inserted_id
     done = _set(db, add_action, speed_registry, world, 300)
@@ -118,14 +129,36 @@ def test_picking_a_speed_stores_it_and_rescales_every_timer(
     stored = db.expeditions.find_one({"_id": trip})
     assert stored["stretch_started_at"] == NOW - timedelta(seconds=24)
     assert stored["next_change_at"] == NOW + timedelta(seconds=24)
-    assert stored["doomed_at"] is None
+    # The doomed blob still dies halfway, before it reaches the checkpoint.
+    assert stored["doomed_at"] == NOW + timedelta(seconds=12)
+
+
+def test_times_are_rescaled_around_the_world_clock(
+    db, add_world, add_action, speed_registry
+):
+    """The pivot is last_tick_at: game time up to it was counted at the old speed."""
+    tick = NOW - timedelta(seconds=10)
+    world = _world(add_world, last_tick_at=tick)
+    trip = db.expeditions.insert_one(
+        {
+            "world_id": world["_id"],
+            "status": "running",
+            "next_change_at": tick + timedelta(hours=1),
+        }
+    ).inserted_id
+    _set(db, add_action, speed_registry, world, 300)
+    assert db.expeditions.find_one({"_id": trip})["next_change_at"] == tick + timedelta(
+        seconds=12
+    )
 
 
 def test_a_finished_trip_and_a_dead_blob_are_left_alone(
     db, add_world, add_action, speed_registry
 ):
     """Only the times TIMERS names, of living blobs and running trips, move."""
-    world = add_world()
+    world = _world(
+        add_world,
+    )
     ended = NOW - timedelta(hours=5)
     blob = db.blobs.insert_one(
         {"world_id": world["_id"], "alive": False, "last_bred_at": ended}
@@ -142,7 +175,7 @@ def test_slowing_down_rescales_from_the_world_speed(
     db, add_world, add_action, speed_registry
 ):
     """The old speed is the world's own, not the config default."""
-    world = add_world(speed=60)
+    world = _world(add_world, speed=60)
     trip = db.expeditions.insert_one(
         {
             "world_id": world["_id"],
@@ -160,7 +193,7 @@ def test_picking_the_same_speed_changes_nothing(
     db, add_world, add_action, speed_registry
 ):
     """A retried action finds the speed already set and never rescales twice."""
-    world = add_world(speed=300)
+    world = _world(add_world, speed=300)
     due = NOW + timedelta(seconds=30)
     trip = db.expeditions.insert_one(
         {"world_id": world["_id"], "status": "running", "next_change_at": due}
@@ -174,7 +207,9 @@ def test_picking_the_default_stores_it_without_rescaling(
     db, add_world, add_action, speed_registry
 ):
     """A world at the default that picks the default now has its own speed."""
-    world = add_world()
+    world = _world(
+        add_world,
+    )
     due = NOW + timedelta(seconds=30)
     trip = db.expeditions.insert_one(
         {"world_id": world["_id"], "status": "running", "next_change_at": due}
@@ -187,7 +222,9 @@ def test_picking_the_default_stores_it_without_rescaling(
 def test_a_frozen_world_keeps_its_times(db, add_world, add_action, speed_registry):
     """At a default speed of 0 no game time was counting down."""
     config = _config(0)
-    world = add_world()
+    world = _world(
+        add_world,
+    )
     due = NOW + timedelta(seconds=30)
     trip = db.expeditions.insert_one(
         {"world_id": world["_id"], "status": "running", "next_change_at": due}
@@ -215,8 +252,8 @@ def test_a_step_covers_game_time_at_the_world_speed(db, add_world):
     registry = Registry()
     seen = []
     registry.tick_step(order=10)(seen.append)
-    world = add_world(
-        speed=300, last_seen_at=NOW, last_tick_at=NOW - timedelta(seconds=2)
+    world = _world(
+        add_world, speed=300, last_seen_at=NOW, last_tick_at=NOW - timedelta(seconds=2)
     )
     clock.advance_world(db, world, NOW, _config(), registry)
     assert sum(ctx.game_seconds for ctx in seen) == pytest.approx(600)
@@ -226,7 +263,7 @@ def test_a_step_covers_game_time_at_the_world_speed(db, add_world):
 def test_the_cap_on_time_away_shrinks_with_the_world_speed(db, add_world):
     """At 300x the two-day cap is under ten real minutes."""
     away = NOW - timedelta(hours=1)
-    world = add_world(speed=300, last_seen_at=away, last_tick_at=away)
+    world = _world(add_world, speed=300, last_seen_at=away, last_tick_at=away)
     plan = clock.resume_world(db, world, NOW, _config())
     cap = DEFAULT_CONFIG["time"]["away_cap_seconds"] / 300
     assert plan.end == away + timedelta(seconds=cap)

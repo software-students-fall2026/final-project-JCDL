@@ -8,8 +8,13 @@ depends on it.
 
 Times that wait on the clock are stored as real times, worked out at the
 speed in force when they were set. So when the speed changes, each of them
-is rescaled around now, and the game time between it and now stays the
-same: a blob halfway through a stretch is still halfway through it.
+is rescaled, `doomed_at` included, and the game time between it and the
+world's clock stays the same: a blob halfway through a stretch is still
+halfway through it, and a doomed blob still dies before the checkpoint.
+
+The pivot is the world's clock, `last_tick_at`, not the real time now. Game
+time up to `last_tick_at` was already counted at the old speed, and the clock
+covers the rest at the new speed, so no stretch is counted at the wrong one.
 
 Crash safety: the new speed is written before the times are rescaled, as
 with a pause. A crash in between can lose a rescale, never apply it twice,
@@ -23,12 +28,12 @@ from engine.registry import action_handler
 NOT_A_CHOICE = "That speed is not one of the choices."
 
 
-def rescaled(stored, now, old_speed, new_speed):
-    """A stored real time moved so the game time between it and now is kept.
+def rescaled(stored, pivot, old_speed, new_speed):
+    """A stored real time moved so the game time between it and pivot is kept.
 
     Works the same for a time still to come and one already past.
     """
-    return now + (stored - now) * (old_speed / new_speed)
+    return pivot + (stored - pivot) * (old_speed / new_speed)
 
 
 def _is_choice(speed, choices):
@@ -38,12 +43,12 @@ def _is_choice(speed, choices):
     return speed in choices
 
 
-def rescale_timers(db, world_id, now, old_speed, new_speed):
-    """Rescale every waiting time of a world for its new speed."""
+def rescale_timers(db, world_id, pivot, old_speed, new_speed):
+    """Rescale every waiting time of a world for its new speed, around pivot."""
     for collection, field, which in TIMERS:
         query = {"world_id": world_id, field: {"$ne": None}, **which}
         for document in db[collection].find(query, {field: 1}):
-            moved = rescaled(document[field], now, old_speed, new_speed)
+            moved = rescaled(document[field], pivot, old_speed, new_speed)
             db[collection].update_one(
                 {"_id": document["_id"]}, {"$set": {field: moved}}
             )
@@ -66,4 +71,5 @@ def set_speed(ctx):
         return
     ctx.db.worlds.update_one({"_id": ctx.world["_id"]}, {"$set": {"speed": speed}})
     if old_speed > 0 and speed != old_speed:
-        rescale_timers(ctx.db, ctx.world["_id"], ctx.now, old_speed, speed)
+        pivot = ctx.world.get("last_tick_at") or ctx.now
+        rescale_timers(ctx.db, ctx.world["_id"], pivot, old_speed, speed)
