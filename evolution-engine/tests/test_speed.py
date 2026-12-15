@@ -20,14 +20,6 @@ def _config(default_speed=1):
     return config
 
 
-@pytest.fixture(name="speed_registry")
-def fixture_speed_registry():
-    """A registry holding only the set_speed handler."""
-    registry = Registry()
-    registry.action_handler("set_speed")(speed.set_speed)
-    return registry
-
-
 def _world(add_world, **fields):
     """A world whose clock and player were last here at NOW, unless given."""
     fields.setdefault("last_seen_at", NOW)
@@ -35,17 +27,28 @@ def _world(add_world, **fields):
     return add_world(**fields)
 
 
-def _set(db, add_action, registry, world, value, config=None):
-    """Queue and handle a set_speed action. Returns its stored document."""
-    action_id = add_action(
-        "set_speed",
-        user_id=world["user_id"],
-        world_id=world["_id"],
-        payload={"speed": value},
-    )
-    action = db.actions.find_one({"_id": action_id})
-    handle_action(db, action, NOW, config or _config(), registry)
-    return db.actions.find_one({"_id": action_id})
+@pytest.fixture(name="pick_speed")
+def fixture_pick_speed(db, add_action):
+    """Queue and handle a set_speed action, as the loop would.
+
+    Returns a function of the world, the speed and an optional config, which
+    gives back the action's stored document.
+    """
+    registry = Registry()
+    registry.action_handler("set_speed")(speed.set_speed)
+
+    def pick(world, value, config=None):
+        action_id = add_action(
+            "set_speed",
+            user_id=world["user_id"],
+            world_id=world["_id"],
+            payload={"speed": value},
+        )
+        action = db.actions.find_one({"_id": action_id})
+        handle_action(db, action, NOW, config or _config(), registry)
+        return db.actions.find_one({"_id": action_id})
+
+    return pick
 
 
 # The pure rules
@@ -84,22 +87,18 @@ def test_world_config_changes_only_the_speed():
 
 
 @pytest.mark.parametrize("bad", [2, "300", None, True, [300]])
-def test_a_speed_that_is_not_a_choice_is_rejected(
-    db, add_world, add_action, speed_registry, bad
-):
+def test_a_speed_that_is_not_a_choice_is_rejected(db, add_world, pick_speed, bad):
     """Only the speeds in time.speed_choices can be picked."""
     world = _world(
         add_world,
     )
-    done = _set(db, add_action, speed_registry, world, bad)
+    done = pick_speed(world, bad)
     assert done["status"] == "rejected"
     assert done["reason"] == speed.NOT_A_CHOICE
     assert "speed" not in db.worlds.find_one({"_id": world["_id"]})
 
 
-def test_picking_a_speed_stores_it_and_rescales_every_timer(
-    db, add_world, add_action, speed_registry
-):
+def test_picking_a_speed_stores_it_and_rescales_every_timer(db, add_world, pick_speed):
     """Trips and the rest between breedings keep their game time."""
     world = _world(
         add_world,
@@ -120,7 +119,7 @@ def test_picking_a_speed_stores_it_and_rescales_every_timer(
             "doomed_at": NOW + timedelta(hours=1),
         }
     ).inserted_id
-    done = _set(db, add_action, speed_registry, world, 300)
+    done = pick_speed(world, 300)
     assert done["status"] == "done"
     assert db.worlds.find_one({"_id": world["_id"]})["speed"] == 300
     assert db.blobs.find_one({"_id": blob})["last_bred_at"] == NOW - timedelta(
@@ -133,9 +132,7 @@ def test_picking_a_speed_stores_it_and_rescales_every_timer(
     assert stored["doomed_at"] == NOW + timedelta(seconds=12)
 
 
-def test_times_are_rescaled_around_the_world_clock(
-    db, add_world, add_action, speed_registry
-):
+def test_times_are_rescaled_around_the_world_clock(db, add_world, pick_speed):
     """The pivot is last_tick_at: game time up to it was counted at the old speed."""
     tick = NOW - timedelta(seconds=10)
     world = _world(add_world, last_tick_at=tick)
@@ -146,15 +143,13 @@ def test_times_are_rescaled_around_the_world_clock(
             "next_change_at": tick + timedelta(hours=1),
         }
     ).inserted_id
-    _set(db, add_action, speed_registry, world, 300)
+    pick_speed(world, 300)
     assert db.expeditions.find_one({"_id": trip})["next_change_at"] == tick + timedelta(
         seconds=12
     )
 
 
-def test_a_finished_trip_and_a_dead_blob_are_left_alone(
-    db, add_world, add_action, speed_registry
-):
+def test_a_finished_trip_and_a_dead_blob_are_left_alone(db, add_world, pick_speed):
     """Only the times TIMERS names, of living blobs and running trips, move."""
     world = _world(
         add_world,
@@ -166,14 +161,12 @@ def test_a_finished_trip_and_a_dead_blob_are_left_alone(
     trip = db.expeditions.insert_one(
         {"world_id": world["_id"], "status": "ended", "next_change_at": ended}
     ).inserted_id
-    _set(db, add_action, speed_registry, world, 60)
+    pick_speed(world, 60)
     assert db.blobs.find_one({"_id": blob})["last_bred_at"] == ended
     assert db.expeditions.find_one({"_id": trip})["next_change_at"] == ended
 
 
-def test_slowing_down_rescales_from_the_world_speed(
-    db, add_world, add_action, speed_registry
-):
+def test_slowing_down_rescales_from_the_world_speed(db, add_world, pick_speed):
     """The old speed is the world's own, not the config default."""
     world = _world(add_world, speed=60)
     trip = db.expeditions.insert_one(
@@ -183,29 +176,25 @@ def test_slowing_down_rescales_from_the_world_speed(
             "next_change_at": NOW + timedelta(seconds=60),
         }
     ).inserted_id
-    _set(db, add_action, speed_registry, world, 4)
+    pick_speed(world, 4)
     assert db.expeditions.find_one({"_id": trip})["next_change_at"] == NOW + timedelta(
         seconds=900
     )
 
 
-def test_picking_the_same_speed_changes_nothing(
-    db, add_world, add_action, speed_registry
-):
+def test_picking_the_same_speed_changes_nothing(db, add_world, pick_speed):
     """A retried action finds the speed already set and never rescales twice."""
     world = _world(add_world, speed=300)
     due = NOW + timedelta(seconds=30)
     trip = db.expeditions.insert_one(
         {"world_id": world["_id"], "status": "running", "next_change_at": due}
     ).inserted_id
-    done = _set(db, add_action, speed_registry, world, 300)
+    done = pick_speed(world, 300)
     assert done["status"] == "done"
     assert db.expeditions.find_one({"_id": trip})["next_change_at"] == due
 
 
-def test_picking_the_default_stores_it_without_rescaling(
-    db, add_world, add_action, speed_registry
-):
+def test_picking_the_default_stores_it_without_rescaling(db, add_world, pick_speed):
     """A world at the default that picks the default now has its own speed."""
     world = _world(
         add_world,
@@ -214,14 +203,12 @@ def test_picking_the_default_stores_it_without_rescaling(
     trip = db.expeditions.insert_one(
         {"world_id": world["_id"], "status": "running", "next_change_at": due}
     ).inserted_id
-    _set(db, add_action, speed_registry, world, 1)
+    pick_speed(world, 1)
     assert db.worlds.find_one({"_id": world["_id"]})["speed"] == 1
     assert db.expeditions.find_one({"_id": trip})["next_change_at"] == due
 
 
-def test_a_frozen_world_rescales_from_speed_one(
-    db, add_world, add_action, speed_registry
-):
+def test_a_frozen_world_rescales_from_speed_one(db, add_world, pick_speed):
     """At a speed of 0 a trip still got its times at speed 1 (trips._speed)."""
     config = _config(0)
     world = _world(
@@ -231,7 +218,7 @@ def test_a_frozen_world_rescales_from_speed_one(
     trip = db.expeditions.insert_one(
         {"world_id": world["_id"], "status": "running", "next_change_at": due}
     ).inserted_id
-    _set(db, add_action, speed_registry, world, 4, config)
+    pick_speed(world, 4, config)
     assert db.worlds.find_one({"_id": world["_id"]})["speed"] == 4
     assert db.expeditions.find_one({"_id": trip})["next_change_at"] == NOW + timedelta(
         seconds=7.5
