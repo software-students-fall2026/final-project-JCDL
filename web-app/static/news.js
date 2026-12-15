@@ -63,6 +63,8 @@ function row(item) {
     picture.textContent = '✦';
   }
   const words = el('span', 'news-words', item.text);
+  // A mishap death reads "Pip died." with what happened underneath.
+  if (item.why) words.appendChild(el('span', 'news-why', item.why));
   words.appendChild(el('span', 'news-when', ago(item.at)));
   line.append(picture, words);
   return line;
