@@ -1,8 +1,10 @@
 /* A blob's stats card: the pop-up that opens when the player right-clicks a blob, or
    presses and holds it, on the Meadow. It follows the blob pop-up in the design canvas:
-   the blob and its name on top, then a "Right now" tab (health, fatigue, love) and an
-   "About" tab (stats, generation, parents). Pressing a stat under "About" shows a graph
-   of that stat: one point for each expedition the blob has come home from.
+   the blob and its name on top, then a "Right now" tab (health, energy, love) and an
+   "About" tab (stats, generation, parents). The stats are a plain list, each with its
+   number on the right and what this trip has added in green. Pressing a stat opens a
+   graph of it right under its row: one point for each expedition the blob has come
+   home from. Pressing it again closes the graph.
 
    A blob on an expedition shows its trip under "Right now": where it is, how long is
    left, and what it has gained. The buttons under the tabs are the things the player
@@ -137,39 +139,66 @@ function nowTab(card) {
   box.appendChild(meter('Health', whole(card.health_now) + ' / ' + whole(health), share(card.health_now, health), '#8ed36b'));
   const stamina = Number(stats.stamina) || 0;
   const tired = stamina > 0 && (Number(card.fatigue) || 0) / stamina > TIRED;
-  box.appendChild(meter('Fatigue', tired ? 'Tired' : 'Rested', share(card.fatigue, stamina), tired ? '#f08a7a' : '#7cc4f0'));
-  box.appendChild(meter('Love', LEVELS[card.love_level] || words(card.love_level), share(card.love, card.love_max), '#ff8fb3'));
+  // Energy is the stamina a blob has left, so the bar empties as it tires, as on the map.
+  const energy = whole(stamina - (Number(card.fatigue) || 0)) + ' / ' + whole(stamina) + (tired ? ' · Tired' : '');
+  box.appendChild(meter('Energy', energy, 1 - share(card.fatigue, stamina), tired ? '#f08a7a' : '#7cc4f0'));
+  const full = card.love_full || card.love_max;
+  const level = LEVELS[card.love_level] || words(card.love_level);
+  const love = card.love_level === 'beloved' ? level : level + ' · ' + whole(Math.min(card.love, full)) + ' / ' + whole(full);
+  box.appendChild(meter('Love', love, share(card.love, full), '#ff8fb3'));
   if (card.trip) box.appendChild(tripPanel(card));
   return box;
 }
 
+// What this trip has added to one stat so far, as "+1.5", or nothing.
+function tripGain(card, key) {
+  const amount = Number(((card.trip || {}).gains || {})[key]) || 0;
+  return amount > 0 ? '+' + (Math.round(amount * 100) / 100) : '';
+}
+
+// One stat's row in the list, and under it the graph when the row is open.
+function statRow(card, key, label) {
+  const stats = card.stats || {};
+  const open = graphKey === key;
+  const item = el('div', 'stat-item');
+  const row = el('button', 'stat-row');
+  row.type = 'button';
+  row.dataset.stat = key;
+  row.setAttribute('aria-expanded', String(open));
+  const gain = tripGain(card, key);
+  row.setAttribute('aria-label', label + ' ' + whole(stats[key]) + (gain ? ', ' + gain + ' this trip' : '') + '. '
+    + (open ? 'Hide' : 'Show') + ' how it has changed');
+  row.addEventListener('click', () => {
+    graphKey = open ? null : key;
+    if (graphKey) readHistory(card);
+    draw(card);
+    const again = dialog.querySelector('.stat-row[data-stat="' + key + '"]');
+    if (again) again.focus();
+  });
+  const value = el('strong', 'stat-value', String(whole(stats[key])));
+  if ((card.mutations || []).includes(key)) {
+    const mark = el('span', 'mutation', '✦');
+    mark.title = 'From a big mutation at birth';
+    value.appendChild(mark);
+  }
+  const chevron = el('span', 'stat-chevron' + (open ? ' open' : ''));
+  chevron.setAttribute('aria-hidden', 'true');
+  chevron.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 5l7 7-7 7" fill="none" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  row.append(el('span', 'stat-name', label), el('span', 'stat-gain', gain), value, chevron);
+  item.appendChild(row);
+  if (open) item.appendChild(statGraph(card, key, label));
+  return item;
+}
+
 function aboutTab(card) {
   const box = el('div', 'card-tab');
-  const grid = el('div', 'stat-grid');
+  const list = el('div', 'stat-list');
   const stats = card.stats || {};
-  const mutated = new Set(card.mutations || []);
   STATS.forEach(([key, label]) => {
     if (!(key in stats)) return; // an evolved stat the blob lacks is missing, never zero
-    const row = el('button', 'stat-row');
-    row.type = 'button';
-    row.style.cssText = 'font: inherit; color: inherit; cursor: pointer; text-align: left;';
-    row.title = 'See how ' + label + ' has changed';
-    row.dataset.stat = key;
-    row.addEventListener('click', () => {
-      view = 'graph'; graphKey = key; readHistory(card); draw(card);
-      dialog.querySelector('.rel-back').focus();
-    });
-    const value = el('strong', '', String(whole(stats[key])));
-    row.append(el('span', '', label), value);
-    if (mutated.has(key)) {
-      const mark = el('span', 'mutation', '✦');
-      mark.title = 'From a big mutation at birth';
-      value.appendChild(mark);
-    }
-    grid.appendChild(row);
+    list.appendChild(statRow(card, key, label));
   });
-  box.appendChild(grid);
-  box.appendChild(el('p', 'rel-note', 'Press a stat to see how it has changed.'));
+  box.appendChild(list);
   const parents = (card.parents || []).length ? card.parents.join(' and ') : 'A founder, with no parents in this world';
   const family = el('p', 'card-line');
   family.append(el('strong', '', 'Parents: '), document.createTextNode(parents));
@@ -284,33 +313,22 @@ function readHistory(card) {
     .then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error('no history'))))
     .then((data) => { histories[id] = data.history || []; })
     .catch(() => { if (!histories[id]) histories[id] = false; })
-    .then(() => { if (dialog.open && shownId === id && view === 'graph') redraw(shown || card); });
+    .then(() => { if (dialog.open && shownId === id && view === 'card' && tab === 'about' && graphKey) redraw(shown || card); });
 }
 
-function graph(card) {
-  const label = (STATS.find(([key]) => key === graphKey) || [null, words(graphKey)])[1];
+// The graph that opens under a stat's row.
+function statGraph(card, key, label) {
   const who = card.name || 'This blob';
-  const name = el('h2', '', (card.name || 'A blob') + "'s " + label);
-  name.id = 'blob-card-name';
-  const back = el('button', 'rel-back', '← Back to ' + (card.name || 'the blob'));
-  back.type = 'button';
-  back.addEventListener('click', () => {
-    view = 'card'; tab = 'about'; draw(card);
-    const row = dialog.querySelector('.stat-row[data-stat="' + graphKey + '"]');
-    if (row) row.focus();
-  });
-  const now = el('p', 'card-line');
-  now.append(el('strong', '', 'Now: '), document.createTextNode(tenth(Number((card.stats || {})[graphKey]) || 0)));
-  const body = el('div', 'card-tab');
+  const body = el('div', 'stat-graph');
   const history = histories[shownId];
-  const points = series(history, graphKey);
+  const points = series(history, key);
   const note = who + ' gets a point each time it comes home from an expedition.';
   body.setAttribute('aria-live', 'polite');
-  if (history === null) body.append(el('p', 'rel-note', 'Looking it up...'));
+  if (history === null || history === undefined) body.append(el('p', 'rel-note', 'Looking it up...'));
   else if (history === false) body.append(el('p', 'rel-note', 'The graph could not be read. Try again in a moment.'));
-  else if (!points.length) body.append(el('p', 'card-line', 'No trips home yet.'), el('p', 'rel-note', note));
+  else if (!points.length) body.append(el('p', 'rel-note', 'No trips home yet. ' + note));
   else body.append(chart(points, label), el('p', 'rel-note', note));
-  dialog.append(closeButton(), name, back, now, body);
+  return body;
 }
 
 function closeButton() {
@@ -401,7 +419,6 @@ function build() {
 function draw(card) {
   dialog.replaceChildren();
   if (view === 'rel') { relationships(card); return; }
-  if (view === 'graph') { graph(card); return; }
   const close = closeButton();
 
   const top = el('div', 'card-top');
@@ -442,6 +459,7 @@ function open(id, cards) {
   shown = card;
   tab = 'now';
   view = 'card';
+  graphKey = null;
   draw(card);
   if (!dialog.open) dialog.showModal();
 }
@@ -456,8 +474,7 @@ function redraw(card) {
 
 function update(card) {
   if (!dialog || !dialog.open || shown !== card) return;
-  // A graph only changes when its history is read, so the page's refresh leaves it be.
-  if (view !== 'graph') redraw(card);
+  redraw(card);
 }
 
 if (typeof module !== 'undefined') module.exports = { series, scale, plot };
