@@ -240,14 +240,15 @@ def test_meadow_room_and_cost_grow_with_each_expansion():
 
 def test_rewards_count_each_checkpoint_at_its_own_pay():
     first = steps.view("rewards", "w", DEFAULTS)["means"][0]
-    assert "earns 8 points: 1, 2, 3 for its three checkpoints and 2" in first
+    assert "earns 5 points: 1, 1, 3 for its three checkpoints and 0" in first
 
 
 def test_rewards_say_when_the_woods_do_not_pay_for_the_desert():
-    cheap = steps.view("rewards", "w", DEFAULTS)["means"][1]
-    assert "left over" in cheap
-    dear = steps.view("rewards", "w", with_values(DEFAULTS, m_biome=50))["means"][1]
+    # The Woods pay 5 and the Desert costs 6: the start point makes up the rest.
+    dear = steps.view("rewards", "w", DEFAULTS)["means"][1]
     assert "only part" in dear
+    cheap = steps.view("rewards", "w", with_values(DEFAULTS, m_biome=4))["means"][1]
+    assert "left over" in cheap
 
 
 def test_the_context_text_carries_the_step_and_the_changes():
