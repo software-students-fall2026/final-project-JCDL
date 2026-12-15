@@ -491,6 +491,7 @@ function nameBlob(id) {
     if (!answer || answer.status !== 'done') return;
     card.name = name;
     card.named = true;
+    skipReadsOnTheirWay();
     window.BlobCard.update(card);
     // The name under the blob on the stage changes in place, without reloading the page.
     const stage = document.querySelector('.stage');
@@ -513,7 +514,8 @@ function nameBlob(id) {
 
 // A child that still has its automatic name is offered a name once, one child at a time.
 function askAboutNewborns() {
-  if (document.querySelector('dialog[open]')) return;
+  // Not over another pop-up, and not while the player is carrying a blob.
+  if (document.querySelector('dialog[open]') || document.querySelector('.blob.dragging')) return;
   const asked = askedAlready();
   const next = Object.keys(data.cards).find((id) => data.cards[id].life_stage === 'child' && !data.cards[id].named && !asked.includes(id));
   if (next) nameBlob(next);
@@ -545,11 +547,12 @@ function showCorners(world) {
 }
 
 // The note under the stage: the click hint while any blob is home, or that all are away.
+// Both lines come from home.html (data-hint, data-away), so the wording lives in one place.
 function showStageNote(anyHome) {
   const line = document.querySelector('.meadow-note');
   if (!line) return;
-  line.textContent = anyHome ? 'Click a blob to give it love. Right-click it to open its card.'
-    : 'Your blobs are all away from home.';
+  const text = anyHome ? line.dataset.hint : line.dataset.away;
+  if (text) line.textContent = text;
   line.classList.toggle('hint', anyHome);
 }
 
@@ -585,6 +588,9 @@ function syncStage(state) {
 // older answer would bring back a blob that has just died or left.
 let asked = 0;
 let followed = 0;
+// After the player changes something (a name), reads already on their way are older than
+// that change, so the blobs and cards skip them and wait for the next one.
+function skipReadsOnTheirWay() { followed = asked + 1; }
 
 async function refresh() {
   if (document.hidden) return; // no polling from a tab nobody is looking at
@@ -611,10 +617,10 @@ async function refresh() {
   data.refill = state.refill;
   showPool();
   if (state.shop) { data.shop = state.shop; showShop(); }
-  showCorners(state.world);
-  if (window.News && state.news_new !== undefined) window.News.showCount(state.news_new);
   if (number < followed) return; // an older answer than the blobs already show
   followed = number;
+  showCorners(state.world);
+  if (window.News && state.news_new !== undefined) window.News.showCount(state.news_new);
   // Keep each card object, so a card that is open stays the one being updated.
   Object.entries(state.cards).forEach(([id, fresh]) => {
     const card = data.cards[id];

@@ -855,6 +855,11 @@ function draggable(element, stage, onStart) {
     element.classList.remove('dragging');
     hop(element);
   };
+  // A blob taken off the stage while it is held is let go, so the page stops listening.
+  element.dropDrag = () => {
+    if (!press) return;
+    stop({ pointerId: press.id });
+  };
   element.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || press) return;
     press = { id: event.pointerId, x: event.clientX, y: event.clientY, moving: false };
@@ -972,6 +977,7 @@ function remove(element) {
   clearTimeout(element.roamTimer);
   clearTimeout(element.hopTimer);
   clearTimeout(element.pressTimer);
+  if (element.dropDrag) element.dropDrag();
   if (document.activeElement === element) element.blur();
   if (stillness.matches) { element.remove(); return; }
   element.classList.add('leaving');

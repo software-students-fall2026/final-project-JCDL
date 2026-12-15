@@ -40,9 +40,12 @@ class Element {
   set innerHTML(value) { this.html = value; }
   get firstChild() { return new Element('svg'); }
   get offsetWidth() { return 0; }
+  get offsetHeight() { return 100; }
+  getBoundingClientRect() { return { left: 0, bottom: 1000, width: 1000, height: 1000 }; }
   get isConnected() { return Boolean(this.parent); }
   setAttribute(key, value) { this.attributes[key] = value; }
   addEventListener(type, handler) { (this.listeners[type] = this.listeners[type] || []).push(handler); }
+  fire(type, event = {}) { (this.listeners[type] || []).slice().forEach((handler) => handler(event)); }
   appendChild(child) { child.parent = this; this.children.push(child); return child; }
   append(...children) { children.forEach((child) => this.appendChild(child)); }
   replaceChildren() { this.children = []; }
@@ -59,7 +62,7 @@ class Element {
     return id ? this.children.find((child) => child.dataset.blobId === id[1]
       && !(notLeaving && child.classList.contains('leaving'))) || null : null;
   }
-  click() { (this.listeners.click || []).forEach((handler) => handler({})); }
+  click() { this.fire('click'); }
   blur() { this.blurred = true; }
   select() {}
   focus() {}
@@ -69,10 +72,14 @@ class Element {
     return null;
   }
   showModal() { this.open = true; }
-  close() { this.open = false; }
+  close() { this.open = false; this.fire('close'); }
 }
 
 const card = (id, extra = {}) => ({ id, name: 'Blob ' + id, genes: {}, life_stage: 'adult', location: 'home', ...extra });
+
+// The two lines under the stage, as home.html writes them.
+const HINT = 'Click a blob to give it love. Drag it to move it. Right-click it to see its stats.';
+const AWAY = 'Your blobs are all away from home.';
 
 // A Meadow with the given cards and blobs at home. `still` turns on reduced motion.
 // server.cards and server.home are what the next /meadow/state answers. Each number put in
@@ -86,6 +93,17 @@ function meadow(t, { cards, home, still = false, names = false }) {
   const body = new Element('body');
   const note = new Element('p');
   note.className = 'meadow-note hint';
+  note.dataset.hint = HINT;
+  note.dataset.away = AWAY;
+  note.textContent = HINT;
+  // The blob list behind the "4 / 8 blobs" chip, open, and the pills on the Map button.
+  const roster = new Element('ul');
+  const rosterDialog = new Element('dialog');
+  rosterDialog.open = true;
+  roster.closest = () => rosterDialog;
+  const pills = new Element('div');
+  // Listeners on the whole page, as a drag adds while a blob is held.
+  const pageListeners = {};
   const fetch = async (url) => {
     if (url === '/meadow/state') {
       const answer = JSON.parse(JSON.stringify({
@@ -110,15 +128,27 @@ function meadow(t, { cards, home, still = false, names = false }) {
         : null),
       querySelector: (query) => {
         if (query === 'dialog[open]') return body.children.find((child) => child.open) || null;
-        return ({ '.stage': stage, '.meadow-note': note })[query] || null;
+        if (query === '.blob.dragging') return stage.children.find((child) => child.classList.contains('dragging')) || null;
+        return ({ '.stage': stage, '.meadow-note': note, '[data-roster]': roster, '[data-map-pills]': pills })[query] || null;
       },
-      addEventListener: () => {},
+      addEventListener: (type, handler) => { (pageListeners[type] = pageListeners[type] || []).push(handler); },
+      removeEventListener: (type, handler) => {
+        pageListeners[type] = (pageListeners[type] || []).filter((one) => one !== handler);
+      },
       createElement: (tag) => new Element(tag),
     },
     location: { reload: () => { page.reloads += 1; } },
     matchMedia: () => ({ matches: still }),
     innerWidth: 1200,
     BlobCard: { update() {}, open(id) { page.opened.push(id); } },
+    ExpeditionMap: {
+      update() {},
+      counts: (all) => Object.values(all).reduce((found, one) => {
+        const state = (one.trip || {}).state;
+        if (state) found[state] = (found[state] || 0) + 1;
+        return found;
+      }, {}),
+    },
     Actions: { run: async (url, body) => { page.posts.push(url + ' ' + JSON.stringify(body)); return { status: 'done' }; } },
     localStorage: { store: {}, getItem(key) { return this.store[key] || null; }, setItem(key, value) { this.store[key] = value; } },
     fetch, setTimeout, clearTimeout, setInterval, Date, JSON, Math, Object, Number, String, Promise, Error, Array, Set,
@@ -133,6 +163,10 @@ function meadow(t, { cards, home, still = false, names = false }) {
   page.note = note;
   page.server = server;
   page.document = context.document;
+  page.roster = roster;
+  page.pills = pills;
+  page.listening = (type) => (pageListeners[type] || []).length;
+  page.firePage = (type, event) => (pageListeners[type] || []).slice().forEach((handler) => handler(event));
   page.refresh = () => context.Meadow.refresh();
   page.lostCards = () => body.children.filter((child) => child.classList.contains('lost-card'));
   page.nameCards = () => body.children.filter((child) => child.classList.contains('name-card'));
@@ -201,12 +235,13 @@ test('the note under the stage follows whether any blob is home', async (t) => {
   page.server.home = [];
   await wait(t, REFRESH_MS + 600);
   assert.deepStrictEqual(page.ids(), []);
-  assert.strictEqual(page.note.textContent, 'Your blobs are all away from home.');
+  assert.strictEqual(page.note.textContent, AWAY);
   assert.strictEqual(page.note.classList.contains('hint'), false);
   page.server.cards.a = card('a');
   page.server.home = ['a'];
   await wait(t, REFRESH_MS);
   assert.deepStrictEqual(page.ids(), ['a']);
+  assert.strictEqual(page.note.textContent, HINT); // home.html's words, with the drag hint
   assert.strictEqual(page.note.classList.contains('hint'), true);
   assert.strictEqual(page.reloads, 0);
 });
@@ -308,9 +343,10 @@ test('a child born while the page is open is offered a name as it arrives, once'
   await wait(t, REFRESH_MS + 100);
   assert.ok(page.blob('d'), 'the newborn is on the stage');
   assert.strictEqual(page.nameCards().length, 1);
-  page.nameCards()[0].close();
+  page.nameCards()[0].close(); // "Later": the pop-up goes
+  assert.strictEqual(page.nameCards().length, 0);
   await wait(t, 3 * REFRESH_MS);
-  assert.strictEqual(page.nameCards().length, 1); // "Later" is not asked again
+  assert.strictEqual(page.nameCards().length, 0); // and the same child is not asked again
   assert.strictEqual(page.reloads, 0);
 });
 
@@ -330,11 +366,94 @@ test('naming a child changes the name under it on the stage, without a reload', 
   assert.strictEqual(page.reloads, 0);
 });
 
-test('a blob that arrives after the page was drawn can be dragged, like the others', async (t) => {
+// Press a blob, move it by `dx` pixels and let go, as a mouse does; then the click the
+// browser sends after a press.
+function drag(page, element, dx) {
+  element.fire('pointerdown', { button: 0, pointerId: 1, clientX: 100, clientY: 900 });
+  page.firePage('pointermove', { pointerId: 1, clientX: 100 + dx, clientY: 900 });
+  page.firePage('pointerup', { pointerId: 1 });
+  element.fire('pointerup');
+  element.click();
+}
+
+test('a blob that arrives after the page was drawn can be dragged, and a drop gives no love', async (t) => {
   const page = meadow(t, { cards: { a: card('a') }, home: ['a'] });
   page.server.cards.e = card('e');
   page.server.home = ['a', 'e'];
-  await wait(t, REFRESH_MS + 100);
-  assert.ok(page.blob('a').listeners.dragstart, 'a blob drawn with the page can be dragged');
-  assert.ok(page.blob('e').listeners.dragstart, 'a blob added later can be dragged too');
+  await wait(t, REFRESH_MS + 500);
+  const e = page.blob('e');
+  drag(page, e, 300);
+  assert.strictEqual(e.style.left, '40.0%'); // the spot under the pointer, kept in the lane
+  await wait(t, 1000);
+  assert.deepStrictEqual(page.posts, []); // the drop was not a tap
+  assert.deepStrictEqual(page.opened, []); // and not a held press
+  assert.strictEqual(page.listening('pointermove'), 0);
+});
+
+test('a blob that leaves while it is being dragged is let go', async (t) => {
+  const page = meadow(t, { cards: { a: card('a'), b: card('b') }, home: ['a', 'b'] });
+  const b = page.blob('b');
+  b.fire('pointerdown', { button: 0, pointerId: 1, clientX: 100, clientY: 900 });
+  page.firePage('pointermove', { pointerId: 1, clientX: 400, clientY: 900 });
+  assert.strictEqual(b.classList.contains('dragging'), true);
+  page.server.cards.b = card('b', { location: 'away', trip: { state: 'exploring' } });
+  page.server.home = ['a'];
+  await page.refresh();
+  assert.strictEqual(page.listening('pointermove'), 0); // the page no longer follows the pointer
+  assert.strictEqual(b.classList.contains('dragging'), false);
+  await wait(t, 600);
+  assert.deepStrictEqual(page.ids(), ['a']);
+  assert.deepStrictEqual(page.opened, []);
+});
+
+test('a child born while a blob is being dragged is offered a name once it is put down', async (t) => {
+  const page = meadow(t, { cards: { a: card('a') }, home: ['a'] });
+  const a = page.blob('a');
+  a.fire('pointerdown', { button: 0, pointerId: 1, clientX: 100, clientY: 900 });
+  page.firePage('pointermove', { pointerId: 1, clientX: 400, clientY: 900 });
+  page.server.cards.d = card('d', { life_stage: 'child', named: false });
+  page.server.home = ['a', 'd'];
+  await page.refresh();
+  assert.strictEqual(page.nameCards().length, 0); // not in the middle of a drag
+  page.firePage('pointerup', { pointerId: 1 });
+  await page.refresh();
+  assert.strictEqual(page.nameCards().length, 1);
+});
+
+test('closing one name pop-up offers the next unnamed child straight away', async (t) => {
+  const page = meadow(t, { cards: { a: card('a') }, home: ['a'] });
+  page.server.cards.c = card('c', { life_stage: 'child', named: false });
+  page.server.cards.d = card('d', { life_stage: 'child', named: false });
+  page.server.home = ['a', 'c', 'd'];
+  await page.refresh();
+  assert.strictEqual(page.nameCards().length, 1);
+  const first = page.nameCards()[0];
+  first.close(); // "Later"
+  assert.strictEqual(page.nameCards().length, 1); // the other child, without waiting for a refresh
+  assert.notStrictEqual(page.nameCards()[0], first);
+});
+
+test('a read asked before a name was given does not put the old name back', async (t) => {
+  const page = meadow(t, { cards: { a: card('a'), d: card('d', { life_stage: 'child', named: false }) }, home: ['a', 'd'], names: true });
+  await page.refresh(); // offers the name pop-up
+  const dialog = page.nameCards()[0];
+  page.server.delays = [3000];
+  page.refresh(); // a timed read leaves now, with the automatic name, and comes back late
+  dialog.find((one) => one.tagName === 'input').value = 'Pip';
+  dialog.find((one) => one.textContent === 'Keep this name').click();
+  await wait(t, 100);
+  page.server.cards.d = card('d', { life_stage: 'child', named: true, name: 'Pip' });
+  await wait(t, 3500);
+  assert.strictEqual(page.data.cards.d.name, 'Pip');
+  assert.strictEqual(page.blob('d').querySelector('.blob-name').textContent, 'Pip');
+});
+
+test('the open blob list and the Map pills follow a blob leaving on a trip', async (t) => {
+  const page = meadow(t, { cards: { a: card('a'), b: card('b') }, home: ['a', 'b'] });
+  page.server.cards.b = card('b', { location: 'away', trip: { state: 'exploring' } });
+  page.server.home = ['a'];
+  await page.refresh();
+  assert.strictEqual(page.roster.children.length, 2);
+  assert.ok(page.roster.find((one) => one.textContent === 'Adult · Exploring'), 'the list says b is exploring');
+  assert.strictEqual(page.pills.children.map((one) => one.textContent).join(), 'Exploring: 1');
 });
