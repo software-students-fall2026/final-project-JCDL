@@ -93,8 +93,19 @@ def test_desert_is_offered_until_it_is_open(client, db, signup):
     assert row["state"] == "owned" and row["biome"] is None
 
 
-def test_achievements_show_pay_and_what_was_earned(client, db, signup):
-    """Each achievement shows what it pays and how often the world earned it."""
+def tracks(client):
+    """The achievements tree from GET /deity: track title to label to node."""
+    tree = client.get("/deity").get_json()["tree"]
+    return {
+        track["title"]: {node["label"]: node for node in track["nodes"]}
+        for track in tree
+    }
+
+
+def test_the_tree_shows_what_each_achievement_pays_and_what_is_earned(
+    client, db, signup
+):
+    """Each node shows its pay from the config and whether the world earned it."""
     own_world(
         db,
         signup,
@@ -102,69 +113,140 @@ def test_achievements_show_pay_and_what_was_earned(client, db, signup):
             {"key": "new_generation", "item": 1, "points": 1, "earned_at": WHEN},
             {"key": "new_generation", "item": 2, "points": 1, "earned_at": WHEN},
             {"key": "meadow_full", "item": None, "points": 1, "earned_at": WHEN},
+            {"key": "evolved_stat", "item": "regen", "points": 1, "earned_at": WHEN},
+            {"key": "rank_reached", "item": "hardened", "points": 2, "earned_at": WHEN},
+            {
+                "key": "checkpoint_cleared",
+                "item": "whispering_woods:2",
+                "points": 2,
+                "earned_at": WHEN,
+            },
+            {
+                "key": "biome_cleared",
+                "item": "sunscorch_desert",
+                "points": 2,
+                "earned_at": WHEN,
+            },
             "not an entry",
         ],
     )
     db.config.insert_one(
         {
             "_id": "config",
-            "deity": {"achievements": {"new_generation": 1, "new_generation_fifth": 5}},
-        }
-    )
-    rows = by_key(client.get("/deity").get_json()["achievements"])
-    assert rows["new_generation"]["earned"] == 2
-    assert rows["new_generation"]["points"] == 1
-    assert "5 for every fifth" in rows["new_generation"]["how"]
-    assert rows["meadow_full"]["earned"] == 1
-    assert rows["first_beloved"]["earned"] == 0
-    assert rows["first_beloved"]["points"] is None
-    assert "first_wild_mate" not in rows  # no wild blobs in the class version
-
-
-def test_payments_by_checkpoint_or_rank_show_as_a_range(client, db, signup):
-    """A list or mapping of payments shows its range and says what it depends on."""
-    own_world(db, signup)
-    db.config.insert_one(
-        {
-            "_id": "config",
             "deity": {
                 "achievements": {
+                    "new_generation": 1,
+                    "new_generation_fifth": 5,
                     "checkpoint_cleared": [1, 2, 3],
-                    "rank_reached": {"experienced": 1, "master": 3},
-                    "evolved_stat": [2, 2],
-                    "biome_cleared": [],
+                    "rank_reached": {"experienced": 1, "hardened": 2},
+                    "evolved_stat": [1, 4],
+                    "biome_cleared": 2,
+                    "meadow_full": 1,
                 }
             },
         }
     )
-    rows = by_key(client.get("/deity").get_json()["achievements"])
-    assert rows["checkpoint_cleared"]["points"] == "1–3"
-    assert "checkpoint further in" in rows["checkpoint_cleared"]["how"]
-    assert rows["rank_reached"]["points"] == "1–3"
-    assert "higher rank" in rows["rank_reached"]["how"]
-    assert rows["evolved_stat"]["points"] == 2
-    assert rows["biome_cleared"]["points"] is None
+    tree = tracks(client)
+    generations = tree["New generations"]
+    assert list(generations) == [f"Generation {number}" for number in range(1, 6)]
+    assert generations["Generation 2"] == {
+        "label": "Generation 2",
+        "pays": 1,
+        "earned": True,
+    }
+    assert generations["Generation 3"]["earned"] is False
+    assert generations["Generation 5"]["pays"] == 5
+    stats = tree["Evolved stats"]
+    assert [node["earned"] for node in stats.values()] == [True] + [False] * 4
+    assert [node["pays"] for node in stats.values()] == [1, 4, 4, 4, 4]
+    assert tree["Ranks"]["Hardened"] == {"label": "Hardened", "pays": 2, "earned": True}
+    assert tree["Ranks"]["Experienced"]["earned"] is False
+    assert tree["Ranks"]["Master"]["pays"] is None
+    woods, desert = tree["Whispering Woods"], tree["Sunscorch Desert"]
+    assert [node["earned"] for node in woods.values()] == [False, True, False, False]
+    assert [node["pays"] for node in woods.values()] == [1, 2, 3, 2]
+    assert desert["All three"]["earned"] is True
+    assert desert["Checkpoint 2"]["earned"] is False
+    firsts = tree["Firsts"]
+    assert firsts["The Meadow is full"]["earned"] is True
+    assert firsts["First Beloved"] == {
+        "label": "First Beloved",
+        "pays": None,
+        "earned": False,
+    }
+    assert not any("wild" in label.lower() for label in firsts)
 
 
-def test_matchmake_offers_only_adults_at_home(client, db, signup):
-    """Children, blobs away and the dead are not offered for Matchmake."""
+def test_the_generation_row_moves_on_after_every_fifth(client, db, signup):
+    """Once generation 5 is born the tree shows 6 to 10."""
+    own_world(
+        db,
+        signup,
+        achievements=[
+            {"key": "new_generation", "item": number, "points": 1, "earned_at": WHEN}
+            for number in range(1, 6)
+        ],
+    )
+    generations = tracks(client)["New generations"]
+    assert list(generations) == [f"Generation {number}" for number in range(6, 11)]
+    assert not any(node["earned"] for node in generations.values())
+
+
+def test_an_empty_payment_list_pays_nothing_known(client, db, signup):
+    """A list with no entries shows no pay instead of breaking the tree."""
+    own_world(db, signup)
+    db.config.insert_one(
+        {"_id": "config", "deity": {"achievements": {"checkpoint_cleared": []}}}
+    )
+    assert tracks(client)["Whispering Woods"]["Checkpoint 1"]["pays"] is None
+
+
+def test_matchmake_offers_only_adults_at_home_that_can_still_breed(client, db, signup):
+    """Children, blobs away, the dead and blobs with no breedings left are left out."""
     world_id = own_world(db, signup)
-    db.blobs.update_one({"name": "Mo"}, {"$set": {"location": "expedition"}})
+    db.config.insert_one({"_id": "config", "breeding": {"max_times_bred": 2}})
+    db.blobs.update_one({"name": "Mo"}, {"$set": {"location": "travelling"}})
     db.blobs.update_one({"name": "Bea"}, {"$set": {"life_stage": "child"}})
     db.blobs.update_one({"name": "Zed"}, {"$set": {"alive": False}})
-    db.blobs.insert_one(
-        {
-            "world_id": ObjectId(),
-            "name": "Other",
-            "alive": True,
-            "life_stage": "adult",
-            "location": "home",
-            "born_at": WHEN,
-        }
-    )
+    db.blobs.update_one({"name": "Pip"}, {"$set": {"times_bred": 1}})
+    spent = {
+        "world_id": world_id,
+        "name": "Old",
+        "alive": True,
+        "life_stage": "adult",
+        "location": "home",
+        "times_bred": 2,
+        "born_at": WHEN,
+    }
+    db.blobs.insert_one(spent)
+    db.blobs.insert_one({**spent, "_id": ObjectId(), "world_id": ObjectId()})
     adults = client.get("/deity").get_json()["adults"]
     pip = db.blobs.find_one({"world_id": world_id, "name": "Pip"})
-    assert adults == [{"id": str(pip["_id"]), "name": "Pip", "genes": {}}]
+    assert adults == [{"id": str(pip["_id"]), "name": "Pip", "genes": {}, "left": 1}]
+
+
+def test_matchmake_uses_the_engines_default_before_it_stores_config(client, db, signup):
+    """With no config, a blob that has bred three times is left out."""
+    own_world(db, signup)
+    db.blobs.update_one({"name": "Pip"}, {"$set": {"times_bred": 3}})
+    db.blobs.update_one({"name": "Mo"}, {"$set": {"times_bred": 2}})
+    names = {blob["name"] for blob in client.get("/deity").get_json()["adults"]}
+    assert names == {"Mo", "Bea", "Zed"}
+
+
+def test_growing_purchases_say_how_much_they_add(client, db, signup):
+    """A bigger love pool and a bigger Meadow show what the next one adds."""
+    own_world(db, signup, meadow_expansions=2)
+    db.config.insert_one(
+        {
+            "_id": "config",
+            "love": {"cap_raise": 7},
+            "meadow": {"first_room": 2, "room_step": 3},
+        }
+    )
+    rows = by_key(client.get("/deity").get_json()["purchases"])
+    assert rows["raise_love_cap"]["adds"] == 7
+    assert rows["expand_meadow"]["adds"] == 2 + 2 * 3
 
 
 def test_pop_up_needs_a_world_and_a_login(client, signup):
@@ -285,5 +367,34 @@ def test_deity_chip_opens_the_pop_up(client, db, signup):
     own_world(db, signup, deity_points=3)
     page = client.get("/").data
     assert b"data-deity-chip" in page
-    assert b"3 deity points. Spend them" in page
+    assert b"3 deity points. See how to earn and spend them" in page
     assert b"deity.js" in page
+
+
+def test_generations_pay_by_their_place_in_each_five(client, db, signup):
+    """A list of payments is read as the engine reads it: 1, 1, 2, 2, then 3."""
+    own_world(
+        db,
+        signup,
+        achievements=[
+            {"key": "new_generation", "item": number, "points": 1, "earned_at": WHEN}
+            for number in range(1, 6)
+        ],
+    )
+    db.config.insert_one(
+        {
+            "_id": "config",
+            "deity": {"achievements": {"new_generation": [1, 1, 2, 2, 3]}},
+        }
+    )
+    generations = tracks(client)["New generations"]
+    assert [node["pays"] for node in generations.values()] == [1, 1, 2, 2, 3]
+    assert list(generations)[0] == "Generation 6"
+    db.config.update_one(
+        {"_id": "config"}, {"$set": {"deity.achievements.new_generation": []}}
+    )
+    assert tracks(client)["New generations"]["Generation 6"]["pays"] is None
+    db.config.update_one(
+        {"_id": "config"}, {"$set": {"deity.achievements.new_generation": 2}}
+    )
+    assert tracks(client)["New generations"]["Generation 10"]["pays"] == 2

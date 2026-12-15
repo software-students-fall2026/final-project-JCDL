@@ -6,9 +6,12 @@ a rank, a generation number), or once per world when it names none. The
 points it pays come from `config.deity.achievements` and are kept on the
 entry, so later tuning does not change the past.
 
-A payment in the config is a number, or it can depend on the item: a list
-pays by the number at the end of the item (`whispering_woods:2` takes the
-second entry), and a mapping pays by the item itself (a rank).
+A payment in the config is a number, or it can depend on the item. A
+mapping pays by the item itself (a rank). A list pays by a number: the one
+at the end of the item when it has one (`whispering_woods:2` takes the
+second entry), and otherwise how many times the world has earned that
+achievement, this time included (the third evolved stat found takes the
+third entry). A new generation pays by its place in its five.
 
 `award_for_births` earns everything a birth can earn. The code that adds
 children to a world calls it.
@@ -23,21 +26,40 @@ ALREADY_OPEN = "That biome is already open."
 TOO_FEW_POINTS = "There are not enough deity points for that."
 
 
-def payment(config, key, item=None):
+def payment(config, key, item=None, earned=0):
     """The deity points achievement `key` pays for `item`, from `config`.
 
     A number pays the same for every item. A list pays by the item's number
-    after its last colon, counted from 1, and its last entry pays for any
-    number past its end. A mapping pays by the item, and 0 for an item it
-    does not name.
+    after its last colon, counted from 1. An item with no number there takes
+    the entry after the `earned` times the world has earned `key` before.
+    The list's last entry pays for any number past its end. A mapping pays
+    by the item, and 0 for an item it does not name.
     """
     pays = config["deity"]["achievements"][key]
     if isinstance(pays, list):
-        number = int(str(item).rsplit(":", 1)[-1])
-        return pays[min(number, len(pays)) - 1]
+        end = str(item).rsplit(":", 1)[-1]
+        number = int(end) if end.isdigit() else earned + 1
+        return pays[min(max(number, 1), len(pays)) - 1]
     if isinstance(pays, dict):
         return pays.get(item, 0)
     return pays
+
+
+def generation_payment(config, generation):
+    """The deity points a new generation pays, from `config`.
+
+    A list pays by the generation's place in its five, so its last entry
+    pays for the fifth, the tenth and so on. A number pays that for every
+    generation, and `new_generation_fifth`, when the config has it, for
+    every fifth: the shape a config stored before the list has.
+    """
+    pays = config["deity"]["achievements"]
+    each = pays["new_generation"]
+    if isinstance(each, list):
+        return each[(generation - 1) % len(each)]
+    if generation % 5 == 0:
+        return pays.get("new_generation_fifth", each)
+    return each
 
 
 def holds_every_evolved_stat(evolved):
@@ -57,7 +79,8 @@ def award(ctx, key, item=None, points=None):
     news comes after it.
     """
     if points is None:
-        points = payment(ctx.config, key, item)
+        before = sum(entry["key"] == key for entry in ctx.world.get("achievements", []))
+        points = payment(ctx.config, key, item, before)
     entry = {"key": key, "item": item, "points": points, "earned_at": ctx.now}
     found = ctx.db.worlds.update_one(
         {
@@ -79,16 +102,15 @@ def award_for_births(ctx, children):
 
     Call it once for each breeding, after the children are stored, with the
     `blobs` documents of the children. It earns a new generation for each
-    generation number not seen before (every fifth pays
-    `new_generation_fifth`), the first big mutation, the first blob to hold
+    generation number not seen before (`generation_payment`), the first big
+    mutation, the first blob to hold
     every evolved stat, and the Meadow full for the first time. The Meadow
     is full when its living blobs, those away included, fill its capacity.
     """
-    pays = ctx.config["deity"]["achievements"]
     paid = 0
     for generation in sorted({child["generation"] for child in children}):
-        fifth = pays["new_generation_fifth"] if generation % 5 == 0 else None
-        paid += award(ctx, "new_generation", generation, fifth)
+        points = generation_payment(ctx.config, generation)
+        paid += award(ctx, "new_generation", generation, points)
     if any(child["mutations"] for child in children):
         paid += award(ctx, "first_big_mutation")
     if any(holds_every_evolved_stat(child["evolved"]) for child in children):

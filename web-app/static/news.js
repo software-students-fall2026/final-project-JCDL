@@ -1,7 +1,8 @@
 /* The News pop-up, opened from the News button on the Meadow. It follows the News screen
    in the design canvas: "While you were away", one line for each thing that happened,
    newest first, with the blob it is about drawn beside it (both blobs for a friendship).
-   Dead blobs are greyed out.
+   Dead blobs are greyed out. The lines are sorted into five groups that fold shut, and
+   a trip shows only its latest line. "Earlier news" brings older lines back.
 
    The server writes the sentences (GET /news). Opening the pop-up marks the news as seen
    (POST /news/seen) up to the newest line shown, and clears the badge on the button.
@@ -73,16 +74,63 @@ function list(items) {
   return node;
 }
 
-function show(news) {
-  if (news.fresh.length) {
-    body.replaceChildren(list(news.fresh));
+// One folding section for each group that has lines, in the server's order.
+function grouped(items, groups) {
+  const parts = [];
+  groups.forEach((group) => {
+    const mine = items.filter((item) => item.group === group.key);
+    if (!mine.length) return;
+    const section = el('details', 'news-group');
+    section.open = true;
+    const summary = el('summary', '', group.title);
+    summary.appendChild(el('span', 'news-count', String(mine.length)));
+    section.append(summary, list(mine));
+    parts.push(section);
+  });
+  const known = new Set(groups.map((group) => group.key));
+  const rest = items.filter((item) => !known.has(item.group));
+  if (rest.length) parts.push(list(rest));
+  return parts;
+}
+
+let groups = [];
+let oldest = null;   // the time of the oldest line shown, for "Earlier news"
+let older = null;    // the box the earlier lines go in
+
+async function showEarlier(button) {
+  button.disabled = true;
+  let found;
+  try {
+    const query = oldest ? '?before=' + encodeURIComponent(oldest) : '';
+    const response = await fetch('/news/earlier' + query, { headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error('refused');
+    found = (await response.json()).earlier;
+  } catch (error) {
+    button.disabled = false;
     return;
   }
-  const parts = [el('p', 'card-line', 'Nothing new since you last looked.')];
-  if (news.earlier.length) {
-    parts.push(el('p', 'news-earlier', 'Earlier'), list(news.earlier));
+  if (!found.length) {
+    button.replaceWith(el('p', 'card-line muted-ink', 'That is all the news there is.'));
+    return;
   }
-  body.replaceChildren(...parts);
+  oldest = found[found.length - 1].at;
+  if (!older.childNodes.length) older.appendChild(el('p', 'news-earlier', 'Earlier'));
+  older.appendChild(list(found));
+  button.disabled = false;
+}
+
+function show(news) {
+  groups = news.groups || [];
+  const parts = news.fresh.length
+    ? grouped(news.fresh, groups)
+    : [el('p', 'card-line', 'Nothing new since you last looked.')];
+  older = el('div', 'news-older');
+  const shown = news.fresh.length ? news.fresh : [];
+  oldest = shown.length ? shown[shown.length - 1].at : null;
+  const more = el('button', 'btn deity-earn', 'Earlier news');
+  more.type = 'button';
+  more.addEventListener('click', () => showEarlier(more));
+  body.replaceChildren(...parts, older, more);
 }
 
 async function markSeen(until) {

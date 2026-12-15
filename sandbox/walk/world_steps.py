@@ -9,7 +9,8 @@ from walk.words import DAY, HOUR, duration, one
 
 MOST_BREEDINGS = build(DEFAULTS)["breeding"]["max_times_bred"]
 FOUNDERS = build(DEFAULTS)["blobs"]["founders"]
-NEW_GENERATION_POINTS = build(DEFAULTS)["deity"]["achievements"]["new_generation"]
+# What a new generation pays: by its place in its five, lowest to highest.
+GENERATION_POINTS = build(DEFAULTS)["deity"]["achievements"]["new_generation"]
 
 # ---- Step 6: pace ----
 
@@ -384,8 +385,9 @@ def _reward_means(decisions, _biome):
         f"starts with {FOUNDERS} founders, so there is room for "
         f"{max(0, decisions['m_start'] - FOUNDERS):g} children. After that no "
         "more are born until the player expands the Meadow.",
-        f"New generations also earn {NEW_GENERATION_POINTS} point each, so a "
-        "player who only breeds still earns slowly.",
+        f"New generations also earn {min(GENERATION_POINTS)} to "
+        f"{max(GENERATION_POINTS)} points each, so a player who only breeds "
+        "still earns slowly.",
     ]
 
 
