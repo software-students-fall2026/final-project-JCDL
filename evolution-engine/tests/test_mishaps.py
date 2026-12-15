@@ -25,7 +25,7 @@ DAY = 24 * 3600
 AGES = {"child": 50, "adult": 200, "elder": 450}
 
 
-def _config(child=0.005, adult=0.002, elder=0.02):
+def _config(child=0.008, adult=0.002, elder=0.018):
     """The default config, with the short life and these chances per day."""
     config = copy.deepcopy(DEFAULT_CONFIG)
     config["life"].update(
@@ -56,14 +56,14 @@ def test_an_adult_is_least_likely_and_an_elder_most_likely():
     }
     assert chances["adult"] < chances["child"] < chances["elder"]
     assert _rate(chances["adult"], DAY) == pytest.approx(0.002)
-    assert _rate(chances["child"], DAY) == pytest.approx(0.005)
-    assert _rate(chances["elder"], DAY) == pytest.approx(0.02)
+    assert _rate(chances["child"], DAY) == pytest.approx(0.008)
+    assert _rate(chances["elder"], DAY) == pytest.approx(0.018)
 
 
 def test_the_default_chances_are_the_agreed_ones():
-    """The starting values in ai/decisions.md (2026-12-14)."""
+    """The starting values Leo set on 2026-12-15: child 0.8%, adult 0.2%, elder 1.8%."""
     assert DEFAULT_CONFIG["mishaps"] == {
-        "chance_per_day": {"child": 0.005, "adult": 0.002, "elder": 0.02},
+        "chance_per_day": {"child": 0.008, "adult": 0.002, "elder": 0.018},
         "away_share": 0.1,
     }
 
