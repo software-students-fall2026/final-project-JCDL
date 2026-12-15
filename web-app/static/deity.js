@@ -190,7 +190,7 @@ let matchSaid = null;
 function drawMatch() {
   const state = matchState;
   const item = state.purchases.find((one) => one.key === 'matchmake');
-  const intro = el('p', 'card-line', 'Pick two blobs that can have children right now. Only adults at home with breedings left are shown. The rest between breedings does not apply.');
+  const intro = el('p', 'card-line', 'Pick two blobs that can have children right now. Only adults at home that can still have children are shown. They have at least one child at once.');
   const list = el('ul', 'deity-pick');
   state.adults.forEach((blob) => {
     const chosen = picked.includes(blob.id);
@@ -205,8 +205,7 @@ function drawMatch() {
     pick.setAttribute('aria-pressed', String(chosen));
     const picture = el('span', 'deity-blob-picture');
     picture.innerHTML = window.BlobGod.svg(blob.genes, 95); // drawn from numbers only
-    const left = el('span', 'deity-blob-left', blob.left === 1 ? '1 breeding left' : blob.left + ' breedings left');
-    pick.append(picture, el('span', '', blob.name || 'A blob'), left);
+    pick.append(picture, el('span', '', blob.name || 'A blob'));
     const li = el('li');
     li.appendChild(pick);
     list.appendChild(li);

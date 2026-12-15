@@ -18,8 +18,7 @@ function that stores a litter touch MongoDB.
 
 A Matchmake (spec section 11) is the same breeding, asked for by the player
 and paid for with deity points. The rest between breedings does not apply,
-and when the roll gives no child the action is turned down before any
-points are taken, as a pairing with no children changes nothing.
+and it always gives at least one child.
 
 Crash safety, the rule engine/clock.py states: the parents are written
 first, then the children, then the world, and the news and the
@@ -50,7 +49,6 @@ HOME = "home"
 # How many decimals a stored number keeps, like a founder's.
 DECIMALS = 2
 
-NO_CHILD = "They had no child this time. No deity points were spent."
 MEADOW_FULL = "The Meadow is full. Expand it before a Matchmake."
 NOT_ABLE = "Both blobs must be living adults at home with breedings left."
 
@@ -245,10 +243,9 @@ def matchmake(ctx):
 
     Both must be living adults at home with breedings left, and the Meadow
     must have room. The rest between breedings does not apply. The children
-    are rolled as for a pairing of their own. When the roll gives none the
-    action is turned down and nothing changes, so the points are never spent
-    for nothing. The points are taken before anything is stored, so no child
-    is ever born for free. The rolls come from a generator seeded
+    are rolled as for a pairing of their own, but a Matchmake always gives
+    at least one, so the points are never spent for nothing. The points are
+    taken before anything is stored, so no child is ever born for free. The rolls come from a generator seeded
     by the world and the action, so the same action gives the same children.
     """
     ids = [ctx.payload.get("blob_a"), ctx.payload.get("blob_b")]
@@ -270,8 +267,6 @@ def matchmake(ctx):
     rng = rng_for(
         ctx.world["seed"], ctx.world["step"], f"matchmake:{ctx.action['_id']}"
     )
-    count = count_children(pair, room, ctx.config, rng)
-    if count == 0:
-        raise Rejected(NO_CHILD)
+    count = max(1, count_children(pair, room, ctx.config, rng))
     spend(ctx, cost_of(ctx.config, "matchmake"))
     _have_children(ctx, pair, count, rng)
