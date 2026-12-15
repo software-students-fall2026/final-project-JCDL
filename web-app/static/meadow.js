@@ -10,7 +10,12 @@
    The engine keeps changing the world while the page is open, so every few seconds
    the page asks /meadow/state for the numbers as they are now and updates the corners
    and any open card in place. When a blob is born, dies, leaves or comes home, the stage
-   has to be drawn again, so the page reloads once no pop-up is open. */
+   has to be drawn again, so the page reloads once no pop-up is open.
+
+   Other scripts reach the page's data through window.Meadow:
+     Meadow.data            the page's data: cards, shop prices, the love pool's numbers
+     Meadow.refresh()       reads the numbers again now, after an action is done
+     Meadow.give(id, element)  gives love to a blob at home, as a click on it does */
 (function () {
 'use strict';
 
@@ -224,6 +229,7 @@ function openCard(blob) {
 
 // The list behind the "4 / 8 blobs" chip: every living blob, at home or away,
 // oldest first. Clicking one closes the list and opens that blob's card.
+const TRIP_WORDS = { waiting: 'Waiting at a checkpoint', exploring: 'Exploring', coming_home: 'Coming home' };
 const LEVELS = { stranger: 'Stranger', liked: 'Liked', cared_for: 'Cared for', loved: 'Loved', beloved: 'Beloved' };
 function words(value) {
   const text = String(value || '').replace(/_/g, ' ');
@@ -249,7 +255,7 @@ function fillRoster() {
     name.textContent = card.name || 'A blob';
     const sub = document.createElement('span');
     sub.className = 'roster-sub';
-    sub.textContent = [words(card.life_stage), card.location === 'home' ? 'At home' : 'Away'].filter(Boolean).join(' · ');
+    sub.textContent = [words(card.life_stage), card.location === 'home' ? 'At home' : TRIP_WORDS[(card.trip || {}).state] || 'Away'].filter(Boolean).join(' · ');
     who.append(name, sub);
     const love = document.createElement('span');
     love.className = 'roster-love';
@@ -288,8 +294,65 @@ function fillLoveInfo() {
   document.querySelector('[data-love-full]').textContent = missing <= 0 ? 'It is full now'
     : perSecond > 0 ? 'about ' + duration(missing / perSecond) : 'Not on its own';
 }
+// The love levels a blob can earn, and the love each one starts at.
+function fillLoveLevels() {
+  const list = document.querySelector('[data-love-levels]');
+  if (!list) return;
+  list.replaceChildren();
+  (data.levels || []).forEach((one) => {
+    const item = document.createElement('li');
+    const name = document.createElement('strong');
+    name.textContent = LEVELS[one.level] || words(one.level);
+    const from = document.createElement('span');
+    from.textContent = 'from ' + one.starts + ' love';
+    item.append(name, from);
+    list.appendChild(item);
+  });
+  const last = document.createElement('li');
+  const name = document.createElement('strong');
+  name.textContent = 'Beloved';
+  const how = document.createElement('span');
+  how.textContent = 'with deity points, on a Loved blob';
+  last.append(name, how);
+  list.appendChild(last);
+}
+
+// The two purchases that live in these pop-ups: a bigger love pool behind the love
+// bar, and a bigger Meadow behind the blob count. The engine decides; its words show
+// under the button.
+const BUY_LABELS = {
+  raise_love_cap: (item) => 'Bigger love pool (+' + item.adds + ')',
+  expand_meadow: (item) => 'Expand the Meadow (+' + item.adds + ')',
+};
+function showShop() {
+  Object.keys(BUY_LABELS).forEach((key) => {
+    const button = document.querySelector('[data-buy="' + key + '"]');
+    const item = (data.shop || {})[key];
+    if (!button || !item) return;
+    button.textContent = BUY_LABELS[key](item) + ' · ' + item.price + (item.price === 1 ? ' deity point' : ' deity points');
+  });
+}
+// The pop-ups come after this script in the page, so the click is caught on the page.
+let buying = false;
+document.addEventListener('click', async (event) => {
+  const button = event.target && event.target.closest ? event.target.closest('[data-buy]') : null;
+  if (!button || buying || !window.Deity) return;
+  const key = button.dataset.buy;
+  const word = document.querySelector('[data-buy-word="' + key + '"]');
+  buying = true;
+  button.disabled = true;
+  await window.Deity.buy(key, {}, (text, kind) => {
+    if (!word) return;
+    word.textContent = text;
+    word.dataset.kind = kind;
+  });
+  button.disabled = false;
+  buying = false;
+});
+document.addEventListener('DOMContentLoaded', showShop);
+
 const loveOpener = document.querySelector('[data-open="love-info"]');
-if (loveOpener) loveOpener.addEventListener('click', fillLoveInfo);
+if (loveOpener) loveOpener.addEventListener('click', () => { fillLoveInfo(); fillLoveLevels(); });
 
 const rosterOpener = document.querySelector('[data-open="blob-list"]');
 if (rosterOpener) rosterOpener.addEventListener('click', fillRoster);
@@ -300,9 +363,61 @@ if (treeOpener && window.FamilyTree) {
   treeOpener.addEventListener('click', () => window.FamilyTree.open({ onPick: (id) => window.BlobCard.open(id, data.cards) }));
 }
 
-// The deity chip opens the Deity powers pop-up.
-const deityOpener = document.querySelector('[data-deity-chip]');
-if (deityOpener && window.Deity) deityOpener.addEventListener('click', () => window.Deity.open());
+// The deity chip says how to earn and spend points. Achievements and Matchmake have
+// their own buttons, and the Map button opens the expedition map.
+function opens(query, owner, method) {
+  const button = document.querySelector(query);
+  if (button && window[owner]) button.addEventListener('click', () => window[owner][method]());
+}
+opens('[data-deity-chip]', 'Deity', 'open');
+opens('[data-achievements]', 'Deity', 'achievements');
+opens('[data-matchmake]', 'Deity', 'matchmake');
+opens('[data-map]', 'ExpeditionMap', 'open');
+
+// The pills on the Map button: how many blobs wait, explore and walk home.
+function showMapPills() {
+  const box = document.querySelector('[data-map-pills]');
+  const button = document.querySelector('[data-map]');
+  if (!box || !window.ExpeditionMap) return;
+  const found = window.ExpeditionMap.counts(data.cards);
+  const pills = [['waiting', 'Waiting'], ['exploring', 'Exploring'], ['coming_home', 'Coming home']]
+    .filter(([key]) => found[key] > 0);
+  box.replaceChildren();
+  pills.forEach(([key, label]) => {
+    const pill = document.createElement('span');
+    pill.className = 'map-pill ' + key;
+    pill.textContent = label + ': ' + found[key];
+    box.appendChild(pill);
+  });
+  const said = pills.map(([key, label]) => label.toLowerCase() + ' ' + found[key]).join(', ');
+  if (button) button.setAttribute('aria-label', said ? 'Map. ' + said : 'Map');
+}
+showMapPills();
+
+// A blob that died on its trip is told once, on a card of its own, before the page
+// reloads without it. Its name is set as text.
+function showLost(lost) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'popup lost-card';
+  const title = document.createElement('h2');
+  title.textContent = lost.map((card) => card.name || 'A blob').join(' and ') + ' did not come back';
+  const where = document.createElement('p');
+  where.className = 'card-line';
+  where.textContent = lost.length === 1
+    ? 'It died on its expedition to the ' + ((lost[0].trip || {}).biome_name || 'wilds') + '.'
+    : 'They died on their expeditions.';
+  const kept = document.createElement('p');
+  kept.className = 'card-line';
+  kept.textContent = lost.length === 1 ? 'Its place in the Blob Tree is kept.' : 'Their places in the Blob Tree are kept.';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'btn primary';
+  close.textContent = 'Back to the Meadow';
+  close.addEventListener('click', () => dialog.close());
+  dialog.append(title, where, kept, close);
+  document.body.appendChild(dialog);
+  dialog.showModal();
+}
 
 // The News button opens what happened since the player last looked.
 const newsOpener = document.querySelector('[data-news]');
@@ -322,8 +437,10 @@ function showCorners(world) {
   const deity = document.querySelector('[data-deity-chip]');
   if (deity) {
     deity.querySelector('[data-deity-text]').textContent = world.deity_points;
-    deity.setAttribute('aria-label', world.deity_points + ' deity points. Spend them');
+    deity.setAttribute('aria-label', world.deity_points + ' deity points. See how to earn and spend them');
   }
+  const line = document.querySelector('[data-roster-line]');
+  if (line) line.textContent = world.living + ' of ' + world.capacity + ' places in the Meadow are taken. Click a blob to open its card.';
 }
 
 let reloadWanted = false;
@@ -354,6 +471,7 @@ async function refresh() {
   data.love_cap = state.world.love_cap;
   data.refill = state.refill;
   showPool();
+  if (state.shop) { data.shop = state.shop; showShop(); }
   showCorners(state.world);
   if (window.News && state.news_new !== undefined) window.News.showCount(state.news_new);
   // Keep each card object, so a card that is open stays the one being updated.
@@ -363,6 +481,16 @@ async function refresh() {
     Object.assign(card, fresh);
     window.BlobCard.update(card);
   });
+  showMapPills();
+  if (window.ExpeditionMap) window.ExpeditionMap.update();
+  // A blob that was away and is no longer among the living died out there.
+  const lost = Object.entries(data.cards)
+    .filter(([id, card]) => !(id in state.cards) && card.trip && !card.told)
+    .map(([, card]) => card);
+  if (lost.length) {
+    lost.forEach((card) => { card.told = true; });
+    showLost(lost);
+  }
   if (!sameList(Object.keys(state.cards), Object.keys(data.cards)) || !sameList(state.home, data.home)) reloadWhenFree();
 }
 
@@ -372,4 +500,5 @@ document.addEventListener('visibilitychange', refresh);
 document.addEventListener('close', () => { if (reloadWanted) reloadWhenFree(); }, true);
 
 window.stageOptions = { onTap: giveLove, onMenu: openCard };
+window.Meadow = { data, refresh, give: (id, element) => giveLove({ id }, element) };
 })();

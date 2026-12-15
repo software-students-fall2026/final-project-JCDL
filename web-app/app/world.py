@@ -48,6 +48,7 @@ LOVE_PER_TAP = 1
 DEFAULT_MOST_LOVE = 50
 DEFAULT_REFILL_PER_HOUR = 1.25
 DEFAULT_SPEED = 1
+DEFAULT_LEVEL_STARTS = {"liked": 4, "cared_for": 20, "loved": 40}
 HIDDEN_STATS = {"luck", "talent", "fertility"}
 FRIEND_TIERS = (
     "strangers",
@@ -83,6 +84,7 @@ def home():
         cards=blob_cards(blobs, most_love(), trips_by_blob(world["_id"])),
         refill=love_refill(world),
         shop=shop(world),
+        love_levels=love_levels(),
         love_per_tap=LOVE_PER_TAP,
         news_new=new_count(g.user, world),
         waiting=False,
@@ -163,6 +165,23 @@ def new_world():
     """Ask the engine for a world, if the player has none and has not asked yet."""
     request_world(g.user["_id"])
     return redirect(url_for("world.home"))
+
+
+def love_levels():
+    """The love at which each level a blob can earn starts, lowest first.
+
+    From the engine's `love.level_starts`. Beloved is not in it: love alone
+    never reaches it (game spec, section 8).
+    """
+    config = get_db().config.find_one({"_id": "config"}, {"love": 1}) or {}
+    starts = {
+        **DEFAULT_LEVEL_STARTS,
+        **((config.get("love") or {}).get("level_starts") or {}),
+    }
+    return [
+        {"level": level, "starts": starts[level]}
+        for level in ("liked", "cared_for", "loved")
+    ]
 
 
 def most_love():

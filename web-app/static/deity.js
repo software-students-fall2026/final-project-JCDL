@@ -1,47 +1,39 @@
-/* The Deity powers pop-up, opened from the deity points chip in the Meadow's top right.
-   It follows the deity screen in the design canvas: the points on top, then one row for
-   each of the five purchases in the game spec (section 11) with its price, and a button
-   at the bottom for how to earn more.
+/* Deity points on the Meadow, as the redesign canvas has them. There is no shop: each
+   purchase is offered where it is used. This file holds the pop-ups that belong to
+   deity points themselves:
+
+     - Deity points: how many, how to earn them, and where each one is spent.
+     - Achievements: every achievement as a tree of tracks, with what each one pays.
+     - Matchmake: pick two blobs that can have children right now.
+     - Make Beloved: asks once more before the points are spent, because it is for life.
 
    Every purchase is a real action (POST /deity/<purchase>). The engine is the only judge
-   of the rules, deity points included, so no button is greyed out for want of points.
-   The page follows the action through GET /actions/<id>, as giving love does, and shows
-   the engine's answer under the row:
-     - "That can't be done yet." is the engine's answer to an action type it has no
-       handler for. It shows as "Coming soon", so the pop-up works by itself once the
-       engine learns the purchase.
-     - any other refusal shows the engine's own words.
-     - done reloads the points and prices.
+   of the rules, deity points included, so a button is never greyed out for want of
+   points: the engine's own words show under it.
 
-   Use it from a page as window.Deity:
-     Deity.open()                       fetches GET /deity and shows the pop-up
-     Deity.makeBeloved(blobId, onWord)  asks for make_beloved; onWord(text, kind) gets
-                                        each step's words, for the blob card to show
+   Use it from a page as window.Deity, after actions.js and blob.js:
+     Deity.open()                       the Deity points pop-up
+     Deity.achievements()               the Achievements pop-up
+     Deity.matchmake()                  the Matchmake pop-up
+     Deity.makeBeloved(id, name, price) the confirm pop-up for one Loved blob
+     Deity.buy(purchase, payload, onWord)  asks for one purchase and returns the answer
+     Deity.points(count)                "1 deity point", "6 deity points"
 
    Every name is set with textContent, never as HTML, because players name their blobs. */
 (function () {
 'use strict';
 
-const NOT_READY = "That can't be done yet."; // engine/actions.py, NOT_AVAILABLE
-const POLL_MS = 1000;
-const GIVE_UP_AFTER = 30; // polls; the engine wakes every few seconds
+const { el, run } = window.Actions;
 const CLOSE_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg>';
 const STAR = '<svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M16 2c1.5 7 5 10.5 14 14-9 3.5-12.5 7-14 14-1.5-7-5-10.5-14-14 9-3.5 12.5-7 14-14z" fill="#b38cf5" stroke="#3b2a4f" stroke-width="2.5" stroke-linejoin="round"/></svg>';
-
-let dialog = null;
-let pointsText = null;
-let body = null;
-let state = null;      // the last answer from GET /deity
-let view = 'shop';     // shop, earn or match
-let picked = [];       // blob ids picked for Matchmake
-const said = {};       // the last words under each purchase, kept when the list redraws
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+// Where each purchase is made, for the Deity points pop-up.
+const WHERE = {
+  open_biome: 'On the Map, on the locked biome',
+  raise_love_cap: 'In "Your love", behind the love bar',
+  expand_meadow: 'In "Your blobs", behind the blob count',
+  matchmake: 'The Matchmake button on the Meadow',
+  make_beloved: 'On the card of a blob that is Loved',
+};
 
 function button(className, text, onClick) {
   const node = el('button', className, text);
@@ -50,64 +42,47 @@ function button(className, text, onClick) {
   return node;
 }
 
-function points(count) { return count + (count === 1 ? ' point' : ' points'); }
+function points(count) { return count + (count === 1 ? ' deity point' : ' deity points'); }
 
-// What the engine said, in the words the pop-up shows, and how to colour it.
-function answerWords(answer) {
-  if (answer.status === 'done') return ['Done!', 'done'];
-  if (answer.reason === NOT_READY) return ['Coming soon', 'soon'];
-  return [answer.reason || 'That did not work.', 'no'];
+// A cream pop-up with a close button and a title. Returns the dialog and its body.
+function popup(className, titleText) {
+  const dialog = el('dialog', 'popup ' + className);
+  const id = className.split(' ')[0] + '-title';
+  dialog.setAttribute('aria-labelledby', id);
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  const close = button('close', undefined, () => dialog.close());
+  close.setAttribute('aria-label', 'Close');
+  close.innerHTML = CLOSE_ICON;
+  const title = el('h2', '', titleText);
+  title.id = id;
+  const body = el('div', 'deity-scroll');
+  dialog.append(close, title, body);
+  document.body.appendChild(dialog);
+  return { dialog, body, title };
 }
 
-async function follow(actionId) {
-  for (let i = 0; i < GIVE_UP_AFTER; i += 1) {
-    await new Promise((done) => setTimeout(done, POLL_MS));
-    let answer;
-    try {
-      const response = await fetch('/actions/' + actionId, { headers: { Accept: 'application/json' } });
-      if (!response.ok) break;
-      answer = await response.json();
-    } catch (error) {
-      continue; // a dropped request is tried again on the next poll
-    }
-    if (answer.status !== 'pending') return answer;
-  }
-  return null;
-}
-
-// Sends one purchase and reports each step through onWord(text, kind).
-async function send(purchase, payload, onWord) {
-  onWord('Asking the heavens…', 'wait');
-  let actionId;
+async function load() {
   try {
-    const response = await fetch('/deity/' + purchase, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(payload || {}),
-    });
+    const response = await fetch('/deity', { headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error('refused');
-    actionId = (await response.json()).action_id;
+    return await response.json();
   } catch (error) {
-    onWord('Could not reach the Meadow. Try again.', 'no');
-    return;
+    return null;
   }
-  const answer = await follow(actionId);
-  if (!answer) {
-    onWord('No answer yet. It will happen when the world wakes.', 'wait');
-    return;
-  }
-  const [text, kind] = answerWords(answer);
-  onWord(text, kind);
-  if (answer.status === 'done') load();
 }
 
 function showPoints(count) {
-  if (pointsText) pointsText.textContent = count;
   const chip = document.querySelector('[data-deity-chip]');
-  if (chip) {
-    chip.querySelector('[data-deity-text]').textContent = count;
-    chip.setAttribute('aria-label', count + ' deity points. Spend them');
-  }
+  if (!chip) return;
+  chip.querySelector('[data-deity-text]').textContent = count;
+  chip.setAttribute('aria-label', count + ' deity points. See how to earn and spend them');
+}
+
+// Asks for one purchase. The Meadow's numbers are read again once it is done.
+async function buy(purchase, payload, onWord) {
+  const answer = await run('/deity/' + purchase, payload, onWord);
+  if (answer && answer.status === 'done' && window.Meadow) window.Meadow.refresh();
+  return answer;
 }
 
 function wordLine() {
@@ -115,145 +90,189 @@ function wordLine() {
   line.setAttribute('role', 'status');
   return line;
 }
-function say(line, key) {
-  return (text, kind) => {
-    said[key] = [text, kind];
-    if (!line.isConnected) return draw(); // the list was redrawn meanwhile
-    line.textContent = text;
-    line.dataset.kind = kind;
-  };
-}
-function lineFor(key) {
-  const line = wordLine();
-  if (said[key]) { line.textContent = said[key][0]; line.dataset.kind = said[key][1]; }
-  return line;
+function sayOn(line) {
+  return (text, kind) => { line.textContent = text; line.dataset.kind = kind; };
 }
 
-function purchaseRow(item) {
-  const row = el('li', 'deity-row');
-  const words = el('div', 'deity-words');
-  words.append(el('strong', '', item.title), el('span', '', item.blurb));
-  const line = lineFor(item.key);
-  words.appendChild(line);
-  let action;
-  if (item.state === 'owned') {
-    action = el('span', 'deity-price owned', 'Open');
-  } else if (item.state === 'on_blob') {
-    action = el('span', 'deity-price owned', 'On a blob');
-    action.title = 'Open a Loved blob\'s card to make it Beloved, for ' + points(item.price);
-  } else if (item.key === 'matchmake') {
-    action = button('deity-price', points(item.price), () => { picked = []; view = 'match'; draw(); });
-  } else {
-    const payload = item.biome ? { biome: item.biome } : {};
-    action = button('deity-price', points(item.price), () => send(item.key, payload, say(line, item.key)));
-  }
-  row.append(words, action);
-  return row;
-}
+// The Deity points pop-up.
 
-function shop() {
+let pointsPopup = null;
+
+function pointsBody(state) {
+  const count = el('p', 'deity-count');
+  count.innerHTML = STAR;
+  count.appendChild(el('strong', '', String(state.points)));
+  count.appendChild(el('span', '', state.points === 1 ? 'deity point' : 'deity points'));
+
+  const earn = el('div', 'deity-box');
+  earn.append(
+    el('h3', '', 'How to earn them'),
+    el('p', 'card-line', 'Your world earns deity points through achievements: new generations, checkpoints cleared, new ranks and stats, and a few firsts.'),
+    button('btn deity-earn', 'See the achievements', () => { pointsPopup.dialog.close(); achievements(); }),
+  );
+
+  const spend = el('div', 'deity-box');
+  spend.appendChild(el('h3', '', 'Where to spend them'));
   const list = el('ul', 'deity-list');
-  state.purchases.forEach((item) => list.appendChild(purchaseRow(item)));
-  const foot = el('div', 'deity-foot');
-  foot.appendChild(button('btn deity-earn', 'How to earn deity points', () => { view = 'earn'; draw(); }));
-  return [list, foot];
-}
-
-function earn() {
-  const list = el('ul', 'deity-list');
-  state.achievements.forEach((item) => {
-    const row = el('li', 'deity-row' + (item.earned ? ' earned' : ''));
+  state.purchases.forEach((item) => {
+    const row = el('li', 'deity-row');
     const words = el('div', 'deity-words');
-    words.append(el('strong', '', item.title), el('span', '', item.how));
-    if (item.earned) words.appendChild(el('span', 'deity-earned', item.earned > 1 ? 'Earned ' + item.earned + ' times' : 'Earned'));
-    row.append(words, el('span', 'deity-pay', item.points == null ? '?' : '+' + item.points));
+    words.append(el('strong', '', item.title), el('span', '', WHERE[item.key] || ''));
+    const price = el('span', 'deity-pay', item.state === 'owned' ? 'Open' : String(item.price));
+    row.append(words, price);
     list.appendChild(row);
   });
-  const intro = el('p', 'card-line', 'Your world earns deity points through achievements.');
-  const back = button('btn deity-earn', '← Back to deity powers', () => { view = 'shop'; draw(); });
-  return [intro, list, el('div', 'deity-foot'), back];
+  spend.appendChild(list);
+
+  const money = el('div', 'deity-box later');
+  money.append(el('h3', '', 'Buy more with money'), el('p', 'card-line', 'Coming later.'));
+  return [count, earn, spend, money];
 }
 
-function match() {
-  const item = state.purchases.find((one) => one.key === 'matchmake');
-  const intro = el('p', 'card-line', 'Pick two adults at home to have children. The rest between breedings does not apply.');
-  const list = el('ul', 'deity-pick');
-  const line = lineFor('matchmake');
-  const go = button('btn primary', 'Matchmake for ' + points(item.price), () => {
-    send('matchmake', { blob_a: picked[0], blob_b: picked[1] }, say(line, 'matchmake'));
+async function open() {
+  if (!pointsPopup) pointsPopup = popup('deity', 'Deity points');
+  pointsPopup.body.replaceChildren(el('p', 'card-line', 'Counting your deity points…'));
+  if (!pointsPopup.dialog.open) pointsPopup.dialog.showModal();
+  const state = await load();
+  if (!state) {
+    pointsPopup.body.replaceChildren(el('p', 'card-line', 'Your deity points could not load. Close this and try again.'));
+    return;
+  }
+  showPoints(state.points);
+  pointsPopup.body.replaceChildren(...pointsBody(state));
+}
+
+// The Achievements pop-up: one row of nodes for each track.
+
+let treePopup = null;
+
+function track(one) {
+  const box = el('section', 'ach-track');
+  const done = one.nodes.filter((node) => node.earned).length;
+  const head = el('div', 'ach-head');
+  head.append(el('h3', '', one.title), el('span', 'ach-count', done + ' of ' + one.nodes.length));
+  const row = el('ol', 'ach-nodes');
+  one.nodes.forEach((node) => {
+    const item = el('li', 'ach-node' + (node.earned ? ' earned' : ''));
+    const mark = el('span', 'ach-mark', node.earned ? '✓' : '');
+    mark.setAttribute('aria-hidden', 'true');
+    const pay = el('span', 'ach-pay', node.pays === null || node.pays === undefined ? '?' : '+' + node.pays);
+    item.append(mark, el('span', 'ach-label', node.label), pay);
+    item.setAttribute('aria-label', node.label + ', ' + (node.earned ? 'earned' : 'not earned yet')
+      + (node.pays === null || node.pays === undefined ? '' : ', pays ' + points(node.pays)));
+    row.appendChild(item);
   });
-  go.disabled = picked.length !== 2;
+  box.append(head, row);
+  return box;
+}
+
+async function achievements() {
+  if (!treePopup) treePopup = popup('achievements', 'Achievements');
+  treePopup.body.replaceChildren(el('p', 'card-line', 'Gathering your achievements…'));
+  if (!treePopup.dialog.open) treePopup.dialog.showModal();
+  const state = await load();
+  if (!state) {
+    treePopup.body.replaceChildren(el('p', 'card-line', 'Your achievements could not load. Close this and try again.'));
+    return;
+  }
+  showPoints(state.points);
+  const intro = el('p', 'card-line', 'Each one pays deity points the first time your world earns it. The harder it is, the more it pays.');
+  treePopup.body.replaceChildren(intro, ...state.tree.map(track));
+}
+
+// The Matchmake pop-up.
+
+let matchPopup = null;
+let picked = [];
+let matchState = null;
+let matchSaid = null;
+
+function drawMatch() {
+  const state = matchState;
+  const item = state.purchases.find((one) => one.key === 'matchmake');
+  const intro = el('p', 'card-line', 'Pick two blobs that can have children right now. Only adults at home with breedings left are shown. The rest between breedings does not apply.');
+  const list = el('ul', 'deity-pick');
   state.adults.forEach((blob) => {
     const chosen = picked.includes(blob.id);
     const pick = button('deity-blob' + (chosen ? ' chosen' : ''), undefined, () => {
       picked = chosen ? picked.filter((id) => id !== blob.id) : picked.concat(blob.id).slice(-2);
-      draw();
+      drawMatch();
     });
     pick.setAttribute('aria-pressed', String(chosen));
     const picture = el('span', 'deity-blob-picture');
     picture.innerHTML = window.BlobGod.svg(blob.genes, 95); // drawn from numbers only
-    pick.append(picture, el('span', '', blob.name || 'A blob'));
+    const left = el('span', 'deity-blob-left', blob.left === 1 ? '1 breeding left' : blob.left + ' breedings left');
+    pick.append(picture, el('span', '', blob.name || 'A blob'), left);
     const li = el('li');
     li.appendChild(pick);
     list.appendChild(li);
   });
-  if (!state.adults.length) list.appendChild(el('li', 'card-line', 'No adults are at home right now.'));
-  const back = button('btn deity-earn', '← Back to deity powers', () => { view = 'shop'; draw(); });
-  return [intro, list, line, go, back];
+  const parts = [intro];
+  if (state.adults.length < 2) {
+    parts.push(el('p', 'card-line', state.adults.length
+      ? 'Only one blob can have children right now. Matchmake needs two.'
+      : 'No blob can have children right now.'));
+  }
+  const line = wordLine();
+  if (matchSaid) sayOn(line)(...matchSaid);
+  const go = button('btn primary', 'Matchmake · ' + points(item.price), async () => {
+    go.disabled = true;
+    const answer = await buy('matchmake', { blob_a: picked[0], blob_b: picked[1] }, (text, kind) => {
+      matchSaid = [text, kind];
+      if (line.isConnected) sayOn(line)(text, kind);
+    });
+    if (answer && answer.status === 'done') {
+      picked = [];
+      matchState = (await load()) || matchState;
+    }
+    drawMatch();
+  });
+  go.disabled = picked.length !== 2;
+  parts.push(list, go, line);
+  matchPopup.body.replaceChildren(...parts);
 }
 
-function draw() {
-  if (!state) return;
-  showPoints(state.points);
-  const parts = view === 'earn' ? earn() : view === 'match' ? match() : shop();
-  body.replaceChildren(...parts);
-}
-
-function build() {
-  dialog = el('dialog', 'popup deity');
-  dialog.setAttribute('aria-labelledby', 'deity-title');
-  dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
-  const close = button('close', undefined, () => dialog.close());
-  close.setAttribute('aria-label', 'Close');
-  close.innerHTML = CLOSE_ICON;
-  const head = el('div', 'deity-head');
-  const title = el('h2', '', 'Deity powers');
-  title.id = 'deity-title';
-  const chip = el('span', 'deity-points');
-  chip.innerHTML = STAR;
-  pointsText = el('span', '', '');
-  chip.appendChild(pointsText);
-  chip.setAttribute('aria-label', 'Your deity points');
-  head.append(title, chip);
-  body = el('div', 'deity-scroll');
-  dialog.append(close, head, body);
-  document.body.appendChild(dialog);
-}
-
-async function load() {
-  try {
-    const response = await fetch('/deity', { headers: { Accept: 'application/json' } });
-    if (!response.ok) throw new Error('refused');
-    state = await response.json();
-  } catch (error) {
-    if (!state && body) body.replaceChildren(el('p', 'card-line', 'Your deity powers could not load. Close this and try again.'));
+async function matchmake() {
+  if (!matchPopup) matchPopup = popup('deity matchmake', 'Matchmake');
+  picked = [];
+  matchSaid = null;
+  matchPopup.body.replaceChildren(el('p', 'card-line', 'Looking for blobs that can have children…'));
+  if (!matchPopup.dialog.open) matchPopup.dialog.showModal();
+  matchState = await load();
+  if (!matchState) {
+    matchPopup.body.replaceChildren(el('p', 'card-line', 'Matchmake could not load. Close this and try again.'));
     return;
   }
-  draw();
+  showPoints(matchState.points);
+  drawMatch();
 }
 
-async function open() {
-  if (!dialog) build();
-  view = 'shop';
-  state = null;
-  body.replaceChildren(el('p', 'card-line', 'Counting your deity points…'));
-  if (!dialog.open) dialog.showModal();
-  await load();
+// Making a blob Beloved: one more question first, because it cannot be undone.
+
+let belovedPopup = null;
+
+function makeBeloved(blobId, name, price) {
+  if (!belovedPopup) belovedPopup = popup('deity beloved', 'Make Beloved');
+  const who = name || 'this blob';
+  belovedPopup.title.textContent = 'Make ' + who + ' Beloved?';
+  const line = wordLine();
+  const go = button('btn primary', 'Make Beloved · ' + points(price), async () => {
+    go.disabled = true;
+    const answer = await buy('make_beloved', { blob_id: blobId }, sayOn(line));
+    if (answer && answer.status === 'done') { belovedPopup.dialog.close(); return; }
+    go.disabled = false;
+  });
+  const back = button('btn deity-earn', 'Not now', () => belovedPopup.dialog.close());
+  const row = el('div', 'button-row');
+  row.append(go, back);
+  belovedPopup.body.replaceChildren(
+    el('p', 'card-line', who + ' stays Beloved for the rest of its life. A Beloved blob stops ageing while it is at home. It still ages on an expedition, and it can still die there.'),
+    el('p', 'card-line', 'This cannot be undone.'),
+    row,
+    line,
+  );
+  if (!belovedPopup.dialog.open) belovedPopup.dialog.showModal();
 }
 
-function makeBeloved(blobId, onWord) {
-  return send('make_beloved', { blob_id: blobId }, onWord);
-}
-
-window.Deity = { open, makeBeloved };
+window.Deity = { open, achievements, matchmake, makeBeloved, buy, points, showPoints };
 })();

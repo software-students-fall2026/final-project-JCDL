@@ -367,5 +367,5 @@ def test_deity_chip_opens_the_pop_up(client, db, signup):
     own_world(db, signup, deity_points=3)
     page = client.get("/").data
     assert b"data-deity-chip" in page
-    assert b"3 deity points. Spend them" in page
+    assert b"3 deity points. See how to earn and spend them" in page
     assert b"deity.js" in page
