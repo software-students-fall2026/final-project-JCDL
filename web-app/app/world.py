@@ -11,6 +11,8 @@ from app.db import (
     get_db,
     now,
     pending_create_world,
+    pending_restart,
+    request_action,
     request_love,
     request_world,
 )
@@ -64,9 +66,10 @@ FRIEND_TIERS = (
 def home():
     """Show the player's active world, or where its creation is up to."""
     user_id = g.user["_id"]
-    world = active_world(user_id)
+    restarting = pending_restart(user_id) is not None
+    world = None if restarting else active_world(user_id)
     if world is None:
-        waiting = pending_create_world(user_id) is not None
+        waiting = restarting or pending_create_world(user_id) is not None
         return render_template("home.html", world=None, waiting=waiting)
 
     db = get_db()
@@ -81,7 +84,7 @@ def home():
         world=meadow_hud(world, blobs),
         blobs=blobs,
         stage_blobs=stage_blobs(blobs),
-        cards=blob_cards(blobs, most_love(), trips_by_blob(world["_id"])),
+        cards=blob_cards(blobs, most_love(), trips_by_blob(world["_id"]), loved_at()),
         refill=love_refill(world),
         speed=speed_menu(world),
         shop=shop(world),
@@ -151,7 +154,9 @@ def meadow_state():
     return jsonify(
         {
             "world": meadow_hud(world, blobs),
-            "cards": blob_cards(blobs, most_love(), trips_by_blob(world["_id"])),
+            "cards": blob_cards(
+                blobs, most_love(), trips_by_blob(world["_id"]), loved_at()
+            ),
             "home": [blob["id"] for blob in stage_blobs(blobs)],
             "refill": love_refill(world),
             "shop": shop(world),
@@ -165,6 +170,20 @@ def meadow_state():
 def new_world():
     """Ask the engine for a world, if the player has none and has not asked yet."""
     request_world(g.user["_id"])
+    return redirect(url_for("world.home"))
+
+
+@bp.route("/world/restart", methods=("POST",))
+@login_required
+def restart_world():
+    """Ask the engine to start the player over with the numbers in the code.
+
+    For demos and for a local database made with older numbers. The page
+    waits for the new world the way it waits for a first one.
+    """
+    user_id = g.user["_id"]
+    if pending_restart(user_id) is None:
+        request_action(user_id, None, "restart_world", {})
     return redirect(url_for("world.home"))
 
 
@@ -191,8 +210,17 @@ def most_love():
     return (config.get("love") or {}).get("most_per_blob") or DEFAULT_MOST_LOVE
 
 
-def blob_cards(blobs, love_max, trips=None):
+def loved_at():
+    """The love at which a blob is Loved, where its love bar is full."""
+    return love_levels()[-1]["starts"]
+
+
+def blob_cards(blobs, love_max, trips=None, love_full=None):
     """What each blob's stats card shows, keyed by the blob's id.
+
+    `love_full` is the love that fills a card's love bar: where Loved starts,
+    so the bar is full exactly when the blob can be made Beloved. A blob can
+    hold more, up to `love_max`, which keeps it Loved while love fades.
 
     Only fields the player may see: never `hidden`, and hidden stat keys are
     taken out of `mutations` (data contract section 5). `trips` is each away
@@ -219,6 +247,7 @@ def blob_cards(blobs, love_max, trips=None):
             "fatigue": blob.get("fatigue"),
             "love": blob.get("love") or 0,
             "love_max": love_max,
+            "love_full": love_full or love_max,
             "love_level": blob.get("love_level") or "stranger",
             "location": blob.get("location"),
             "trip": trips.get(str(blob["_id"])),

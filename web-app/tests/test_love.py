@@ -155,6 +155,18 @@ def test_card_uses_the_engines_love_limit(client, db, signup):
     assert card["love_max"] == 60
 
 
+def test_love_bar_is_full_where_loved_starts(client, db, signup):
+    """The card's love bar fills at Loved, which is when Beloved is offered."""
+    _, blob = own_world(db, signup)
+    card = meadow_data(client.get("/").data)["cards"][str(blob["_id"])]
+    assert card["love_full"] == 40  # the engine's default start of Loved
+    db.config.insert_one(
+        {"_id": "config", "love": {"most_per_blob": 60, "level_starts": {"loved": 45}}}
+    )
+    card = meadow_data(client.get("/").data)["cards"][str(blob["_id"])]
+    assert card["love_full"] == 45 and card["love_max"] == 60
+
+
 def test_cards_hide_secret_stats_and_name_parents():
     """Cards hide secret stats and name parents."""
     mum, dad = ObjectId(), ObjectId()

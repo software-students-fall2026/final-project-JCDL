@@ -23,7 +23,7 @@ from engine.clock import world_config
 LOG = logging.getLogger(__name__)
 
 # Action types that name no world.
-NO_WORLD = ("create_world", "delete_account")
+NO_WORLD = ("create_world", "delete_account", "restart_world")
 
 # Payload keys that name a blob in the action's world.
 BLOB_KEYS = ("blob_id", "blob_a", "blob_b")
