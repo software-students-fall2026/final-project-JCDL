@@ -6,7 +6,7 @@ These files are reference for whoever builds the UI. Images the running game use
 
 ## Start here
 
-- **Live prototype:** <https://claude.ai/artifact/QTxodtgE1iNEPVpqMXze4Q>. Click around it first. The screenshots below are taken from it.
+- **Live prototype:** <https://claude.ai/artifact/Q29GcNsjLHjWqotoQPuJX5>. Click around it first. The screenshots below are taken from it.
 - [`art-direction.jpg`](art-direction.jpg): the whole look on one board. The Meadow, what to do and avoid, colours, blobs, biome maps and UI pieces.
 - [`page-flow.png`](page-flow.png): which button opens which pop-up.
 

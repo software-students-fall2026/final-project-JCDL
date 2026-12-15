@@ -30,7 +30,7 @@ Room opens up again when a blob dies or the Meadow is expanded.
 
 **Game speed.** The player can change how fast their own world runs, with a speed button in the Meadow. The choices, such as 1x, 4x, 60x and 300x, are set in the config, and each world keeps its own. The speed changes game time only: love refilling, trips, ageing, breeding, healing, friendships and the world clock. It never changes how the blobs move on screen: they wander the Meadow at the same pace at every speed. A change of speed keeps the game time still to wait: a blob halfway through a stretch of its trip is still halfway through it, and finishes the rest at the new speed. This is also how a demo runs fast, so there is no separate demo setting.
 
-**The news.** When the player comes back, the game shows what happened since their last visit: births, deaths, friendships that reach a new tier or end (section 6), blobs that left or came home, new ranks and evolved stats, and achievements.
+**The news.** When the player comes back, the game shows what happened since their last visit: births, deaths, friendships that reach a new tier or end (section 6), blobs that left or came home, new ranks and evolved stats, and achievements. The news is sorted into five groups: expeditions, births and deaths, friendships, ranks and stats, and achievements. Each trip shows as one line, its latest news. Every death is under births and deaths, however the blob died, and a trip that ended in death has no line under expeditions.
 
 **The end of a world.** When every blob in a world is dead, the world ends and the player starts a new one from scratch.
 
@@ -45,7 +45,7 @@ Every blob has:
 - **States** (section 5): how it is right now.
 - **Friendships** (section 6): how close it is to each other blob.
 
-A blob's bio shows all of these except its hidden stats. It also marks any stat or look gene that came from a big mutation. The family tree page shows every blob ever born in or brought into the world, with dead blobs faded and the founders at the root.
+A blob's bio shows all of these except its hidden stats. It also marks any stat or look gene that came from a big mutation. For each stat the player can open a graph of how it has changed: one point for each expedition the blob has come home from. The family tree page shows every blob ever born in or brought into the world, with dead blobs faded and the founders at the root.
 
 ## 4. Stats
 
@@ -231,7 +231,7 @@ More may be added. Ideas for them are collected in [ideas/achievements.md](ideas
 
 **The map.** Expeditions are shown on a map of each biome, in a pop-up over the Meadow. The map shows the way from the Meadow to the biome's three checkpoints, and each blob that is out there as a token on its way or at the checkpoint where it waits. There is one map per biome. A biome that is not open yet is shown locked, and the player can open it there with deity points (section 11). Several blobs can be out at once, in the same biome or in different ones. The map is where the player sends a blob, and where they choose for a blob that waits at a checkpoint. A blob that is away can also be found on the map from its own card. The button that opens the map shows how many blobs are waiting at a checkpoint, exploring (travelling towards one) and coming home, leaving out any count that is 0. How a token moves on the map is for show and changes nothing in the rules. How the map looks is described in [ideas/expeditions.md](ideas/expeditions.md).
 
-**Before sending.** When the player is about to send a blob, a pop-up lists each checkpoint's recommended stats next to the blob's own. Each of the blob's stats is coloured by how it compares: **green** when it meets the recommended level, **gold** when it is somewhat below, and **red** when it is well below. The cut-offs between the colours are in the config. If the blob is tired, the pop-up says so. The colours and the warning are advice only: any blob may go.
+**Before sending.** When the player is about to send a blob, a pop-up lists each checkpoint's recommended stats next to the blob's own. Each of the blob's stats is coloured by how it compares: **green** when it meets the recommended level, **gold** when it is somewhat below, and **red** when it is well below. The cut-offs between the colours are in the config. If the blob is tired, the pop-up says so, and it says so if the blob is hurt: low on health, by a share set in the config. The colours and the warnings are advice only: any blob may go.
 
 **Following an expedition.** While a blob is away, the player can see where it is, what it is doing, and its health and energy as they change (section 5). That is where the tension is: the player watches a blob wear down and does not know how the next checkpoint will go.
 
