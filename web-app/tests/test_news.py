@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from bson import ObjectId
 
-from app.news import SHOWN_TYPES, sentence
+from app.news import SHOWN_TYPES, sentence, why
 
 START = datetime(2026, 1, 1, tzinfo=timezone.utc)
 PIP, FERN, MOSS, WILD = ObjectId(), ObjectId(), ObjectId(), ObjectId()
@@ -387,26 +387,44 @@ def test_every_shown_type_is_a_contract_event_type():
     assert set(SHOWN_TYPES) == contract - {"grew_up", "love_level_changed"}
 
 
-def test_a_mishap_reads_as_the_blob_and_a_silly_reason():
-    """ "Pip <reason>.", with a reason from the list, the same every time."""
-    from app.mishaps import REASONS  # pylint: disable=import-outside-toplevel
-
-    died = {**event("died", [PIP], "mishap"), "_id": ObjectId()}
-    text = sentence(died, NAMES)
-    assert text.startswith("Pip ") and text.endswith(".")
-    assert text[len("Pip ") : -1] in REASONS
-    assert sentence(died, NAMES) == text
+def test_a_mishap_says_the_blob_died_and_gives_a_silly_reason_under_it():
+    """ "Pip died.", then the reason as its own sentence, the same every time."""
+    died = {**event("died", [PIP], "mishap"), "_id": ObjectId("0" * 24)}
+    assert sentence(died, NAMES) == "Pip died."
+    assert why(died) == "Dared a frog to a jumping contest and jumped off a cliff."
+    assert why(died) == why(dict(died))
 
 
 def test_a_mishap_of_an_unknown_blob_still_reads():
     """A blob with no name is "A blob" here too."""
     died = {**event("died", [ObjectId()], "mishap"), "_id": ObjectId()}
-    assert sentence(died, NAMES).startswith("A blob ")
+    assert sentence(died, NAMES) == "A blob died."
+    assert why(died)
 
 
-def test_old_age_and_expedition_deaths_read_as_before():
-    """Only a mishap gets a reason."""
+def test_only_a_mishap_gets_a_reason():
+    """Old age and expedition deaths read as before, with nothing under them."""
     assert sentence(event("died", [PIP], "old_age"), NAMES) == "Pip died of old age."
     assert sentence(event("died", [PIP], "expedition"), NAMES) == (
         "Pip died on an expedition."
     )
+    for kind, detail in [("died", "old_age"), ("died", "expedition"), ("born", None)]:
+        assert why(event(kind, [PIP], detail)) is None
+
+
+def test_the_news_sends_the_reason_with_a_mishap_line(client, db, signup):
+    """GET /news gives a mishap death its `why`, and every other line None."""
+    _, world_id = news_world(db, signup)
+    db.events.insert_one(
+        {
+            **event("died", [PIP], "mishap", minutes=5, world_id=world_id),
+            "_id": ObjectId("0" * 24),
+        }
+    )
+    fresh = client.get("/news").get_json()["fresh"]
+    assert fresh[0]["text"] == "Pip died."
+    assert fresh[0]["why"] == (
+        "Dared a frog to a jumping contest and jumped off a cliff."
+    )
+    assert fresh[0]["group"] == "family"
+    assert all(item["why"] is None for item in fresh[1:])

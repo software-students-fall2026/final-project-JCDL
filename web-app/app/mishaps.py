@@ -1,13 +1,16 @@
 """The reasons the news gives when a blob dies in a mishap (game spec, section 7).
 
 The engine stores only the death cause `mishap` (data contract, `events`). The
-reason is for show, so the web app picks it, as it does the activity lines: each
-reason finishes the sentence "Pip ...". The pick comes from the event itself, so
+reason is for show, so the web app picks it, as it does the activity lines. Each
+reason is written to follow a name ("Pip tried to hug a cactus and lost"), and the
+news shows it, capitalised, under "Pip died.". The pick comes from the event itself, so
 the same death always reads the same, on every page and after every restart.
 """
 
 import zlib
 
+# Each reason is the line under "Pip died." in the News, so it need not repeat the
+# death. A mishap can happen at home or away, so no reason names a place.
 REASONS = (
     # Leo's first ten.
     "forgot how to breathe and died",
@@ -22,7 +25,7 @@ REASONS = (
     "tried to fly by flapping its eyelids",
     # The rest.
     "laughed at its own joke for three days straight",
-    "tried to count every blade of grass in the Meadow",
+    "tried to count every blade of grass in the world",
     "lost a game of tag to a falling acorn",
     "wobbled once too many times",
     "tried to bounce higher than the clouds and almost made it",
@@ -110,7 +113,7 @@ REASONS = (
     "tried to wake a hibernating bear for a chat",
     "waved goodbye to a cloud and floated after it",
     "tried a cartwheel on a cliff edge",
-    "listened to the crickets so long it forgot to go home",
+    "listened to the crickets so long it forgot to eat",
 )
 
 

@@ -46,12 +46,26 @@ def test_the_same_event_always_gives_the_same_reason():
 
 
 def test_a_known_id_gives_a_fixed_reason():
-    """The hash never changes between runs, unlike Python's own `hash`."""
-    assert reason_for({"_id": ObjectId("0" * 24)}) == reason_for(
-        {"_id": ObjectId("0" * 24)}
+    """The pick never changes between runs or restarts, as Python's own `hash` would.
+
+    These are pinned values: CRC-32 of the id, modulo the length of the list. If
+    the list is reordered or grows, they change, and old deaths read differently.
+    """
+    assert reason_for({"_id": ObjectId("0" * 24)}) == (
+        "dared a frog to a jumping contest and jumped off a cliff"
     )
-    picks = {reason_for({"_id": ObjectId(f"{n:024x}")}) for n in range(1, 4)}
-    assert picks <= set(REASONS)
+    assert (
+        reason_for({"_id": ObjectId("f" * 24)}) == "laughed so hard it forgot to stop"
+    )
+    assert reason_for({"_id": ObjectId("64b7f0c2a1b2c3d4e5f60718")}) == (
+        "wondered what was inside a volcano and went to look"
+    )
+
+
+def test_no_reason_names_a_place():
+    """A mishap can happen at home or away, so no reason says where the blob was."""
+    for reason in REASONS:
+        assert "Meadow" not in reason and "home" not in reason
 
 
 def test_many_deaths_use_many_reasons():

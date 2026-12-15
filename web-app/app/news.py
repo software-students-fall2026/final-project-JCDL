@@ -110,8 +110,6 @@ def sentence(event, names):
     second = who[1] if len(who) > 1 else SOMEONE
     detail = event.get("detail")
     kind = event.get("type")
-    if kind == "died" and detail == MISHAP:
-        return f"{first} {reason_for(event)}."
     if kind in TWO_BLOBS:
         return TWO_BLOBS[kind](first, second, detail)
     if kind in ONE_BLOB:
@@ -258,13 +256,26 @@ def new_count(user, world):
     return len(fresh_events(user, world))
 
 
+def why(event):
+    """The line under a mishap death that says what happened, or None.
+
+    The sentence itself stays "Pip died.", so the death is always plain. The silly
+    reason goes underneath as its own sentence: "Tried to hug a cactus and lost."
+    """
+    if event.get("type") != "died" or event.get("detail") != MISHAP:
+        return None
+    reason = reason_for(event)
+    return f"{reason[:1].upper()}{reason[1:]}."
+
+
 def picture(blob):
     """What the pop-up needs to draw a blob: its look, and whether it has died."""
     return {"genes": blob.get("genes") or {}, "gone": blob.get("alive", True) is False}
 
 
 def items(events, world_id):
-    """Each event as the pop-up draws it: its sentence and the blobs it is about.
+    """Each event as the pop-up draws it: its sentence, the reason for a mishap
+    death (`why`, otherwise None) and the blobs it is about.
 
     A friendship draws both blobs. Every other event draws the first blob it names,
     such as the child of a birth, and an achievement draws none.
@@ -289,6 +300,7 @@ def items(events, world_id):
         answer.append(
             {
                 "text": sentence(event, names),
+                "why": why(event),
                 "group": GROUP_OF.get(event.get("type"), "family"),
                 "at": as_utc(event["at"]).isoformat(),
                 "blobs": [

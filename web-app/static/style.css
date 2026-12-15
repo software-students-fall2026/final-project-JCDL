@@ -348,6 +348,7 @@ button.tree-blob:hover { background: #fffbf2; }
 .news-picture.pair .news-blob + .news-blob { margin-left: -40%; }
 .news-picture.star { font-size: 28px; color: #b38cf5; }
 .news-when { display: block; font-size: 13px; color: var(--muted-ink); }
+.news-why { display: block; font-size: 15px; font-style: italic; }
 .news-earlier { margin: 14px 0 0; font: italic 500 14px var(--round); color: var(--muted-ink); }
 
 /* The Deity powers pop-up from the deity chip: one row per purchase with its price,
