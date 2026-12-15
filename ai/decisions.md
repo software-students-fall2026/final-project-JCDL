@@ -757,3 +757,39 @@ This replaces three parts of the #45 entry above ("Making friends at home"): the
 **Why this one.** Love now takes days of visits: a blob reaches Loved in about 2.5 days at four visits a day, 4.5 at two and 10 at one. A bigger love pool is the way to go faster later. An engaged player earns about 3 points on day 1 and opens the Desert on day 2 or 3. Short trips make the first expedition quick, like a tutorial. Healing between trips is unchanged, so it sets the pace: faster healing let careless players lose every blob on the first day.
 
 **Known limits.** A config already stored in a database keeps its old values until it is replaced. The web app keeps its own copies of the tap size and the fallback numbers, which must change with these. Notes for pairing at home, such as a quick first pairing so a new player sees a birth, are a comment on #46 for whoever builds it.
+
+## 2026-12-14: Pairing at home: what #46 builds and leaves out (Leo)
+
+**Decided.**
+- **The rate is per pair.** On every step each pair of blobs that are able to breed gets one roll. The chance is `config.breeding.pair_chance_per_hour` for one game hour, and a shorter or longer step gets its share, as a meeting does in `engine/friends.py`.
+- **Friendship and love multiply it.** The chance is multiplied by `friends.tier_pairing` for the pair's tier and by the average of what `love.level_effects` gives the two blobs for `pairing`. The result is held between 0 and 1.
+- **A pairing with no children changes nothing.** When `count_children` gives 0, neither blob's `times_bred` or `last_bred_at` changes and there is no news. The two can pair again at once.
+- **A blob has children at most once in a step.** The pairs are shuffled with the step's generator before they roll, so a blob that wins with two others does not always breed with the oldest. A blob whose pairing gave no children can still pair in the same step.
+- **The step runs at order 40,** after ageing, recovery, love, trips and friends. It writes the parents first, then the children, then `worlds.generation`, and the news last.
+- **A child** is born at home at age 0, at full health for its age, with an automatic name, no fatigue, no love, no friends and an empty `checkpoint_visits`. Its stats and number genes are kept to two decimals, like a founder's. Its grandparents, as `inherit` takes them, are its parents' own parents, living or dead. The parent with the lower id comes first in `parents` and in the `born` event.
+- **`pair_chance_per_hour` stays 0.1** and `engine/config.py` is unchanged.
+- **Left out:** the achievements for a new generation, the first big mutation and a full Meadow (#157), Matchmake (#156), and a quick first pairing as a tutorial.
+
+**Problem.** The breeding rules of #28 had no caller, so every world ended when its founders died. Issue #46 left open how often pairing is tried. The spec says friendship and love make a pair likelier but not how the two combine, or what happens when one blob wins with two others in one step. Julian's comment on #46 adds three notes from his simulations: with `child_chance` 0.5 and `max_children` 3, one pairing in eight has no children, which a player is likely to read as a bug; a first pairing soon after the first love would show a new player a birth; and a rate of about 0.03 fills the Meadow over a week where 0.1 fills it in two days.
+
+**Options.**
+- One pairing attempt for the whole world on each step, with the pair picked by weight. Rejected: per pair has the same shape as meetings in `engine/friends.py`, and the tier and love multipliers apply to it directly.
+- The product of the two love multipliers, or the higher of the two. Rejected: with the product, two Loved best friends reach 0.56 a game hour at the default rate. With the higher one, loving the second blob adds nothing.
+- An empty pairing counts as a breeding: both blobs use one of their three breedings and start the rest, with no news. This was the agent's proposal, as the literal reading of "one pairing can produce no child" in spec section 9. Rejected by Leo: the data contract defines `times_bred` as how many times a blob has had children, so a pairing without children is not one of them, and that reading needs no spec change.
+- Guarantee at least one child for every pairing, as Julian's note suggests. Not taken: it contradicts the spec line above and would need a spec change first. The rule above gives the player the same thing, no pairing that visibly fails.
+- Change the default rate to 0.03 here. Not taken: the rate is tuning, and a database with a stored config keeps its old value anyway.
+- Take pairs in id order. Rejected: on a long catch-up step, where several pairs win at once, the oldest blobs would always breed first.
+- Children first, then the parents. Rejected: a crash between the two would leave the parents free to have the same litter again. Parents first can lose a litter, which is the rule `give_love` follows: the player may lose something, and never gets it twice.
+- Store what `inherit` returns as it is. Rejected: an adult's `stats_now` is its full-grown stats, so the player would see a long tail of digits.
+
+**Why this one.** The step only decides who pairs and stores the result. Every limit and every inherited value still comes from the functions of #28, which are unchanged. The state is written before the news, the crash-safety rule `engine/clock.py` states.
+
+**Tuning.** The real loop was run for seven game days in 10-minute steps on 30 seeded worlds, with nobody giving love or sending blobs away. At 0.1 the first birth comes after a median of 1.3 game hours, the Meadow is full (8) after one day in 25 of 30 worlds and after two days in all of them. At 0.03 the first birth comes after a median of 4.3 hours, the Meadow is full after one day in 12 of 30 worlds and after two days in 29. So the rate changes the first day and little after it: once the Meadow is full, room opens only when a blob dies.
+
+**Known limits.**
+- Because an empty pairing costs nothing, a pair that rolled no children simply tries again, so the real rate of pairings with children is the rate times the chance of at least one child (7 in 8 at the defaults).
+- If the engine stops after a litter is stored and before the world is written, `worlds.generation` is one litter behind until the next child of that generation or a higher one is born. Whatever reads it for the new generation achievement (#157) should know that.
+- Relatives may pair, parent with child and brother with sister. Spec section 13 leaves that unsettled.
+- The speed is `config.time.speed`, as `can_breed` reads it. A per-world speed (#64) changes that later.
+- The per-pair rate, the average of the love multipliers, one pairing per blob per step, the shuffle, the rounding, the parent order and the write order are not in the spec, the data contract or the text of #46. They are listed as assumptions in the pull request for #46.
+- The data contract lists `blobs.checkpoint_visits` as always present. A child gets an empty one. `make_founder` in `engine/create_world.py` does not write it, and that is not changed here.
