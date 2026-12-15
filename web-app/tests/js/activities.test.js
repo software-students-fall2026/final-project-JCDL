@@ -31,6 +31,12 @@ test('a blob being dragged has no activity, so it gets no turn and no bubble', (
   assert.strictEqual(activityOf(['blob', 'dragging', 'walking', 'resting']), null);
 });
 
+test('a blob popping onto or fading off the stage has no activity, so its animation shows', () => {
+  assert.strictEqual(activityOf(['blob', 'arriving']), null);
+  assert.strictEqual(activityOf(['blob', 'leaving']), null);
+  assert.strictEqual(activityOf(['blob', 'leaving', 'playing']), null);
+});
+
 test('a turn gives a rest, a game, or nothing', () => {
   assert.strictEqual(nextActivity(0), 'resting');
   assert.strictEqual(nextActivity(0.29), 'resting');

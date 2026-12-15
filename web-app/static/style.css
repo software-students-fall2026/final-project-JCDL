@@ -121,6 +121,18 @@ body.fullscreen input:focus-visible, body.fullscreen a:focus-visible, body.fulls
 .impact::before { left: 0; --tilt: 24deg; --fly: -9px; }
 .impact::after { right: 0; --tilt: -24deg; --fly: 9px; }
 body.fullscreen .blob { width: calc(clamp(96px, 13vw, 190px) * var(--depth, 1)); }
+/* A blob that comes onto the Meadow (born, or home from a trip) pops in, and one that
+   leaves fades out, without the page reloading. The lengths match blob.js's ARRIVE_MS and LEAVE_MS.
+   The whole blob fades (opacity only, so its name and love puffs keep their own centring),
+   and only its picture grows or shrinks. */
+.blob.arriving { animation: blob-fade-in .45s ease-out both; }
+.blob.arriving > .hopper { animation: blob-grow .45s ease-out both; }
+.blob.leaving { pointer-events: none; animation: blob-fade-out .4s ease-in forwards; }
+.blob.leaving > .hopper { animation: blob-shrink .4s ease-in forwards; }
+@keyframes blob-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes blob-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes blob-grow { 0% { transform: scale(.3); } 70% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes blob-shrink { from { transform: scale(1); } to { transform: scale(.4); } }
 @media (prefers-reduced-motion: reduce) { .blob, .blob * { animation: none !important; transition: none !important; } }
 
 @keyframes idle { 0%, 100% { transform: scale(1.035, .965) skewX(-1.2deg); } 50% { transform: scale(.975, 1.03) skewX(1.2deg); } }

@@ -9,8 +9,9 @@
 
    The engine keeps changing the world while the page is open, so every few seconds
    the page asks /meadow/state for the numbers as they are now and updates the corners
-   and any open card in place. When a blob is born, dies, leaves or comes home, the stage
-   has to be drawn again, so the page reloads once no pop-up is open.
+   and any open card in place. When a blob is born, dies, leaves or comes home, only that
+   blob pops onto the stage or fades off it (syncStage), and the page never reloads, so
+   the other blobs keep walking where they are.
 
    Other scripts reach the page's data through window.Meadow:
      Meadow.data            the page's data: cards, shop prices, the love pool's numbers
@@ -44,7 +45,6 @@ let poolAt = Date.now(); // when pool was last read, for the refill estimate
 let inFlight = 0;        // love tapped but not yet done or rejected by the engine
 let shown = pool;
 let unsureSince = 0;     // when a tap's fate was last lost; 0 once a later read settles it
-let reloadWanted = false; // a reload that waits for the open pop-up to close
 const REFRESH_MS = 5000;
 
 function shownPool() {
@@ -395,8 +395,7 @@ function showMapPills() {
 }
 showMapPills();
 
-// A blob that died on its trip is told once, on a card of its own, before the page
-// reloads without it. Its name is set as text.
+// A blob that died on its trip is told once, on a card of its own. Its name is set as text.
 function showLost(lost) {
   const dialog = document.createElement('dialog');
   dialog.className = 'popup lost-card';
@@ -492,8 +491,12 @@ function nameBlob(id) {
     if (!answer || answer.status !== 'done') return;
     card.name = name;
     card.named = true;
+    skipReadsOnTheirWay();
     window.BlobCard.update(card);
-    reloadWanted = true; // the name under the blob in the Meadow is drawn when the page loads
+    // The name under the blob on the stage changes in place, without reloading the page.
+    const stage = document.querySelector('.stage');
+    const onStage = stage && stage.querySelector('.blob[data-blob-id="' + id + '"]:not(.leaving)');
+    if (onStage && window.BlobGod.rename) window.BlobGod.rename(onStage, name);
     dialog.close();
   };
   keep.addEventListener('click', save);
@@ -511,7 +514,8 @@ function nameBlob(id) {
 
 // A child that still has its automatic name is offered a name once, one child at a time.
 function askAboutNewborns() {
-  if (reloadWanted || document.querySelector('dialog[open]')) return;
+  // Not over another pop-up, and not while the player is carrying a blob.
+  if (document.querySelector('dialog[open]') || document.querySelector('.blob.dragging')) return;
   const asked = askedAlready();
   const next = Object.keys(data.cards).find((id) => data.cards[id].life_stage === 'child' && !data.cards[id].named && !asked.includes(id));
   if (next) nameBlob(next);
@@ -542,15 +546,58 @@ function showCorners(world) {
   if (line) line.textContent = world.living + ' of ' + world.capacity + ' places in the Meadow are taken. Click a blob to open its card.';
 }
 
-function reloadWhenFree() {
-  if (document.querySelector('dialog[open]')) { reloadWanted = true; return; }
-  window.location.reload();
+// The note under the stage: the click hint while any blob is home, or that all are away.
+// Both lines come from home.html (data-hint, data-away), so the wording lives in one place.
+function showStageNote(anyHome) {
+  const line = document.querySelector('.meadow-note');
+  if (!line) return;
+  const text = anyHome ? line.dataset.hint : line.dataset.away;
+  if (text) line.textContent = text;
+  line.classList.toggle('hint', anyHome);
 }
+
+// A blob born, dead, gone on a trip or come home changes the stage. Only those blobs
+// come or go, so the rest keep walking where they are. Returns whether anything changed.
+function syncStage(state) {
+  // New blobs (born since the page was drawn) get a card; blobs no longer alive lose theirs.
+  Object.entries(state.cards).forEach(([id, fresh]) => { if (!data.cards[id]) data.cards[id] = fresh; });
+  Object.keys(data.cards).forEach((id) => { if (!(id in state.cards)) delete data.cards[id]; });
+  const home = state.home || [];
+  const before = data.home || [];
+  const stage = document.querySelector('.stage');
+  const changed = !sameList(home, before);
+  if (stage && window.BlobGod && window.BlobGod.add) {
+    before.filter((id) => home.indexOf(id) === -1).forEach((id) => {
+      // A blob already fading out is not the one to remove again.
+      const element = stage.querySelector('.blob[data-blob-id="' + id + '"]:not(.leaving)');
+      if (element) window.BlobGod.remove(element);
+    });
+    home.filter((id) => before.indexOf(id) === -1).forEach((id) => {
+      const card = data.cards[id] || {};
+      window.BlobGod.add(stage, { id, name: card.name, genes: card.genes, life_stage: card.life_stage });
+    });
+  }
+  data.home = home.slice();
+  if (changed) showStageNote(home.length > 0);
+  return changed;
+}
+
+// Reads of /meadow/state can overlap (the timer, a tab coming back, an action done), and
+// their answers can come back out of order. Each read gets a number, and the blobs and
+// cards only follow an answer newer than the last one they followed. Otherwise a late,
+// older answer would bring back a blob that has just died or left.
+let asked = 0;
+let followed = 0;
+// After the player changes something (a name), reads already on their way are older than
+// that change, so the blobs and cards skip them and wait for the next one.
+function skipReadsOnTheirWay() { followed = asked + 1; }
 
 async function refresh() {
   if (document.hidden) return; // no polling from a tab nobody is looking at
   let state;
   const askedAt = Date.now();
+  asked += 1;
+  const number = asked;
   try {
     const response = await fetch('/meadow/state', { headers: { Accept: 'application/json' } });
     if (!response.ok) return;
@@ -570,6 +617,8 @@ async function refresh() {
   data.refill = state.refill;
   showPool();
   if (state.shop) { data.shop = state.shop; showShop(); }
+  if (number < followed) return; // an older answer than the blobs already show
+  followed = number;
   showCorners(state.world);
   if (window.News && state.news_new !== undefined) window.News.showCount(state.news_new);
   // Keep each card object, so a card that is open stays the one being updated.
@@ -579,23 +628,28 @@ async function refresh() {
     Object.assign(card, fresh);
     window.BlobCard.update(card);
   });
-  showMapPills();
-  if (window.ExpeditionMap) window.ExpeditionMap.update();
   // A blob that was away and is no longer among the living died out there.
   const lost = Object.entries(data.cards)
     .filter(([id, card]) => !(id in state.cards) && card.trip && !card.told)
     .map(([, card]) => card);
+  const before = Object.keys(data.cards);
+  const moved = syncStage(state);
+  showMapPills();
+  if (window.ExpeditionMap) window.ExpeditionMap.update();
+  const roster = document.querySelector('[data-roster]');
+  const rosterOpen = roster && roster.closest('dialog') && roster.closest('dialog').open;
+  if (rosterOpen && (moved || !sameList(before, Object.keys(state.cards)))) fillRoster();
   if (lost.length) {
     lost.forEach((card) => { card.told = true; });
     showLost(lost);
   }
-  if (!sameList(Object.keys(state.cards), Object.keys(data.cards)) || !sameList(state.home, data.home)) reloadWhenFree();
+  // A child born since the page was drawn is offered a name as it arrives, once no
+  // other pop-up is open, as one already there was when the page loaded.
+  askAboutNewborns();
 }
 
 setInterval(refresh, REFRESH_MS);
 document.addEventListener('visibilitychange', refresh);
-// A reload that waited for a pop-up happens once the pop-up closes.
-document.addEventListener('close', () => { if (reloadWanted) reloadWhenFree(); }, true);
 
 window.stageOptions = { onTap: giveLove, onMenu: openCard, drag: true };
 window.Meadow = { data, refresh, nameBlob, give: (id, element) => giveLove({ id }, element) };

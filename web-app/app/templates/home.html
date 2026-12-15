@@ -74,11 +74,10 @@
     </button>
   </div>
 
-  {% if not stage_blobs %}
-  <p class="meadow-note">Your blobs are all away from home.</p>
-  {% else %}
-  <p class="meadow-note hint">Click a blob to give it love. Drag it to move it. Right-click it to see its stats.</p>
-  {% endif %}
+  {# meadow.js switches between the two lines when blobs come and go, without a reload. #}
+  {% set away_line = "Your blobs are all away from home." %}
+  {% set hint_line = "Click a blob to give it love. Drag it to move it. Right-click it to see its stats." %}
+  <p class="meadow-note{% if stage_blobs %} hint{% endif %}" data-away="{{ away_line }}" data-hint="{{ hint_line }}">{{ hint_line if stage_blobs else away_line }}</p>
   {% else %}
   {# Signed up, and the engine has not made the founders yet: the Meadow waits for them
      and looks again every few seconds, so they appear without a manual refresh. #}
