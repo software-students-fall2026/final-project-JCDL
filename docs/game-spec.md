@@ -39,13 +39,36 @@ Room opens up again when a blob dies or the Meadow is expanded.
 Every blob has:
 
 - **A name.** Every blob starts with an automatic name. The player can name or rename a blob only while it is a child. Founders arrive as adults, so they keep their automatic names.
-- **A look**, drawn from its look genes: hue, eyes, legs, spikes, shape, element, pattern and sheen. Shape is the outline of the body. Element is an add-on drawn on top of the basic blob. It is purely cosmetic and has no effect on stats, expeditions or anything else in play. Shape and element are words, each one of a fixed set listed in [data-contract.md](data-contract.md). Pattern and sheen are stored and inherited but not drawn yet: the agreed design does not use them, and they are kept so later designs can. Size is not a gene. A blob is born small and grows with age.
+- **A look**, drawn from its look genes: hue, eyes, legs, spikes, shape, element, pattern and sheen. Shape is the outline of the body. Element is an add-on drawn on top of the basic blob. It is purely cosmetic and has no effect on stats, expeditions or anything else in play. Shape and element are words, each one of a fixed set listed in [data-contract.md](data-contract.md). Pattern and sheen are numbers from 0 to 10, each drawn as one of a few bands, listed below. All of a blob's look is purely cosmetic. Size is not a gene. A blob is born small and grows with age.
 - **Parents and a generation number.** Founders have no parents in the world and are generation 0. A child is one generation above its higher parent.
 - **Stats** (section 4): what it is capable of.
 - **States** (section 5): how it is right now.
 - **Friendships** (section 6): how close it is to each other blob.
 
 A blob's bio shows all of these except its hidden stats. It also marks any stat or look gene that came from a big mutation. For each stat the player can open a graph of how it has changed: one point for each expedition the blob has come home from. The family tree page shows every blob ever born in or brought into the world, with dead blobs faded and the founders at the root.
+
+### Pattern and sheen
+
+Pattern is drawn inside the body, under the face. Sheen is how the body catches the light. Each is drawn as the band its value falls in. A value on a boundary belongs to the band above it.
+
+| Pattern | Value |
+|---|---|
+| None | below 2 |
+| Freckles | 2 to below 4 |
+| Spots | 4 to below 6 |
+| Stripes | 6 to below 8 |
+| Hearts | 8 to below 9.5 |
+| Stars (rare) | 9.5 to 10 |
+
+| Sheen | Value |
+|---|---|
+| Matte | below 3 |
+| Soft | 3 to below 6 |
+| Glossy | 6 to below 8 |
+| Pearl | 8 to below 9.5 |
+| Holo (rare) | 9.5 to 10 |
+
+The bands only decide how a blob is drawn. The stored value is still a number and is inherited as one (section 9), so two parents in different bands can have a child in a band between them.
 
 ## 4. Stats
 

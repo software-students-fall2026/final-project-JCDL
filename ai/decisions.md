@@ -794,6 +794,25 @@ This replaces three parts of the #45 entry above ("Making friends at home"): the
 - The per-pair rate, the average of the love multipliers, one pairing per blob per step, the shuffle, the rounding, the parent order and the write order are not in the spec, the data contract or the text of #46. They are listed as assumptions in the pull request for #46.
 - The data contract lists `blobs.checkpoint_visits` as always present. A child gets an empty one. `make_founder` in `engine/create_world.py` does not write it, and that is not changed here.
 
+## 2026-12-15: 24 new elements, and pattern and sheen drawn in bands (Leo)
+
+**Decided:** The `element` gene gains 24 new values, listed in the data contract after the first 11. `pattern` and `sheen` are now drawn, each as one of a few bands set out in spec section 3. This replaces the 2026-12-12 entry's "nothing draws them yet … kept so later designs can" for `pattern` and `sheen`. All three genes stay purely cosmetic. Their inheritance does not change. Leo chose the designs. Written in the docs-only pull request for #192.
+
+**Problem:** Every blob stores `pattern` and `sheen` and the engine inherits them, but the player never sees them, so a litter whose parents share an element looks almost the same. There were also only 11 elements.
+
+**Options considered:**
+- Draw pattern and sheen as a smooth scale, such as more spots or more shine as the number rises. Not taken: small differences would be hard to see, and bands make a child's look clearly differ from its parents'.
+- Start stars and holo at exactly 10, as the design drawings' captions say. Not taken: values are stored with two decimals, so exactly 10 would almost never happen. They start at 9.5.
+- Remove `pattern` and `sheen`. Not taken again: there is now a design that draws them.
+- Give elements a rarity, so that rare ones are picked less often. Left for a separate decision: it changes the spec's rule for a big mutation of a word gene (section 9).
+
+**Why this one:** The engine already stores, blends and mutates both genes on a 0 to 10 scale, so drawing bands needs no change to the engine's rules and none to stored data. Blending a number and cutting it into bands lets two parents in different bands have a child in a band between them, and the top bands stay rare. New elements need only the list in the contract, the engine and the web app.
+
+**Known limits:**
+- The bands assume the 0 to 10 range in `config.blobs.gene_ranges`. If that range changes, the bands need changing too.
+- The design labels each new element Common, Uncommon, Rare or Legendary, but nothing uses those labels yet. Founders and big mutations pick an element uniformly from all 35.
+- The engine and web app changes come in their own pull requests after this one.
+
 ## 2026-12-14: Love slows ageing, random life lengths, mishaps and an immortal Beloved (Leo)
 
 **Decided:** The team agreed these rules for a blob's life and death. They are written into spec sections 7, 8 and 12 and the data contract (#173), and built in #104, #105, #174 and #175.
