@@ -132,11 +132,13 @@ How fast a friendship grows and fades, and how much each tier helps pairing, is 
 ## 7. Life and death
 
 - A blob's life has three stages: a short childhood, a long adulthood and a short elder stage.
+- **Each blob's life is its own length.** It is set by chance when the blob is born or joins the world. Most lives are close to the usual length. A few are a little shorter, and a few are longer, each extra day rarer than the one before. The elder stage varies the most and childhood the least.
 - Base and evolved stats rise through childhood, stay level for the whole of adulthood, and fall through the elder stage. The fall is the player's warning that a blob is near the end of its life.
 - **Health and fatigue as a blob ages.** When age raises a blob's Health, its current health rises by the same amount, so a healthy child stays at full health as it grows. When age lowers its Health, current health drops only if it is now above the new Health. So a blob at 100 of 100 whose Health falls to 80 is at 80 of 80, and one at 70 of 100 stays at 70. Fatigue is how tired a blob is, so it works the other way round: when age raises Stamina, fatigue stays where it is, and when age lowers Stamina, fatigue drops only if it is now above the new Stamina. Growing up never tires a blob.
-- A blob ages wherever it is, at home or away. The one exception is a Beloved blob at home (section 8).
+- **How fast a blob ages.** A blob ages wherever it is, at home or away. A child always ages at the usual pace. An adult or an elder ages more slowly the more love it has (section 8). A Beloved blob does not age at all.
 - A blob that reaches the end of its life dies of old age, wherever it is. A blob that dies of old age on an expedition dies out there, and its trip ends.
-- Death is permanent, whether from old age or on an expedition.
+- **Mishaps.** Any blob except a Beloved one can die by chance, at any age, in a mishap. Mishaps are rare: most blobs never have one. An elder is the likeliest to have one, then a child, and an adult the least likely. The more love a blob has, the less likely a mishap, down to almost never at high love. A blob that is away is much less likely to have one, because an expedition has dangers of its own. A mishap during a trip ends the trip. The news tells the player, with a short, silly reason.
+- Death is permanent, whether from old age, a mishap or on an expedition.
 
 ## 8. Love
 
@@ -144,10 +146,10 @@ How fast a friendship grows and fades, and how much each tier helps pairing, is 
 - The player spends love on a blob that is at home. A blob that is away cannot be given love. A blob's love fades over time, so it has to be kept up.
 - A blob's love level is one of five, from lowest to highest: **Stranger**, **Liked**, **Cared for**, **Loved**, **Beloved**.
 - Love alone moves a blob between the first four. Fresh love moves it up. Fading moves it back down.
-- The higher the level, the more love helps the blob: it lives longer, has children more readily, and gets a small boost to its luck. These effects fade with the love.
+- The more love a blob has, the more it helps. An adult or an elder ages more slowly, so a blob whose love is kept high does not die of old age, and it is less likely to have a mishap (section 7). Its love level also helps it have children more readily and gives a small boost to its luck. These effects fade with the love.
 - **Beloved** is the god's choice, not something love reaches on its own. Once a blob is Loved, the player may spend deity points to make it Beloved (section 11). Like giving love, this can only be done while the blob is at home.
 - A blob that is made Beloved stays Beloved for the rest of its life.
-- A Beloved blob stops ageing while it is at home. It still ages on an expedition, and it can still die there.
+- A Beloved blob never ages and never has a mishap, at home or away. It can still die of the dangers of an expedition.
 
 ## 9. Breeding
 
@@ -299,7 +301,7 @@ The player can choose only while the blob waits at a checkpoint. A blob that is 
 
 **How a trip ends.** In one of two ways:
 
-- The blob **dies**, at a checkpoint or of old age on the way.
+- The blob **dies**, at a checkpoint, or of old age or in a mishap on the way.
 - The blob **comes home**, when the player brings it back from a checkpoint.
 
 A blob that comes home keeps everything it gained on the way.
