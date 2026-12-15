@@ -114,3 +114,61 @@ test('the eyes blink at the same moments whatever the sheen', () => {
   assert.deepStrictEqual(delays(1), delays(7));
   assert.deepStrictEqual(delays(4), delays(9.9));
 });
+
+test('the element list is the 35 values of the data contract, in order', () => {
+  const contract = 'classic blossom moon forest frost light galaxy shadow drippy storm cake bubble chick frog pumpkin lemon ember'
+    + ' toadstool watermelon axolotl teacup sushi owl crystal ghost firefly dragon pirate robot witch butterfly rainbow unicorn royal astronaut';
+  assert.deepStrictEqual(ELEMENTS, contract.split(' '));
+});
+
+test('every new element adds its own parts to the plain blob', () => {
+  for (const element of ELEMENTS.slice(11)) {
+    const genes = { hue: 120, eyes: 2, shape: 'dome', element };
+    assert.strictEqual(cleanGenes(genes).element, element);
+    assert.notStrictEqual(plain(svg(genes, 85)), plain(svg({ ...genes, element: 'classic' }, 85)), element);
+    assert.ok(svg(genes, 85).includes('<g transform="scale(1.0625)">'), `${element} parts are scaled to size 85`);
+  }
+});
+
+test('an element with its own palette ignores the hue, and one without follows it', () => {
+  assert.ok(svg({ hue: 10, element: 'chick' }, 85).includes('stop-color="#fff9c9"'));
+  assert.ok(svg({ hue: 200, element: 'chick' }, 85).includes('stop-color="#fff9c9"'));
+  assert.ok(svg({ hue: 200, element: 'witch' }, 85).includes('stop-color="hsl(260 95% 83%)"'));
+});
+
+test('a ghost has its own wavy outline on either shape, floats, and has no legs', () => {
+  const dome = plain(svg({ element: 'ghost', shape: 'dome', legs: 4 }, 85));
+  const mound = plain(svg({ element: 'ghost', shape: 'mound', legs: 4 }, 85));
+  const outline = (markup) => markup.match(/<path id="blobNb" d="([^"]*)"/)[1];
+  assert.strictEqual(outline(dome), outline(mound));
+  assert.ok(outline(dome).includes(' Q'), 'the hem is scalloped');
+  assert.ok(dome.includes('<g transform="translate(0 -15.2)">'), 'raised by H x 0.17');
+  assert.ok(!dome.includes('fill="#ece8ff" stroke'), 'no legs in body colour');
+});
+
+test('a teacup has no legs, an owl always has two orange feet, and a chick has orange legs', () => {
+  const legs = (markup, fill) => (markup.match(new RegExp(`<ellipse cx="[^"]*" cy="[^"]*" rx="[^"]*" ry="[^"]*" fill="${fill}"`, 'g')) || []).length;
+  const teacup = svg({ hue: 150, element: 'teacup', legs: 5 }, 85);
+  assert.strictEqual(legs(teacup, 'hsl\\(150 90% 72%\\)'), 0);
+  for (const count of [0, 1, 6]) assert.strictEqual(legs(svg({ element: 'owl', legs: count }, 85), '#ff9a2a'), 2);
+  assert.strictEqual(legs(svg({ element: 'chick', legs: 3 }, 85), '#ffa23a'), 3);
+});
+
+test('robot legs are rounded blocks, one for each leg', () => {
+  const markup = svg({ element: 'robot', legs: 4 }, 85);
+  assert.strictEqual((markup.match(/<rect x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*" rx="[^"]*" fill="#6b7689"\/>/g) || []).length, 4);
+});
+
+test('an owl has a cream ring under every eye', () => {
+  for (const eyes of [1, 2, 3, 4, 5]) {
+    const rings = svg({ element: 'owl', eyes }, 85).match(/fill="#fff4dc" stroke="#d9b48a"/g) || [];
+    assert.strictEqual(rings.length, eyes);
+  }
+});
+
+test('the gradients an element brings are named after their own blob', () => {
+  const one = svg({ element: 'toadstool' }, 85), two = svg({ element: 'toadstool' }, 85);
+  const id = (markup) => markup.match(/<linearGradient id="(blob\d+cap)"/)[1];
+  assert.notStrictEqual(id(one), id(two));
+  assert.ok(one.includes(`fill="url(#${id(one)})"`));
+});
