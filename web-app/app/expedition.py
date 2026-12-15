@@ -383,11 +383,14 @@ def plan(blob_id):
     answer = {"name": blob.get("name"), **warnings(blob, config[0])}
     if blob.get("location") == "resting":
         answer["onward"] = onward(blob, config)
-    else:
+    elif blob.get("location") == "home":
         biome = request.args.get("biome")
         if biome not in BIOMES:
             abort(400)
         answer["destinations"] = destinations(blob, biome, config)
+    else:
+        # A blob on the road can be neither sent nor asked to choose.
+        abort(400)
     return jsonify(answer)
 
 

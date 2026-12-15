@@ -703,8 +703,8 @@ def test_a_matchmake_skips_the_rest_between_breedings(db):
     assert _parent(db, first) == (2, NOW)
 
 
-def test_a_matchmake_always_gives_one_child(db):
-    """Even when every child roll fails, the points buy one child."""
+def test_a_matchmake_with_no_child_costs_nothing(db):
+    """When every child roll fails it is turned down, and nothing changes."""
     _world(db)
     first, second = _add(db), _add(db)
     db.worlds.update_one(
@@ -712,8 +712,12 @@ def test_a_matchmake_always_gives_one_child(db):
     )
     action = {"_id": ObjectId(), "payload": {"blob_a": first, "blob_b": second}}
     world = db.worlds.find_one({"_id": "world-1"})
-    pairing.matchmake(ActionContext(db, action, world, NOW, _config(child_chance=0.0)))
-    assert len(_children(db)) == 1
+    ctx = ActionContext(db, action, world, NOW, _config(child_chance=0.0))
+    with pytest.raises(Rejected) as refused:
+        pairing.matchmake(ctx)
+    assert refused.value.reason == pairing.NO_CHILD
+    assert not _children(db) and _points(db) == 5
+    assert _parent(db, first) == (0, None)
 
 
 def test_a_matchmake_never_fills_the_meadow_past_its_room(db):

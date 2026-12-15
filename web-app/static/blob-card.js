@@ -97,7 +97,7 @@ function tripPanel(card) {
       const label = (STATS.find(([stat]) => stat === key) || [key, words(key)])[1];
       chips.appendChild(el('span', 'gain-chip', '+' + (Math.round(amount * 100) / 100) + ' ' + label));
     });
-    if (trip.new_rank) chips.appendChild(el('span', 'gain-chip rank', 'New rank: ' + words(trip.new_rank)));
+    if (trip.new_rank) chips.appendChild(el('span', 'gain-chip rank', 'New rank: ' + words(card.rank)));
     box.appendChild(chips);
   }
   return box;

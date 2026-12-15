@@ -399,13 +399,15 @@ showMapPills();
 function showLost(lost) {
   const dialog = document.createElement('dialog');
   dialog.className = 'popup lost-card';
+  dialog.setAttribute('aria-labelledby', 'lost-card-title');
   const title = document.createElement('h2');
+  title.id = 'lost-card-title';
   title.textContent = lost.map((card) => card.name || 'A blob').join(' and ') + ' did not come back';
   const where = document.createElement('p');
   where.className = 'card-line';
   where.textContent = lost.length === 1
-    ? 'It died on its expedition to the ' + ((lost[0].trip || {}).biome_name || 'wilds') + '.'
-    : 'They died on their expeditions.';
+    ? 'It died while it was away in the ' + ((lost[0].trip || {}).biome_name || 'wilds') + '.'
+    : 'They died while they were away.';
   const kept = document.createElement('p');
   kept.className = 'card-line';
   kept.textContent = lost.length === 1 ? 'Its place in the Blob Tree is kept.' : 'Their places in the Blob Tree are kept.';

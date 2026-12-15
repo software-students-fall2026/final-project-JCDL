@@ -434,3 +434,10 @@ def test_visits_are_padded_to_three_checkpoints():
     """A missing biome, or a short list, counts as never reached."""
     assert expedition.visits_of({}, WOODS) == [0, 0, 0]
     assert expedition.visits_of({"checkpoint_visits": {WOODS: [2]}}, WOODS) == [2, 0, 0]
+
+
+def test_a_travelling_blob_has_no_plan(client, db, signup):
+    """A blob on the road can be neither sent nor asked to choose."""
+    _, pip = own_world(db, signup, location="travelling")
+    url = f"/expeditions/plan/{pip['_id']}?biome={WOODS}"
+    assert client.get(url).status_code == 400

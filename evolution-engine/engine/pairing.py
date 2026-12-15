@@ -18,7 +18,8 @@ function that stores a litter touch MongoDB.
 
 A Matchmake (spec section 11) is the same breeding, asked for by the player
 and paid for with deity points. The rest between breedings does not apply,
-and it always gives at least one child.
+and when the roll gives no child the action is turned down before any
+points are taken, as a pairing with no children changes nothing.
 
 Crash safety, the rule engine/clock.py states: the parents are written
 first, then the children, then the world, and the news and the
@@ -49,6 +50,7 @@ HOME = "home"
 # How many decimals a stored number keeps, like a founder's.
 DECIMALS = 2
 
+NO_CHILD = "They had no child this time. No deity points were spent."
 MEADOW_FULL = "The Meadow is full. Expand it before a Matchmake."
 NOT_ABLE = "Both blobs must be living adults at home with breedings left."
 
@@ -242,10 +244,11 @@ def matchmake(ctx):
     """Spend deity points to have two blobs of the player's choice breed.
 
     Both must be living adults at home with breedings left, and the Meadow
-    must have room. The rest between breedings does not apply. Unlike a
-    pairing of their own, a Matchmake always gives at least one child, so
-    the points are never spent for nothing. The points are taken first, so
-    no child is ever born for free. The rolls come from a generator seeded
+    must have room. The rest between breedings does not apply. The children
+    are rolled as for a pairing of their own. When the roll gives none the
+    action is turned down and nothing changes, so the points are never spent
+    for nothing. The points are taken before anything is stored, so no child
+    is ever born for free. The rolls come from a generator seeded
     by the world and the action, so the same action gives the same children.
     """
     ids = [ctx.payload.get("blob_a"), ctx.payload.get("blob_b")]
@@ -264,9 +267,11 @@ def matchmake(ctx):
         raise Rejected(NOT_ABLE)
     if room <= 0:
         raise Rejected(MEADOW_FULL)
-    spend(ctx, cost_of(ctx.config, "matchmake"))
     rng = rng_for(
         ctx.world["seed"], ctx.world["step"], f"matchmake:{ctx.action['_id']}"
     )
-    count = max(1, count_children(pair, room, ctx.config, rng))
+    count = count_children(pair, room, ctx.config, rng)
+    if count == 0:
+        raise Rejected(NO_CHILD)
+    spend(ctx, cost_of(ctx.config, "matchmake"))
     _have_children(ctx, pair, count, rng)

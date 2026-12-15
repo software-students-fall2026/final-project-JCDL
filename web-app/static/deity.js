@@ -47,7 +47,7 @@ function points(count) { return count + (count === 1 ? ' deity point' : ' deity 
 // A cream pop-up with a close button and a title. Returns the dialog and its body.
 function popup(className, titleText) {
   const dialog = el('dialog', 'popup ' + className);
-  const id = className.split(' ')[0] + '-title';
+  const id = className.replace(/ /g, '-') + '-title';
   dialog.setAttribute('aria-labelledby', id);
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
   const close = button('close', undefined, () => dialog.close());
@@ -197,7 +197,11 @@ function drawMatch() {
     const pick = button('deity-blob' + (chosen ? ' chosen' : ''), undefined, () => {
       picked = chosen ? picked.filter((id) => id !== blob.id) : picked.concat(blob.id).slice(-2);
       drawMatch();
+      // The list was drawn again, so the focus goes back to the blob just pressed.
+      const again = matchPopup.body.querySelector('[data-blob="' + blob.id + '"]');
+      if (again) again.focus();
     });
+    pick.dataset.blob = blob.id;
     pick.setAttribute('aria-pressed', String(chosen));
     const picture = el('span', 'deity-blob-picture');
     picture.innerHTML = window.BlobGod.svg(blob.genes, 95); // drawn from numbers only

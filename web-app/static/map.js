@@ -153,6 +153,7 @@ function drawTabs() {
       const card = cards()[selected];
       if (card && card.trip && card.trip.biome !== one.key) selected = null;
       picked = null;
+      forgetPlan();
       draw();
     });
     tab.setAttribute('role', 'tab');
@@ -304,6 +305,8 @@ function sendPanel(card, one) {
     const pick = button('map-destination' + (picked === place.checkpoint ? ' chosen' : ''), undefined, () => {
       picked = place.checkpoint;
       drawPanel();
+      const again = panel.querySelector('.map-destination.chosen');
+      if (again) again.focus();
     });
     pick.setAttribute('aria-pressed', String(picked === place.checkpoint));
     const note = place.allowed ? about(place.about_seconds) : 'Reach checkpoint ' + (place.checkpoint - 1) + ' first';
@@ -378,6 +381,7 @@ async function readPlan() {
   const answer = await getJson(url);
   if (planFor !== key) return; // the player moved on meanwhile
   plan = answer || false;
+  if (!answer) planFor = ''; // read again on the next round
   drawPanel();
 }
 
@@ -388,10 +392,17 @@ function draw() {
   readPlan();
 }
 
+// The stats check belongs to one blob in one place: forget it when either changes.
+function forgetPlan() {
+  plan = null;
+  planFor = '';
+}
+
 function select(id) {
   selected = id;
   picked = null;
   said = null;
+  forgetPlan();
   const card = cards()[id];
   if (card && card.trip && card.trip.biome) biomeKey = card.trip.biome;
   draw();
@@ -433,6 +444,7 @@ function checkTable(place, name) {
 
 function openCheck(card, one, kind) {
   const name = card.name || 'This blob';
+  if (!plan || (kind === 'send' ? !plan.destinations : !plan.onward)) return;
   const place = kind === 'send'
     ? plan.destinations.find((item) => item.checkpoint === picked)
     : plan.onward.next;
@@ -520,7 +532,7 @@ function build() {
   const head = el('div', 'map-head');
   head.append(title, tabs);
   stage = el('div', 'map-stage');
-  stage.setAttribute('role', 'img');
+  stage.setAttribute('role', 'group');
   panel = el('div', 'map-panel');
   const body = el('div', 'map-body');
   body.append(stage, panel);
