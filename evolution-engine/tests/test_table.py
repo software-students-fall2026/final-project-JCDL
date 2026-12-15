@@ -23,9 +23,14 @@ def test_table_lists_the_agreed_look_genes():
 def test_word_values_match_the_data_contract():
     """Shape and Element hold exactly the enum values of the contract."""
     assert set(table.SHAPES) == {"mound", "dome"}
-    elements = "classic blossom moon forest frost light galaxy shadow drippy storm cake"
-    assert set(table.ELEMENTS) == set(elements.split())
-    assert len(table.ELEMENTS) == 11
+    elements = (
+        "classic blossom moon forest frost light galaxy shadow drippy storm cake"
+        " bubble chick frog pumpkin lemon ember toadstool watermelon axolotl"
+        " teacup sushi owl crystal ghost firefly dragon pirate robot witch"
+        " butterfly rainbow unicorn royal astronaut"
+    )
+    assert table.ELEMENTS == tuple(elements.split())
+    assert len(table.ELEMENTS) == 35
     assert table.GENES["shape"].choices == table.SHAPES
     assert table.GENES["element"].choices == table.ELEMENTS
 
