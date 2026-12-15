@@ -22,13 +22,6 @@ def pending_create_world(user_id):
     )
 
 
-def pending_restart(user_id):
-    """The user's restart_world action that the engine has not handled yet, if any."""
-    return get_db().actions.find_one(
-        {"user_id": user_id, "type": "restart_world", "status": "pending"}
-    )
-
-
 def active_world(user_id):
     """The user's current world, or None. Only ever the user's own."""
     return get_db().worlds.find_one({"user_id": user_id, "status": "active"})

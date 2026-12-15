@@ -20,7 +20,6 @@ from app.db import (
     get_db,
     now,
     pending_create_world,
-    pending_restart,
     request_action,
     request_love,
     request_world,
@@ -78,10 +77,9 @@ FRIEND_TIERS = (
 def home():
     """Show the player's active world, or where its creation is up to."""
     user_id = g.user["_id"]
-    restarting = pending_restart(user_id) is not None
-    world = None if restarting else active_world(user_id)
+    world = active_world(user_id)
     if world is None:
-        waiting = restarting or pending_create_world(user_id) is not None
+        waiting = pending_create_world(user_id) is not None
         return render_template("home.html", world=None, waiting=waiting)
 
     db = get_db()
@@ -182,20 +180,6 @@ def meadow_state():
 def new_world():
     """Ask the engine for a world, if the player has none and has not asked yet."""
     request_world(g.user["_id"])
-    return redirect(url_for("world.home"))
-
-
-@bp.route("/world/restart", methods=("POST",))
-@login_required
-def restart_world():
-    """Ask the engine to start the player over with the numbers in the code.
-
-    For demos and for a local database made with older numbers. The page
-    waits for the new world the way it waits for a first one.
-    """
-    user_id = g.user["_id"]
-    if pending_restart(user_id) is None:
-        request_action(user_id, None, "restart_world", {})
     return redirect(url_for("world.home"))
 
 
