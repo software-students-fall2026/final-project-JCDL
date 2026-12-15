@@ -2,7 +2,8 @@
 
 On every wake-up the engine moves each active world from `last_tick_at`
 towards now, one step at a time, and runs every registered tick step for
-each step. Game time is real time multiplied by `config.time.speed`.
+each step. Game time is real time multiplied by the world's speed:
+`worlds.speed`, or `config.time.speed` while that is null.
 
 The long-break rule (ai/decisions.md, "A 2-second tick, and the world pauses
 after the cap on time away"):
@@ -20,8 +21,10 @@ after the cap on time away"):
   skipped, because only the latest `last_seen_at` is stored.
 - The cap is in game seconds, so a faster clock reaches it sooner in real
   time (#82). The slack is real seconds. Changing
-  `time.speed` changes the pace from the next step on. Times already stored
-  keep the real time they were given.
+  `time.speed` changes the pace of every world with no speed of its own from
+  the next step on, and times already stored keep the real time they were
+  given. A player who changes their own world's speed goes through the
+  `set_speed` action instead (engine/speed.py), which rescales those times.
 
 Crash safety: the clock is written before anything that depends on it. The
 paused time is skipped on the world before timers are shifted, so a crash can
@@ -52,6 +55,19 @@ TIMERS = (
     ("expeditions", "next_change_at", {"status": "running"}),
     ("expeditions", "doomed_at", {"status": "running"}),
 )
+
+
+def world_config(config, world):
+    """The config as this world sees it: `time.speed` is the world's own speed.
+
+    Every rule reads the pace from `config["time"]["speed"]`, so handing it
+    this copy is all a rule needs to run at the world's speed.
+    """
+    speed = world.get("speed")
+    time_config = config.get("time")
+    if speed is None or time_config is None or speed == time_config.get("speed"):
+        return config
+    return {**config, "time": {**time_config, "speed": speed}}
 
 
 class Advance(NamedTuple):
@@ -140,13 +156,14 @@ def _run_steps(db, world_id, timing, config, steps):
         world = db.worlds.find_one({"_id": world_id})
         if world is None or world["status"] != "active":
             return False
+        seen = world_config(config, world)
         ctx = StepContext(
             db,
             world,
             ended,
-            config,
+            seen,
             step,
-            (ended - started).total_seconds() * config["time"]["speed"],
+            (ended - started).total_seconds() * seen["time"]["speed"],
             rng_for(world["seed"], step, registered.name),
         )
         try:
@@ -165,6 +182,7 @@ def resume_world(db, world, now, config):
     before it was set. advance_world calls it again, which then finds no
     pause.
     """
+    config = world_config(config, world)
     user = db.users.find_one({"_id": world["user_id"]}, {"last_seen_at": 1})
     last_seen_at = None if user is None else user.get("last_seen_at")
     plan = plan_advance(world["last_tick_at"], last_seen_at, now, config["time"])
@@ -183,7 +201,7 @@ def advance_world(db, world, now, config, registry):
     steps = registry.steps()
     step = world["step"]
     previous = plan.start
-    for ends in split(plan.start, plan.end, config["time"]):
+    for ends in split(plan.start, plan.end, world_config(config, world)["time"]):
         step += 1
         db.worlds.update_one(
             {"_id": world["_id"]}, {"$set": {"last_tick_at": ends, "step": step}}

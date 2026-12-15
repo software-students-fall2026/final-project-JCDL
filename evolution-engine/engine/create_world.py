@@ -120,6 +120,8 @@ def new_world(user_id, now, config, seed):
         "achievements": [],
         "capacity": config["meadow"]["start_capacity"],
         "meadow_expansions": 0,
+        # Null runs the world at config time.speed until the player picks one.
+        "speed": None,
     }
 
 

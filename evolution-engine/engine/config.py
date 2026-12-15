@@ -40,8 +40,11 @@ DAY = 24 * HOUR
 
 DEFAULT_CONFIG = {
     "time": {
-        # 1 is real time. A demo config uses about 300.
+        # 1 is real time. The speed of a world whose player never chose one.
         "speed": 1,
+        # The speeds a player can pick for their world with the speed button.
+        # 300 runs a week-long life in about 35 minutes, for a demo.
+        "speed_choices": [1, 4, 60, 300],
         # Real seconds a player can be away before their world pauses.
         "away_cap_seconds": 2 * DAY,
         # A world counts as paused only when the player came back more than

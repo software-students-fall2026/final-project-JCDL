@@ -88,12 +88,20 @@ def curve_value(curve, x):
     return 1
 
 
-def game_config():
-    """The config groups this module reads, each one a dictionary."""
+def game_config(world=None):
+    """The config groups this module reads, each one a dictionary.
+
+    Given a world, `time.speed` is that world's own speed when it has one, so
+    travel times read at the pace the player picked (data contract,
+    `worlds.speed`).
+    """
     config = (
         get_db().config.find_one({"_id": "config"}, {"expeditions": 1, "time": 1}) or {}
     )
-    return config.get("expeditions") or {}, config.get("time") or {}
+    time = dict(config.get("time") or {})
+    if world is not None and world.get("speed") is not None:
+        time["speed"] = world["speed"]
+    return config.get("expeditions") or {}, time
 
 
 def checkpoints_of(settings, biome):
@@ -379,7 +387,7 @@ def plan(blob_id):
     """
     world = own_world_or_404()
     blob = own_blob(world, blob_id)
-    config = game_config()
+    config = game_config(world)
     answer = {"name": blob.get("name"), **warnings(blob, config[0])}
     if blob.get("location") == "resting":
         answer["onward"] = onward(blob, config)

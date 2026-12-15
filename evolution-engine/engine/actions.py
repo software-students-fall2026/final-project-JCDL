@@ -18,6 +18,8 @@ from typing import NamedTuple
 
 from pymongo.errors import ConnectionFailure
 
+from engine.clock import world_config
+
 LOG = logging.getLogger(__name__)
 
 # Action types that name no world.
@@ -43,7 +45,10 @@ class Rejected(Exception):
 
 
 class ActionContext(NamedTuple):
-    """Everything a handler needs, so no handler reads the clock or config."""
+    """Everything a handler needs, so no handler reads the clock or config.
+
+    For an action on a world, `config["time"]["speed"]` is that world's speed.
+    """
 
     db: object
     action: dict
@@ -109,6 +114,9 @@ def _decide(db, action, now, config, registry):
     handler = registry.handlers.get(action["type"])
     if handler is None:
         return NOT_AVAILABLE
+    if world is not None:
+        # A handler that sets a timer must use the world's own speed.
+        config = world_config(config, world)
     handler(ActionContext(db, action, world, now, config))
     return None
 

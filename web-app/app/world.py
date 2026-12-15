@@ -17,6 +17,7 @@ from app.db import (
 from app.deity import shop
 from app.expedition import trips_by_blob
 from app.news import new_count
+from app.speed import speed_menu, world_speed
 
 bp = Blueprint("world", __name__)
 
@@ -47,7 +48,6 @@ LOVE_PER_TAP = 1
 # Used when the engine has not stored its config yet. Same as its defaults.
 DEFAULT_MOST_LOVE = 50
 DEFAULT_REFILL_PER_HOUR = 1.25
-DEFAULT_SPEED = 1
 DEFAULT_LEVEL_STARTS = {"liked": 4, "cared_for": 20, "loved": 40}
 HIDDEN_STATS = {"luck", "talent", "fertility"}
 FRIEND_TIERS = (
@@ -83,6 +83,7 @@ def home():
         stage_blobs=stage_blobs(blobs),
         cards=blob_cards(blobs, most_love(), trips_by_blob(world["_id"])),
         refill=love_refill(world),
+        speed=speed_menu(world),
         shop=shop(world),
         love_levels=love_levels(),
         love_per_tap=LOVE_PER_TAP,
@@ -314,13 +315,13 @@ def love_refill(world):
     """How fast the love pool fills in real time, and how long until it is full.
 
     The engine adds `love.refill_per_hour` each game hour, up to the cap, and
-    `time.speed` game seconds pass in each real second (data contract, config).
+    the world's speed says how many game seconds pass in each real second (data
+    contract, `worlds.speed` and config).
     """
     config = get_db().config.find_one({"_id": "config"}, {"love": 1, "time": 1}) or {}
     per_game_hour = (config.get("love") or {}).get("refill_per_hour")
-    speed = (config.get("time") or {}).get("speed")
     per_game_hour = DEFAULT_REFILL_PER_HOUR if per_game_hour is None else per_game_hour
-    speed = DEFAULT_SPEED if speed is None else speed
+    speed = world_speed(world, config.get("time") or {})
     per_second = max(0.0, per_game_hour * speed / 3600)
     missing = max(0.0, (world.get("love_cap") or 0) - (world.get("love_pool") or 0))
     if missing == 0:

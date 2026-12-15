@@ -29,7 +29,7 @@ Run these from inside `evolution-engine/`.
 
 - The loop (`engine/loop.py`) wakes every `TICK_SECONDS`: it handles pending actions oldest first, then moves every active world forward. It never needs editing for a new feature.
 - A feature registers itself in `engine/registry.py`: `@action_handler("type")` for an action type, `@tick_step(order=N)` for something that runs for each active world on each step (lowest `order` first; leave gaps).
-- Each wake-up moves every active world's clock (`engine/clock.py`) in steps. A tick step gets a `StepContext` with `step`, `game_seconds` (real time times `config.time.speed`) and a seeded `rng` for that world, step and step name. Never use unseeded randomness.
+- Each wake-up moves every active world's clock (`engine/clock.py`) in steps. A tick step gets a `StepContext` with `step`, `game_seconds` (real time times the world's speed: `worlds.speed`, or `config.time.speed` while that is null) and a seeded `rng` for that world, step and step name. Never use unseeded randomness.
 - A stored time that waits on the clock (like `last_bred_at`) must be listed in `TIMERS` in `engine/clock.py`, so it is shifted when a paused world resumes.
 - Then name the feature's module once in `FEATURES` in `engine/features.py`.
 - A handler gets an `ActionContext` and either returns (the action is `done`) or raises `Rejected("reason the player reads")`. The common rejections (missing world, another user's world, ended world, a named blob not in the world) are already applied before it runs.
