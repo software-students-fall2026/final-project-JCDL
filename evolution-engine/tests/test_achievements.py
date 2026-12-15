@@ -48,7 +48,7 @@ def test_an_achievement_pays_its_points_once_per_item(db):
     """The first clear of a checkpoint pays; clearing it again pays nothing."""
     world = _world(db)
     ctx = _ctx(db, world)
-    paid = DEFAULT_CONFIG["deity"]["achievements"]["checkpoint_cleared"][0]
+    paid = DEFAULT_CONFIG["deity"]["achievements"]["checkpoint_cleared"][f"{WOODS}:1"]
     assert achievements.award(ctx, "checkpoint_cleared", f"{WOODS}:1") == paid
     later = _ctx(db, world, NOW + timedelta(hours=1))
     assert achievements.award(later, "checkpoint_cleared", f"{WOODS}:1") == 0
@@ -85,7 +85,9 @@ def test_a_list_pays_by_checkpoint_and_a_mapping_by_rank(db):
     """Deeper checkpoints and higher ranks pay more, as the config lists them."""
     world = _world(db)
     ctx = _ctx(db, world)
-    assert achievements.award(ctx, "checkpoint_cleared", f"{DESERT}:3") == 3
+    assert achievements.award(ctx, "checkpoint_cleared", f"{DESERT}:3") == 4
+    assert achievements.award(ctx, "checkpoint_cleared", f"{DESERT}:1") == 2
+    assert achievements.award(ctx, "checkpoint_cleared", f"{WOODS}:2") == 1
     assert achievements.award(ctx, "rank_reached", "master") == 5
     assert achievements.award(ctx, "rank_reached", "professional") == 2
 

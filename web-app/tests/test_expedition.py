@@ -493,3 +493,17 @@ def test_a_waiting_blob_sees_what_the_next_checkpoint_pays(client, db, signup):
     db.config.update_one({"_id": "config"}, {"$unset": {"deity": ""}})
     onward = client.get(f"/expeditions/plan/{pip['_id']}").get_json()["onward"]
     assert onward["next"]["earns"] == 0
+
+
+def test_new_ground_can_pay_by_biome(client, db, signup):
+    """A mapping in the config pays by the biome and the checkpoint."""
+    _, pip = own_world(db, signup)
+    pays = {f"{WOODS}:1": 1, f"{WOODS}:2": 1, f"{WOODS}:3": 3, f"{DESERT}:1": 2}
+    db.config.update_one(
+        {"_id": "config"},
+        {"$set": {"deity.achievements": {"checkpoint_cleared": pays}}},
+    )
+    plan = client.get(f"/expeditions/plan/{pip['_id']}?biome={WOODS}").get_json()
+    assert [d["earns"] for d in plan["destinations"]] == [1, 2, 5]
+    plan = client.get(f"/expeditions/plan/{pip['_id']}?biome={DESERT}").get_json()
+    assert [d["earns"] for d in plan["destinations"]] == [2]

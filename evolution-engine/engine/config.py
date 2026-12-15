@@ -174,7 +174,15 @@ DEFAULT_CONFIG = {
             "new_generation": [1, 1, 2, 2, 3],
             # The last checkpoint pays the most, and with it the whole biome:
             # clearing all three pays nothing on top.
-            "checkpoint_cleared": [1, 1, 3],
+            # By biome and checkpoint, so a harder biome can pay more.
+            "checkpoint_cleared": {
+                "whispering_woods:1": 1,
+                "whispering_woods:2": 1,
+                "whispering_woods:3": 3,
+                "sunscorch_desert:1": 2,
+                "sunscorch_desert:2": 2,
+                "sunscorch_desert:3": 4,
+            },
             "biome_cleared": 0,
             # By how many evolved stats the world has found: the first, the
             # second and so on.

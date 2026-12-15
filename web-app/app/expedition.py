@@ -309,7 +309,12 @@ def first_clear_pay(world, biome, count):
     pays = (config.get("deity") or {}).get("achievements") or {}
     been = reached(world, biome)
     answer = [
-        0 if been[number - 1] else pay_for(pays.get("checkpoint_cleared"), number) or 0
+        (
+            0
+            if been[number - 1]
+            else pay_for(pays.get("checkpoint_cleared"), number, f"{biome}:{number}")
+            or 0
+        )
         for number in range(1, count + 1)
     ]
     whole = any(
