@@ -3,7 +3,7 @@
    and every blob that is out there as a token. It is where the player sends a blob,
    and where they choose for a blob that waits at a checkpoint.
 
-   Before a blob sets off, a second pop-up lists what the checkpoint it is heading for
+   Before a blob sets off, a second pop-up lists what each checkpoint on its way
    recommends next to the blob's own stats, coloured green, gold or red, with a warning
    if the blob is tired or hurt. It is advice only: any blob may go.
 
@@ -415,6 +415,22 @@ function checkRow(row, name) {
   return line;
 }
 
+function checkTable(place, name) {
+  const table = el('table', 'check-table');
+  const head = el('tr');
+  ['Stat', 'Recommended', name + ' has'].forEach((text) => {
+    const cell = el('th', '', text);
+    cell.setAttribute('scope', 'col');
+    head.appendChild(cell);
+  });
+  const top = el('thead');
+  top.appendChild(head);
+  const rows = el('tbody');
+  place.check.forEach((row) => rows.appendChild(checkRow(row, name)));
+  table.append(top, rows);
+  return table;
+}
+
 function openCheck(card, one, kind) {
   const name = card.name || 'This blob';
   const place = kind === 'send'
@@ -433,23 +449,20 @@ function openCheck(card, one, kind) {
   const title = el('h2', '', 'Checkpoint ' + place.checkpoint + ' of the ' + one.name);
   title.id = 'stats-check-title';
 
-  const table = el('table', 'check-table');
-  const head = el('tr');
-  ['Stat', 'Recommended', name + ' has'].forEach((text) => {
-    const cell = el('th', '', text);
-    cell.setAttribute('scope', 'col');
-    head.appendChild(cell);
+  // A blob sent past a checkpoint faces it too, so every checkpoint on the way is
+  // listed (game spec, section 12), the one it is heading for first.
+  const faced = kind === 'send'
+    ? plan.destinations.filter((item) => item.checkpoint <= place.checkpoint).reverse()
+    : [place];
+  const parts = [close, title];
+  faced.forEach((one) => {
+    if (faced.length > 1) {
+      parts.push(el('h3', 'check-heading', one === place
+        ? 'Checkpoint ' + one.checkpoint + ', where it stops'
+        : 'Checkpoint ' + one.checkpoint + ', on the way'));
+    }
+    parts.push(checkTable(one, name));
   });
-  const top = el('thead');
-  top.appendChild(head);
-  const rows = el('tbody');
-  place.check.forEach((row) => rows.appendChild(checkRow(row, name)));
-  table.append(top, rows);
-
-  const parts = [close, title, table];
-  if (kind === 'send' && place.checkpoint > 1) {
-    parts.push(el('p', 'card-line', name + ' passes ' + (place.checkpoint === 2 ? 'checkpoint 1' : 'checkpoints 1 and 2') + ' on the way and faces each one too. Only this checkpoint is shown.'));
-  }
   if (plan.tired) parts.push(el('p', 'check-warning', name + ' is tired. A tired blob is more likely to die and takes more damage.'));
   if (plan.hurt) parts.push(el('p', 'check-warning', name + ' is hurt. Damage comes off the health it has left.'));
   parts.push(el('p', 'card-line muted-ink', 'This is advice only. Any blob may go, and the colours promise nothing.'));

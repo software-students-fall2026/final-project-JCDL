@@ -502,7 +502,9 @@ button.tree-blob:hover { background: #fffbf2; }
 @media (max-width: 860px) { .map-body { grid-template-columns: 1fr; } }
 
 /* The stats check before a blob sets off. */
-.popup.stats-check { width: min(520px, calc(100% - 56px)); }
+.popup.stats-check { width: min(520px, calc(100% - 56px)); max-height: calc(100vh - 80px); overflow: auto; }
+.popup.stats-check .close { right: 8px; top: 8px; }
+.check-heading { margin: 4px 0; font: 700 17px var(--round); }
 .check-table { width: 100%; margin: 0 0 12px; border-collapse: collapse; font-size: 16px; }
 .check-table th, .check-table td { padding: 8px 6px; text-align: left; border-bottom: 2px dashed #e2d3bd; }
 .check-table thead th { font-size: 14px; color: var(--muted-ink); }
