@@ -272,7 +272,14 @@ DEFAULT_CONFIG = {
         },
         # low_at is for the web app's pop-up before sending: a stat at this
         # share of the recommended level or more shows gold, below it red.
-        "readiness": {"ratio_cap": 2.0, "hazard_weight": 0.5, "low_at": 0.75},
+        # hurt_at is for the same pop-up: a blob whose health is below this
+        # share of its Health is shown as hurt.
+        "readiness": {
+            "ratio_cap": 2.0,
+            "hazard_weight": 0.5,
+            "low_at": 0.75,
+            "hurt_at": 0.6,
+        },
         "odds": {
             # Tuned so an average founder sent straight on is alive after
             # checkpoints 1, 2 and 3 about 81%, 62% and 47% of the time
