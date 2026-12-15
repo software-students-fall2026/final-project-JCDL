@@ -809,70 +809,114 @@ function wander(element, stage) {
   }, 2400);
 }
 
+// How long a blob's pop-in and fade-out last, as in style.css (.blob.arriving, .blob.leaving).
+const ARRIVE_MS = 450;
+const LEAVE_MS = 400;
+
+// One blob on the stage at x, y (percent of the stage), with its click, right-click and
+// held-press handlers from stage.blobOptions, and its own timer for wandering and hopping.
+// Returns the blob's element, which carries the blob's id as data-blob-id.
+function addBlob(stage, blob, x, y) {
+  const on = stage.blobOptions || {};
+  const element = document.createElement('div');
+  element.className = 'blob';
+  if (blob.id) element.dataset.blobId = blob.id;
+  if (blob.name) {
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', blob.name);
+  } else {
+    element.setAttribute('aria-hidden', 'true');
+  }
+  const size = blob.size || SIZE_BY_STAGE[blob.life_stage];
+  element.innerHTML = '<span class="hopper">' + svg(blob.genes, size) + '</span>';
+  // A stage with data-names writes each blob's name under it.
+  if (blob.name && 'names' in stage.dataset) {
+    const label = document.createElement('span');
+    label.className = 'blob-name';
+    label.setAttribute('aria-hidden', 'true');
+    label.textContent = blob.name;
+    element.appendChild(label);
+  }
+  place(element, x, y, lane(stage));
+  stage.appendChild(element);
+  if (on.onTap || on.onMenu) {
+    element.setAttribute('role', 'button');
+    element.tabIndex = 0;
+  }
+  let held = false;
+  element.addEventListener('click', () => {
+    if (element.classList.contains('leaving')) return; // Enter on a blob already going
+    if (held) { held = false; return; }
+    hop(element);
+    if (on.onTap) on.onTap(blob, element);
+  });
+  element.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); element.click(); }
+    if (event.key === 'ContextMenu' && on.onMenu) { event.preventDefault(); on.onMenu(blob, element); }
+  });
+  if (on.onMenu) {
+    element.addEventListener('contextmenu', (event) => { event.preventDefault(); on.onMenu(blob, element); });
+    element.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      held = false;
+      clearTimeout(element.pressTimer);
+      element.pressTimer = setTimeout(() => { held = true; on.onMenu(blob, element); }, 500);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((type) =>
+      element.addEventListener(type, () => clearTimeout(element.pressTimer)));
+  }
+  if (stillness.matches) return element;
+  const again = () => {
+    if (!document.hidden) {
+      if (Math.random() < 0.5) wander(element, stage); else hop(element);
+    }
+    element.roamTimer = setTimeout(again, 2600 + Math.random() * 3800);
+  };
+  element.roamTimer = setTimeout(again, 400 + Math.random() * 2400);
+  return element;
+}
+
+// Puts the first blobs on a stage, spread evenly across the lane.
 // options.onTap(blob, element) runs after a click's hop, and options.onMenu(blob, element)
 // on a right-click or a press held for half a second. Without them a click only hops.
+// The options stay on the stage, so a blob added later with add() behaves the same.
 function roam(stage, list, options) {
-  const on = options || {};
+  stage.blobOptions = options || {};
   addSharedGradients();
   const area = lane(stage);
   list.forEach((blob, i) => {
-    const element = document.createElement('div');
-    element.className = 'blob';
-    if (blob.name) {
-      element.setAttribute('role', 'img');
-      element.setAttribute('aria-label', blob.name);
-    } else {
-      element.setAttribute('aria-hidden', 'true');
-    }
-    const size = blob.size || SIZE_BY_STAGE[blob.life_stage];
-    element.innerHTML = '<span class="hopper">' + svg(blob.genes, size) + '</span>';
-    // A stage with data-names writes each blob's name under it.
-    if (blob.name && 'names' in stage.dataset) {
-      const label = document.createElement('span');
-      label.className = 'blob-name';
-      label.setAttribute('aria-hidden', 'true');
-      label.textContent = blob.name;
-      element.appendChild(label);
-    }
     const share = list.length === 1 ? 0.5 : i / (list.length - 1);
-    place(element, area.left + share * (area.right - area.left), area.low + Math.random() * (area.high - area.low), area);
-    stage.appendChild(element);
-    if (on.onTap || on.onMenu) {
-      element.setAttribute('role', 'button');
-      element.tabIndex = 0;
-    }
-    let held = false;
-    let pressTimer;
-    element.addEventListener('click', () => {
-      if (held) { held = false; return; }
-      hop(element);
-      if (on.onTap) on.onTap(blob, element);
-    });
-    element.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); element.click(); }
-      if (event.key === 'ContextMenu' && on.onMenu) { event.preventDefault(); on.onMenu(blob, element); }
-    });
-    if (on.onMenu) {
-      element.addEventListener('contextmenu', (event) => { event.preventDefault(); on.onMenu(blob, element); });
-      element.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0) return;
-        held = false;
-        clearTimeout(pressTimer);
-        pressTimer = setTimeout(() => { held = true; on.onMenu(blob, element); }, 500);
-      });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach((type) =>
-        element.addEventListener(type, () => clearTimeout(pressTimer)));
-    }
-    if (stillness.matches) return;
-    const again = () => {
-      if (!document.hidden) {
-        if (Math.random() < 0.5) wander(element, stage); else hop(element);
-      }
-      element.roamTimer = setTimeout(again, 2600 + Math.random() * 3800);
-    };
-    element.roamTimer = setTimeout(again, 400 + Math.random() * 2400);
+    addBlob(stage, blob, area.left + share * (area.right - area.left), area.low + Math.random() * (area.high - area.low));
   });
 }
 
-window.BlobGod = { svg, randomGenes, cleanGenes, roam, SIZE_BY_STAGE };
+// One blob that comes onto a stage already drawn (born, or home from a trip), at a
+// random spot in the lane. It pops in, and the blobs already there stay where they are.
+function add(stage, blob) {
+  addSharedGradients();
+  const area = lane(stage);
+  const element = addBlob(stage, blob,
+    area.left + Math.random() * (area.right - area.left),
+    area.low + Math.random() * (area.high - area.low));
+  if (!stillness.matches) {
+    element.classList.add('arriving');
+    setTimeout(() => element.classList.remove('arriving'), ARRIVE_MS);
+  }
+  return element;
+}
+
+// A blob that leaves the stage (away on a trip, or dead) stops wandering, fades out,
+// then is gone. With reduced motion it is gone at once. A press being held on it is
+// dropped, so its card does not open after it has gone, and so is the keyboard's focus.
+function remove(element) {
+  clearTimeout(element.roamTimer);
+  clearTimeout(element.hopTimer);
+  clearTimeout(element.pressTimer);
+  if (document.activeElement === element) element.blur();
+  if (stillness.matches) { element.remove(); return; }
+  element.classList.add('leaving');
+  setTimeout(() => element.remove(), LEAVE_MS);
+}
+
+window.BlobGod = { svg, randomGenes, cleanGenes, roam, add, remove, SIZE_BY_STAGE };
 })();

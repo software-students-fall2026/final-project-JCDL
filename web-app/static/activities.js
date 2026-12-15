@@ -52,14 +52,15 @@ const LINES = {
 // How long a rest or a game lasts, in milliseconds, unless something ends it sooner.
 const LENGTH = { resting: [6000, 11000], playing: [2500, 4500] };
 
-// Classes that mean a blob is busy: blob.js's walk and jump, and being dragged.
-const BUSY = ['walking', 'hop', 'dragging'];
+// Classes that mean a blob is busy: blob.js's walk and jump, being dragged, and popping
+// onto or fading off the stage as it arrives or leaves (blob.js add and remove).
+const BUSY = ['walking', 'hop', 'dragging', 'arriving', 'leaving'];
 
 // What a blob is doing, from its classes. A dragged blob has no line: the player is
-// holding it.
+// holding it. Nor does a blob popping in or fading out, so its animation shows.
 function activityOf(classes) {
   const has = (name) => classes.indexOf(name) !== -1;
-  if (has('dragging')) return null;
+  if (has('dragging') || has('arriving') || has('leaving')) return null;
   if (has('walking')) return 'wandering';
   if (has('hop')) return 'jumping';
   if (has('resting')) return 'resting';

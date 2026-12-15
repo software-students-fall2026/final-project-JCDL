@@ -121,6 +121,13 @@ body.fullscreen input:focus-visible, body.fullscreen a:focus-visible, body.fulls
 .impact::before { left: 0; --tilt: 24deg; --fly: -9px; }
 .impact::after { right: 0; --tilt: -24deg; --fly: 9px; }
 body.fullscreen .blob { width: calc(clamp(96px, 13vw, 190px) * var(--depth, 1)); }
+/* A blob that comes onto the Meadow (born, or home from a trip) pops in, and one that
+   leaves fades out, without the page reloading. The lengths match blob.js's ARRIVE_MS and LEAVE_MS. */
+.blob.arriving > * { animation: blob-arrive .45s ease-out both; transform-origin: 50% 79%; }
+.blob.leaving { pointer-events: none; }
+.blob.leaving > * { animation: blob-leave .4s ease-in forwards; transform-origin: 50% 79%; }
+@keyframes blob-arrive { 0% { opacity: 0; transform: scale(.3); } 70% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes blob-leave { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(.4); } }
 @media (prefers-reduced-motion: reduce) { .blob, .blob * { animation: none !important; transition: none !important; } }
 
 @keyframes idle { 0%, 100% { transform: scale(1.035, .965) skewX(-1.2deg); } 50% { transform: scale(.975, 1.03) skewX(1.2deg); } }
