@@ -391,6 +391,12 @@ def test_come_home_walks_back_and_ends_the_trip_with_stamina(db):
     assert (stored["location"], stored["expedition_id"]) == ("home", None)
     assert stored["fatigue"] == pytest.approx(fatigue)
     assert _types(db)[-1] == ("expedition_returned", "came_home")
+    # Coming home leaves one snapshot of the stats the player sees.
+    (snapshot,) = stored["stats_history"]
+    assert snapshot["expedition_id"] == trip["_id"]
+    assert snapshot["at"] == trip["ended_at"]
+    assert snapshot["stats"] == stored["stats_now"]
+    assert "luck" not in snapshot["stats"]
 
 
 @pytest.mark.parametrize(
@@ -616,6 +622,8 @@ def test_a_blob_already_home_is_not_given_stamina_twice(db):
     assert _trip(db, blob)["status"] == "finished"
     stored = db.blobs.find_one({"_id": blob["_id"]})
     assert (stored["base"]["stamina"], stored["location"]) == (10, "home")
+    # The snapshot was written with the blob, so closing the trip adds none.
+    assert not stored.get("stats_history")
 
 
 def test_a_breakthrough_brings_news_of_a_new_stat_and_a_rank(db):

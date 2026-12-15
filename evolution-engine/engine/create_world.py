@@ -84,6 +84,7 @@ def make_founder(world_id, now, config, rng):
         "rank": table.RANKS[0],
         "location": "home",
         "expedition_id": None,
+        "stats_history": [],
         "friends": [],
         "times_bred": 0,
         "last_bred_at": None,
