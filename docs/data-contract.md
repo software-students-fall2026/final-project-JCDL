@@ -189,7 +189,7 @@ One blob, from the moment it joins the world. It stays after it dies.
 | `generation` | number | E | 0 for a founder or a wild blob. For a blob born in the world, one more than its higher parent |
 | `life` | object | E | `child_seconds`, `adult_seconds`, `elder_seconds`: this blob's own stage lengths, in game seconds, drawn when it joins the world. Its life ends when `age` reaches their sum. A blob stored before this field existed has none and uses the lengths in `config.life` |
 | `born_at` | time | E | For a founder or a wild blob, when it joined the world |
-| `genes` | object | E | `hue`, `eyes`, `legs`, `spikes`, `shape`, `element`, `pattern`, `sheen`. `hue` is a number, an angle in degrees on the colour wheel. `eyes`, `legs` and `spikes` are whole numbers. `pattern` and `sheen` are plain numbers. They are not drawn yet: the agreed design does not use them, and they are kept so later designs can. `shape` is a Shape and `element` is an Element, see [Enums](#7-enums). `element` is purely cosmetic and has no effect on stats, expeditions or anything else in play |
+| `genes` | object | E | `hue`, `eyes`, `legs`, `spikes`, `shape`, `element`, `pattern`, `sheen`. `hue` is a number, an angle in degrees on the colour wheel. `eyes`, `legs` and `spikes` are whole numbers. `pattern` and `sheen` are plain numbers. Each is drawn as one of a few bands, listed in [game-spec.md, section 3](game-spec.md#pattern-and-sheen). `shape` is a Shape and `element` is an Element, see [Enums](#7-enums). `element` is purely cosmetic and has no effect on stats, expeditions or anything else in play |
 | `mutations` | list of string | E | The stat keys and gene keys that came from a big mutation at birth. Empty for most blobs. Hidden stats are left out when sent to the browser |
 
 **Stats.** What it is capable of.
@@ -504,7 +504,7 @@ Stored as lowercase strings, exactly as written here.
 | World status | `active`, `ended` |
 | Blob origin | `founder`, `born`, `wild` |
 | Shape | `mound`, `dome` |
-| Element | `classic`, `blossom`, `moon`, `forest`, `frost`, `light`, `galaxy`, `shadow`, `drippy`, `storm`, `cake` |
+| Element | `classic`, `blossom`, `moon`, `forest`, `frost`, `light`, `galaxy`, `shadow`, `drippy`, `storm`, `cake`, `bubble`, `chick`, `frog`, `pumpkin`, `lemon`, `ember`, `toadstool`, `watermelon`, `axolotl`, `teacup`, `sushi`, `owl`, `crystal`, `ghost`, `firefly`, `dragon`, `pirate`, `robot`, `witch`, `butterfly`, `rainbow`, `unicorn`, `royal`, `astronaut` |
 | Life stage | `child`, `adult`, `elder` |
 | Love level | `stranger`, `liked`, `cared_for`, `loved`, `beloved` |
 | Rank | `rookie`, `experienced`, `professional`, `hardened`, `veteran`, `master`, `grandmaster` |
