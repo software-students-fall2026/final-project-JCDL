@@ -514,3 +514,11 @@ button.tree-blob:hover { background: #fffbf2; }
 .check-pill.red { background: #f08a7a; }
 .check-warning { padding: 8px 12px; background: #ffe1dc; border: 2.5px solid #c0503c; border-radius: 14px; font-size: 15px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .map-token { transition: none; } }
+
+/* The speed button and its menu. The speed changes game time only; nothing here
+   touches how the blobs move. */
+.speed-choices { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.speed-choice { min-width: 72px; min-height: 48px; padding: 6px 16px; background: #fff; border: 3px solid var(--ink);
+  border-radius: 16px; color: var(--ink); font: 700 18px/1 var(--round); cursor: pointer; }
+.speed-choice[aria-pressed="true"] { background: #7cc4f0; }
+.speed-choice:disabled { cursor: wait; opacity: 0.6; }

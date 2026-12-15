@@ -35,6 +35,10 @@
       <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><path d="M9 4h14v8a7 7 0 0 1-14 0z" fill="#ffd36b" stroke="#3b2a4f" stroke-width="2.5" stroke-linejoin="round"/><path d="M9 7H4c0 5 2 7 5 7M23 7h5c0 5-2 7-5 7M16 19v6M10 27h12" fill="none" stroke="#3b2a4f" stroke-width="2.5" stroke-linecap="round"/></svg>
       Achievements
     </button>
+    <button class="chip small speed" type="button" aria-label="Game speed: {{ speed.label }}. Change it" aria-haspopup="dialog" data-open="speed-menu" data-speed-chip>
+      <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><path d="M4 7l11 9-11 9zM16 7l11 9-11 9z" fill="#7cc4f0" stroke="#3b2a4f" stroke-width="2.5" stroke-linejoin="round"/></svg>
+      <span data-speed-text>{{ speed.label }}</span>
+    </button>
   </div>
 
   <div class="corner bottom-left">
@@ -84,6 +88,7 @@
 <script src="{{ url_for('static', filename='deity.js') }}"></script>
 <script src="{{ url_for('static', filename='map.js') }}"></script>
 <script src="{{ url_for('static', filename='meadow.js') }}"></script>
+<script src="{{ url_for('static', filename='speed.js') }}"></script>
 <dialog class="popup love-info" id="love-info" aria-labelledby="love-info-title">
   <button class="close" type="button" aria-label="Close" data-close><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg></button>
   <h2 id="love-info-title">Your love</h2>
@@ -96,6 +101,17 @@
   <ol class="love-levels" aria-label="Love levels" data-love-levels></ol>
   <button class="btn primary buy" type="button" data-buy="raise_love_cap"></button>
   <p class="deity-word" role="status" data-buy-word="raise_love_cap"></p>
+</dialog>
+<dialog class="popup speed-menu" id="speed-menu" aria-labelledby="speed-menu-title">
+  <button class="close" type="button" aria-label="Close" data-close><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg></button>
+  <h2 id="speed-menu-title">Game speed</h2>
+  <p class="card-line">Speeds up love, trips, growing up, breeding and healing. Your blobs still wander the Meadow at their own pace.</p>
+  <div class="speed-choices" role="group" aria-label="Speeds">
+    {% for choice in speed.choices %}
+    <button class="btn speed-choice" type="button" data-speed="{{ choice.speed }}" aria-pressed="{{ 'true' if choice.current else 'false' }}">{{ choice.label }}</button>
+    {% endfor %}
+  </div>
+  <p class="deity-word" role="status" data-speed-word></p>
 </dialog>
 <dialog class="popup blob-list" id="blob-list" aria-labelledby="blob-list-title">
   <button class="close" type="button" aria-label="Close" data-close><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="#3b2a4f" stroke-width="3.5" stroke-linecap="round"/></svg></button>
