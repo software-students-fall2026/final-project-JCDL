@@ -31,6 +31,9 @@ choices.forEach((button) => {
       window.location.reload();
       return;
     }
+    // No answer yet means the action is still waiting for the engine. Keep the
+    // choices locked, so a second speed is not queued behind the first.
+    if (!answer) return;
     choices.forEach((other) => { other.disabled = false; });
   });
 });

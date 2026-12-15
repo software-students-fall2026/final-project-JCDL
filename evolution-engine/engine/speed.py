@@ -43,15 +43,31 @@ def _is_choice(speed, choices):
     return speed in choices
 
 
-def rescale_timers(db, world_id, pivot, old_speed, new_speed):
-    """Rescale every waiting time of a world for its new speed, around pivot."""
+def _timers_by_collection():
+    """TIMERS grouped as {(collection, which): [fields]}, in their order."""
+    grouped = {}
     for collection, field, which in TIMERS:
-        query = {"world_id": world_id, field: {"$ne": None}, **which}
-        for document in db[collection].find(query, {field: 1}):
-            moved = rescaled(document[field], pivot, old_speed, new_speed)
-            db[collection].update_one(
-                {"_id": document["_id"]}, {"$set": {field: moved}}
-            )
+        key = (collection, tuple(sorted(which.items())))
+        grouped.setdefault(key, []).append(field)
+    return grouped
+
+
+def rescale_timers(db, world_id, pivot, old_speed, new_speed):
+    """Rescale every waiting time of a world for its new speed, around pivot.
+
+    All of one document's times are written in one update, so a trip's
+    `next_change_at` and `doomed_at` can never be left at different speeds.
+    """
+    for (collection, which), fields in _timers_by_collection().items():
+        query = {"world_id": world_id, **dict(which)}
+        for document in db[collection].find(query, dict.fromkeys(fields, 1)):
+            moved = {
+                field: rescaled(document[field], pivot, old_speed, new_speed)
+                for field in fields
+                if document.get(field) is not None
+            }
+            if moved:
+                db[collection].update_one({"_id": document["_id"]}, {"$set": moved})
 
 
 @action_handler("set_speed")
@@ -59,9 +75,11 @@ def set_speed(ctx):
     """Run the world's clock at the speed the player picked.
 
     ctx.config already carries the world's current speed. Picking the speed
-    the world already runs at changes nothing. A world whose old speed is 0
-    or less was frozen, so no game time was counting down and its times keep
-    the real time they have.
+    the world already runs at changes nothing.
+
+    A world whose old speed is 0 or less was frozen, but a trip set off in
+    it still got its times at speed 1 (engine/trips.py, `_speed`). So those
+    times are rescaled from 1.
     """
     speed = ctx.payload.get("speed")
     if not _is_choice(speed, ctx.config["time"]["speed_choices"]):
@@ -70,6 +88,7 @@ def set_speed(ctx):
     if speed == old_speed and ctx.world.get("speed") is not None:
         return
     ctx.db.worlds.update_one({"_id": ctx.world["_id"]}, {"$set": {"speed": speed}})
-    if old_speed > 0 and speed != old_speed:
+    set_at = old_speed if old_speed > 0 else 1
+    if speed != set_at:
         pivot = ctx.world.get("last_tick_at") or ctx.now
-        rescale_timers(ctx.db, ctx.world["_id"], pivot, old_speed, speed)
+        rescale_timers(ctx.db, ctx.world["_id"], pivot, set_at, speed)

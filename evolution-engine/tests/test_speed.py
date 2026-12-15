@@ -7,7 +7,7 @@ import pytest
 
 from engine import clock, speed
 from engine.actions import handle_action
-from engine.clock import world_config, world_speed
+from engine.clock import world_config
 from engine.config import DEFAULT_CONFIG
 from engine.registry import Registry
 
@@ -65,9 +65,9 @@ def test_a_past_time_keeps_its_game_time_gone():
 
 def test_a_world_with_no_speed_runs_at_the_default():
     """Null means config time.speed."""
-    assert world_speed({"speed": None}, _config(5)) == 5
-    assert world_speed({}, _config(5)) == 5
-    assert world_speed({"speed": 60}, _config(5)) == 60
+    assert world_config(_config(5), {"speed": None})["time"]["speed"] == 5
+    assert world_config(_config(5), {})["time"]["speed"] == 5
+    assert world_config(_config(5), {"speed": 60})["time"]["speed"] == 60
 
 
 def test_world_config_changes_only_the_speed():
@@ -219,8 +219,10 @@ def test_picking_the_default_stores_it_without_rescaling(
     assert db.expeditions.find_one({"_id": trip})["next_change_at"] == due
 
 
-def test_a_frozen_world_keeps_its_times(db, add_world, add_action, speed_registry):
-    """At a default speed of 0 no game time was counting down."""
+def test_a_frozen_world_rescales_from_speed_one(
+    db, add_world, add_action, speed_registry
+):
+    """At a speed of 0 a trip still got its times at speed 1 (trips._speed)."""
     config = _config(0)
     world = _world(
         add_world,
@@ -231,7 +233,9 @@ def test_a_frozen_world_keeps_its_times(db, add_world, add_action, speed_registr
     ).inserted_id
     _set(db, add_action, speed_registry, world, 4, config)
     assert db.worlds.find_one({"_id": world["_id"]})["speed"] == 4
-    assert db.expeditions.find_one({"_id": trip})["next_change_at"] == due
+    assert db.expeditions.find_one({"_id": trip})["next_change_at"] == NOW + timedelta(
+        seconds=7.5
+    )
 
 
 def test_the_handler_is_registered():

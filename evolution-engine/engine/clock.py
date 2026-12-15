@@ -57,12 +57,6 @@ TIMERS = (
 )
 
 
-def world_speed(world, config):
-    """How many game seconds pass in one real second in this world."""
-    speed = world.get("speed")
-    return config["time"]["speed"] if speed is None else speed
-
-
 def world_config(config, world):
     """The config as this world sees it: `time.speed` is the world's own speed.
 

@@ -26,6 +26,7 @@ WORLD_FIELDS = {
     "seed",
     "step",
     "generation",
+    "speed",
     "love_pool",
     "love_cap",
     "love_cap_raises",
