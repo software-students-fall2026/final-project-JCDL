@@ -3,7 +3,7 @@
 
    The drawing code is ported from the team's painted-world prototype. A blob's look genes are
    listed in docs/data-contract.md: hue, eyes, legs, spikes, shape, element, pattern and sheen.
-   The design does not draw pattern or sheen yet, so they are accepted and ignored here.
+   Pattern and sheen are drawn as the bands in docs/game-spec.md section 3.
    Size is not a gene: the page passes it in, from the blob's life stage.
 
    Use it from a page as window.BlobGod:
@@ -19,7 +19,10 @@
 const RANGES = { hue: [0, 359] };
 const ELEMENTS = ['classic', 'blossom', 'moon', 'forest', 'frost', 'light', 'galaxy', 'shadow', 'drippy', 'storm', 'cake'];
 const SHAPES = ['mound', 'dome'];
-const DEFAULTS = { hue: 125, eyes: 2, legs: 0, spikes: 0, shape: 'mound', element: 'classic' };
+// Elements whose body has its own colours instead of colours from the hue gene (see colours()).
+const OWN_PALETTE = ['shadow', 'galaxy'];
+// A sheen of 7 is glossy, the look every blob had before sheen was drawn.
+const DEFAULTS = { hue: 125, eyes: 2, legs: 0, spikes: 0, shape: 'mound', element: 'classic', pattern: 0, sheen: 7 };
 const SIZE_BY_STAGE = { child: 60, adult: 85, elder: 95 };
 
 function randomInt(low, high) { return Math.floor(Math.random() * (high - low + 1)) + low; }
@@ -28,6 +31,22 @@ function whole(value, low, high, fallback) {
   const number = Math.round(Number(value));
   return Number.isFinite(number) ? Math.min(high, Math.max(low, number)) : fallback;
 }
+// Like whole(), but keeps the decimals. Only a number, or a string holding one, counts.
+function between(value, low, high, fallback) {
+  const given = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '');
+  const number = given ? Number(value) : NaN;
+  return Number.isFinite(number) ? Math.min(high, Math.max(low, number)) : fallback;
+}
+
+// The bands of docs/game-spec.md section 3: each name holds every value below its limit.
+const PATTERN_BANDS = [[2, 'none'], [4, 'freckles'], [6, 'spots'], [8, 'stripes'], [9.5, 'hearts']];
+const SHEEN_BANDS = [[3, 'matte'], [6, 'soft'], [8, 'glossy'], [9.5, 'pearl']];
+function band(value, bands, last) {
+  for (const [limit, name] of bands) if (value < limit) return name;
+  return last;
+}
+function patternBand(value) { return band(value, PATTERN_BANDS, 'stars'); }
+function sheenBand(value) { return band(value, SHEEN_BANDS, 'holo'); }
 
 // Decorative blobs are kept plain: a colour, a few eyes and a shape, with no legs, spikes or
 // element add-ons, so they don't show off looks a player has to breed for.
@@ -53,6 +72,8 @@ function cleanGenes(genes, size) {
     spikes: whole(g.spikes, 0, 12, 0),
     shape: SHAPES.includes(g.shape) ? g.shape : DEFAULTS.shape,
     element: ELEMENTS.includes(g.element) ? g.element : DEFAULTS.element,
+    pattern: between(g.pattern, 0, 10, DEFAULTS.pattern),
+    sheen: between(g.sheen, 0, 10, DEFAULTS.sheen),
     size: whole(size, 30, 100, SIZE_BY_STAGE.adult),
   };
 }
@@ -98,8 +119,9 @@ function flower(x, y, r) {
     + `<circle cx="${n(x - r * 0.1)}" cy="${n(y - r * 0.08)}" r="${n(r * 0.06)}" fill="#ffe27a"/><circle cx="${n(x + r * 0.12)}" cy="${n(y)}" r="${n(r * 0.06)}" fill="#ffe27a"/><circle cx="${n(x)}" cy="${n(y + r * 0.13)}" r="${n(r * 0.06)}" fill="#ffe27a"/>`;
 }
 
-function sparkle(x, y, s, delay) {
-  return `<path class="light" style="animation-delay:${delay}s" d="M${n(x)},${n(y - s)} Q${n(x + s * 0.15)},${n(y - s * 0.15)} ${n(x + s)},${n(y)} Q${n(x + s * 0.15)},${n(y + s * 0.15)} ${n(x)},${n(y + s)} Q${n(x - s * 0.15)},${n(y + s * 0.15)} ${n(x - s)},${n(y)} Q${n(x - s * 0.15)},${n(y - s * 0.15)} ${n(x)},${n(y - s)} Z" fill="#fff"/>`;
+// A four-point twinkle. `outline` is an optional extra attribute, such as a stroke.
+function sparkle(x, y, s, delay, outline) {
+  return `<path class="light" style="animation-delay:${delay}s" d="M${n(x)},${n(y - s)} Q${n(x + s * 0.15)},${n(y - s * 0.15)} ${n(x + s)},${n(y)} Q${n(x + s * 0.15)},${n(y + s * 0.15)} ${n(x)},${n(y + s)} Q${n(x - s * 0.15)},${n(y + s * 0.15)} ${n(x - s)},${n(y)} Q${n(x - s * 0.15)},${n(y - s * 0.15)} ${n(x)},${n(y - s)} Z" fill="#fff"${outline ? ' ' + outline : ''}/>`;
 }
 function leaf(x, y, degrees, length) {
   const l = length;
@@ -214,6 +236,47 @@ function elementParts(genes, W, H, random) {
   return { back, inside, top };
 }
 
+// A heart and a five-point star, drawn about (0, 0) and about 13 and 12 across.
+const HEART = 'M0,3 C-6,-2 -6,-7 -2.5,-7 C-1,-7 0,-6 0,-5 C0,-6 1,-7 2.5,-7 C6,-7 6,-2 0,3 Z';
+const STAR = '0.0,-6.0 1.5,-2.1 5.7,-1.9 2.5,0.8 3.5,4.9 0.0,2.6 -3.5,4.9 -2.5,0.8 -5.7,-1.9 -1.5,-2.1';
+
+// Where each pattern's marks go, from the reference drawings at size 80 (W 52.8, H 84):
+// [x, y, radius or scale]. Fixed, so a blob looks the same every time it is drawn.
+const FRECKLES = [[-25, -43, 1.3], [-29, -40, 1.1], [-22, -40.8, 1], [25, -43, 1.3], [29, -40, 1.1], [22, -40.8, 1], [-6, -68, 1.2], [4, -72, 1.3], [10, -66, 1]];
+const SPOTS = [[-34, -62, 8], [30, -70, 6], [40, -28, 7], [-40, -20, 6], [-8, -12, 5], [12, -80, 3.5], [22, -12, 3.5]];
+const STRIPES = [[-70, -88], [-22, -38], [-4, -18]];
+const HEARTS = [[-34, -62, 1.5], [30, -68, 1.2], [38, -24, 1.4], [-40, -18, 1.1], [-6, -10, 1], [10, -78, 0.9]];
+const STARS = [[-34, -62, 1.4], [30, -68, 1.1], [38, -24, 1.3], [-40, -18, 1], [-6, -10, 0.9], [10, -78, 0.8]];
+
+// The pattern, drawn inside the body under the face, in a deeper shade of the blob's own colour.
+function patternLayer(genes, W, H, c) {
+  const kind = patternBand(genes.pattern);
+  if (kind === 'none') return '';
+  const x = (value) => n((W * value) / 52.8);
+  const y = (value) => n((H * value) / 84);
+  const unit = W / 52.8;
+  const own = OWN_PALETTE.includes(genes.element);
+  const deep = own ? c.edge : `hsl(${genes.hue} 65% 60%)`;
+  const placed = (shape, [px, py, scale]) => `<${shape} transform="translate(${x(px)} ${y(py)}) scale(${(scale * unit).toFixed(3)})"/>`;
+
+  if (kind === 'freckles') {
+    return `<g fill="hsl(${(genes.hue + 330) % 360} 45% 40%)" opacity=".6">`
+      + FRECKLES.map(([px, py, r]) => `<circle cx="${x(px)}" cy="${y(py)}" r="${n(r * unit)}"/>`).join('') + '</g>';
+  }
+  if (kind === 'spots') {
+    return `<g fill="${deep}" opacity="${own ? '.35' : '.45'}">`
+      + SPOTS.map(([px, py, r]) => `<circle cx="${x(px)}" cy="${y(py)}" r="${n(r * unit)}"/>`).join('') + '</g>';
+  }
+  if (kind === 'stripes') {
+    return `<g fill="none" stroke="${deep}" stroke-width="${n(7 * unit)}" opacity="${own ? '.35' : '.42'}">`
+      + STRIPES.map(([edge, middle]) => `<path d="M${x(-60)},${y(edge)} Q0,${y(middle)} ${x(60)},${y(edge)}"/>`).join('') + '</g>';
+  }
+  if (kind === 'hearts') {
+    return `<g fill="#ff7fae">` + HEARTS.map((spot) => placed(`path d="${HEART}"`, spot)).join('') + '</g>';
+  }
+  return `<g fill="#ffe27a" stroke="#d9a520" stroke-width=".5">` + STARS.map((spot) => placed(`polygon points="${STAR}"`, spot)).join('') + '</g>';
+}
+
 function bodyPath(shape, W, H) {
   if (shape === 'dome') {
     return `M0,0 C${n(W * 0.7)},0 ${n(W * 1.04)},${n(-H * 0.06)} ${n(W)},${n(-H * 0.3)} C${n(W)},${n(-H * 0.66)} ${n(W * 0.62)},${n(-H)} 0,${n(-H)} `
@@ -252,19 +315,42 @@ function blobSVG(genes) {
   }
 
   const outline = `<path id="${id}b" d="${bodyPath(genes.shape, W, H)}"/>`;
+  // Sheen: matte has no glow, glints, white rim or shine; soft has them faint; glossy is the
+  // look every blob had before sheen was drawn; pearl and holo add a sheen over the body.
+  const sheen = sheenBand(genes.sheen);
+  const matte = sheen === 'matte';
+  const soft = sheen === 'soft';
+  const overlay = sheen === 'pearl' || sheen === 'holo';
+  const glints = !matte && !soft;
+
   let inner = `<use href="#${id}b" fill="url(#${id})"/>`;
-  inner += `<ellipse cx="0" cy="${n(-H * 0.34)}" rx="${n(W * 0.72)}" ry="${n(H * 0.36)}" fill="url(#${id}k)"/>`;
-  inner += parts.inside;
-  inner += sparkle(W * 0.42, -H * 0.66, W * 0.055, -random() * 2) + sparkle(-W * 0.6, -H * 0.2, W * 0.04, -random() * 2);
-  for (let i = 0; i < 7; i++) {
-    inner += `<circle cx="${n((random() - 0.5) * W * 1.6)}" cy="${n(-H * (0.06 + random() * 0.85))}" r="${n(W * (0.01 + random() * 0.014))}" fill="#fff" opacity="${n(0.45 + random() * 0.4)}"/>`;
+  if (!matte) {
+    inner += `<ellipse cx="0" cy="${n(-H * 0.34)}" rx="${n(W * 0.72)}" ry="${n(H * 0.36)}" fill="url(#${id}k)"${soft ? ' opacity=".5"' : ''}/>`;
   }
-  inner += `<use href="#${id}b" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="${n(W * 0.1)}"/>`
-    + `<use href="#${id}b" fill="none" stroke="url(#${id}r)" stroke-width="${n(W * 0.22)}"/>`;
+  inner += patternLayer(genes, W, H, c);
+  inner += parts.inside;
+  if (overlay) inner += `<use href="#${id}b" fill="url(#${id}s)"/>`;
+  // The glints are worked out for every sheen, so the random numbers after them, such as when
+  // each eye blinks, stay the same whatever the sheen.
+  let sparkles = sparkle(W * 0.42, -H * 0.66, W * 0.055, -random() * 2) + sparkle(-W * 0.6, -H * 0.2, W * 0.04, -random() * 2);
+  for (let i = 0; i < 7; i++) {
+    sparkles += `<circle cx="${n((random() - 0.5) * W * 1.6)}" cy="${n(-H * (0.06 + random() * 0.85))}" r="${n(W * (0.01 + random() * 0.014))}" fill="#fff" opacity="${n(0.45 + random() * 0.4)}"/>`;
+  }
+  if (glints) inner += sparkles;
+  if (soft) {
+    inner += `<use href="#${id}b" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="${n(W * 0.1)}"/>`;
+  } else if (overlay) {
+    inner += `<use href="#${id}b" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${n(W * 0.12)}"/>`;
+  } else if (!matte) {
+    inner += `<use href="#${id}b" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="${n(W * 0.1)}"/>`;
+  }
+  if (!matte) inner += `<use href="#${id}b" fill="none" stroke="url(#${id}r)" stroke-width="${n(W * 0.22)}"/>`;
+  let drops = '';
   for (let i = 0; i < 6; i++) {
     const x = (random() - 0.5) * W * 1.5, y = -H * (0.1 + random() * 0.32), r = W * (0.022 + random() * 0.026);
-    inner += `<path d="M${n(x)},${n(y - r * 1.9)} C${n(x + r)},${n(y - r * 0.3)} ${n(x + r)},${n(y + r)} ${n(x)},${n(y + r)} C${n(x - r)},${n(y + r)} ${n(x - r)},${n(y - r * 0.3)} ${n(x)},${n(y - r * 1.9)} Z" fill="#fff" opacity=".85"/>`;
+    drops += `<path d="M${n(x)},${n(y - r * 1.9)} C${n(x + r)},${n(y - r * 0.3)} ${n(x + r)},${n(y + r)} ${n(x)},${n(y + r)} C${n(x - r)},${n(y + r)} ${n(x - r)},${n(y - r * 0.3)} ${n(x)},${n(y - r * 1.9)} Z" fill="#fff" opacity=".85"/>`;
   }
+  if (glints) inner += drops;
 
   const eye = W * (genes.eyes <= 2 ? 0.052 : 0.046);
   const pen = `fill="none" stroke="${c.face}" stroke-width="${n(eye * 0.7)}" stroke-linecap="round" stroke-linejoin="round"`;
@@ -293,19 +379,39 @@ function blobSVG(genes) {
 
   const [sx, sy] = SHINE_SPOT[genes.shape];
   const shineX = W * sx, shineY = H * sy;
-  inner += `<ellipse cx="${n(shineX + W * 0.1)}" cy="${n(shineY)}" rx="${n(W * 0.5)}" ry="${n(H * 0.2)}" transform="rotate(-24 ${n(shineX)} ${n(shineY)})" fill="url(#${id}g)"/>`
+  const shine = `<ellipse cx="${n(shineX + W * 0.1)}" cy="${n(shineY)}" rx="${n(W * 0.5)}" ry="${n(H * 0.2)}" transform="rotate(-24 ${n(shineX)} ${n(shineY)})" fill="url(#${id}g)"/>`
     + `<ellipse cx="${n(shineX)}" cy="${n(shineY)}" rx="${n(W * 0.15)}" ry="${n(H * 0.045)}" transform="rotate(-40 ${n(shineX)} ${n(shineY)})" fill="#fff" opacity=".95"/>`
     + `<circle cx="${n(shineX - W * 0.16)}" cy="${n(shineY + H * 0.15)}" r="${n(W * 0.035)}" fill="#fff" opacity=".9"/>`;
+  if (soft) inner += `<g opacity=".45">${shine}</g>`;
+  else if (!matte) inner += shine;
 
   // On the grass: a pool of the slime's own light (golden light only) and a soft shadow under it.
   const idleDelay = -(random() * 2.2).toFixed(2);
   const ground = `<ellipse class="pool" cx="0" cy="${n(H * 0.02)}" rx="${n(W * 1.7)}" ry="${n(W * 0.5)}" fill="url(#${id}p)"/>`
     + `<ellipse class="shadow" cx="${n(W * 0.08)}" cy="${n(H * 0.02)}" rx="${n(W * 1.06)}" ry="${n(W * 0.2)}" fill="#1a1426" opacity=".32"/>`;
 
+  // Pearl and holo: a sheen over the whole body, and holo twinkles beside the head.
+  const OVERLAYS = {
+    pearl: [['#ffd6f0', '.55'], ['#d6fbff', '.45'], ['#fff1cf', '.55']],
+    holo: [['#ff9ad5', '.5'], ['#9ad8ff', '.5'], ['#b6ffb0', '.5'], ['#fff59a', '.5'], ['#d3a6ff', '.5']],
+  };
+  let sheenDef = '', front = parts.top;
+  if (overlay) {
+    const stops = OVERLAYS[sheen];
+    sheenDef = `<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1">`
+      + stops.map(([colour, opacity], i) => `<stop offset="${n(i / (stops.length - 1))}" stop-color="${colour}" stop-opacity="${opacity}"/>`).join('')
+      + '</linearGradient>';
+  }
+  if (sheen === 'holo') {
+    front += sparkle((W * -50) / 52.8, (H * -78) / 84, W * 0.095, -0.5, `stroke="#9b7be0" stroke-width="${n(W * 0.024)}"`)
+      + sparkle((W * 50) / 52.8, (H * -66) / 84, W * 0.076, -1.4, `stroke="#9b7be0" stroke-width="${n(W * 0.023)}"`);
+  }
+
   const style = `--shift:${n(W * 0.12)}px;--jump:${n(H * 0.55)}px;filter:drop-shadow(0 0 8px ${c.glow})`;
   return `<svg viewBox="-90 -150 180 190" style="${style}" aria-hidden="true"><defs>${outline}`
     + `<clipPath id="${id}c"><use href="#${id}b"/></clipPath><clipPath id="${id}m"><path d="${openPath}"/></clipPath>`
-    + `<linearGradient id="${id}" x1="0.3" y1="0" x2="0.7" y2="1"><stop offset="0" stop-color="${c.top}"/><stop offset="1" stop-color="${c.bottom}"/></linearGradient>`
+    + `<linearGradient id="${id}" x1="0.3" y1="0" x2="0.7" y2="1"><stop offset="0" stop-color="${matte ? c.mid : c.top}"/><stop offset="1" stop-color="${c.bottom}"/></linearGradient>`
+    + sheenDef
     + `<radialGradient id="${id}k"><stop offset="0" stop-color="${c.core}" stop-opacity=".6"/><stop offset="1" stop-color="${c.core}" stop-opacity="0"/></radialGradient>`
     + `<linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0.5" stop-color="${c.rim}" stop-opacity="0"/><stop offset="0.97" stop-color="${c.rim}" stop-opacity=".95"/></linearGradient>`
     + `<radialGradient id="${id}g"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`
@@ -313,7 +419,7 @@ function blobSVG(genes) {
     + ground
     + `<g class="jumper"><g class="squash" style="animation-delay:${idleDelay}s">${behind}`
     + `<use class="edge" href="#${id}b" fill="none" stroke="${c.edge}" stroke-opacity=".7" stroke-width="${n(W * 0.045)}" stroke-linejoin="round"/>`
-    + `<g clip-path="url(#${id}c)">${inner}</g>${parts.top}</g></g></svg>`;
+    + `<g clip-path="url(#${id}c)">${inner}</g>${front}</g></g></svg>`;
 }
 
 // Gradients some elements draw with, added to the page once.
@@ -330,6 +436,10 @@ function addSharedGradients() {
 }
 
 function svg(genes, size) { return blobSVG(cleanGenes(genes, size)); }
+
+// Node's test runner loads the drawing code without a page; the rest needs a browser.
+if (typeof module !== 'undefined') module.exports = { svg, cleanGenes, patternBand, sheenBand, ELEMENTS, SHAPES };
+if (typeof window === 'undefined') return;
 
 // ---------- wandering and hopping ----------
 const stillness = window.matchMedia('(prefers-reduced-motion: reduce)');
