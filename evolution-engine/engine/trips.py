@@ -294,7 +294,8 @@ def _come_home(ctx, blob, trip, at):
 
     The blob is written before the trip is closed. If the engine stops in
     between, the next step finds the blob already home and only closes the
-    trip, so the Stamina is never given twice.
+    trip, so the Stamina is never given twice and `stats_history` gets one
+    entry for the trip.
     """
     if blob.get("expedition_id") != trip["_id"]:
         _close(ctx, trip, CAME_HOME, at, trip.get("stamina_gain"))
@@ -307,10 +308,26 @@ def _come_home(ctx, blob, trip, at):
     if gain > 0:
         blob.update(apply_gains(blob, {"stamina": gain}, blob["rank"], ctx.config))
     blob["location"], blob["expedition_id"] = HOME, None
+    # One snapshot of the stats the player sees, for the graphs in the bio.
+    # It is written with the blob, so a trip never adds two.
+    snapshot = {
+        "at": at,
+        "expedition_id": trip["_id"],
+        "stats": dict(blob["stats_now"]),
+    }
+    blob["stats_history"] = [*(blob.get("stats_history") or []), snapshot]
     _save(
         ctx,
         blob,
-        ("base", "stats_now", "health_now", "fatigue", "location", "expedition_id"),
+        (
+            "base",
+            "stats_now",
+            "health_now",
+            "fatigue",
+            "location",
+            "expedition_id",
+            "stats_history",
+        ),
     )
     _close(ctx, trip, CAME_HOME, at, gain)
 

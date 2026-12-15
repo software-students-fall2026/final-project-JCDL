@@ -148,6 +148,7 @@ def make_child(inherited, world_id, now, config, rng):
         "location": HOME,
         "expedition_id": None,
         "checkpoint_visits": {},
+        "stats_history": [],
         "friends": [],
         "times_bred": 0,
         "last_bred_at": None,

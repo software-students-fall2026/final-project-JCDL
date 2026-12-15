@@ -1,7 +1,8 @@
 /* A blob's stats card: the pop-up that opens when the player right-clicks a blob, or
    presses and holds it, on the Meadow. It follows the blob pop-up in the design canvas:
    the blob and its name on top, then a "Right now" tab (health, fatigue, love) and an
-   "About" tab (stats, generation, parents).
+   "About" tab (stats, generation, parents). Pressing a stat under "About" shows a graph
+   of that stat: one point for each expedition the blob has come home from.
 
    A blob on an expedition shows its trip under "Right now": where it is, how long is
    left, and what it has gained. The buttons under the tabs are the things the player
@@ -149,7 +150,11 @@ function aboutTab(card) {
   const mutated = new Set(card.mutations || []);
   STATS.forEach(([key, label]) => {
     if (!(key in stats)) return; // an evolved stat the blob lacks is missing, never zero
-    const row = el('div', 'stat-row');
+    const row = el('button', 'stat-row');
+    row.type = 'button';
+    row.style.cssText = 'font: inherit; color: inherit; cursor: pointer; text-align: left;';
+    row.title = 'See how ' + label + ' has changed';
+    row.addEventListener('click', () => { view = 'graph'; graphKey = key; readHistory(card); draw(card); });
     const value = el('strong', '', String(whole(stats[key])));
     row.append(el('span', '', label), value);
     if (mutated.has(key)) {
@@ -160,6 +165,7 @@ function aboutTab(card) {
     grid.appendChild(row);
   });
   box.appendChild(grid);
+  box.appendChild(el('p', 'rel-note', 'Press a stat to see how it has changed.'));
   const parents = (card.parents || []).length ? card.parents.join(' and ') : 'A founder, with no parents in this world';
   const family = el('p', 'card-line');
   family.append(el('strong', '', 'Parents: '), document.createTextNode(parents));
@@ -171,6 +177,128 @@ function aboutTab(card) {
   generation.append(el('strong', '', 'Generation: '), document.createTextNode(band));
   box.appendChild(generation);
   return box;
+}
+
+// ---- The graph of one stat: a point for each trip home ----
+
+// The points of one stat: the trip's number and the stat's value then. A trip from
+// before the blob had the stat (an evolved one) has no point.
+function series(history, key) {
+  return (history || [])
+    .filter((entry) => entry && entry.stats && typeof entry.stats[key] === 'number')
+    .map((entry) => ({ trip: entry.trip, value: entry.stats[key] }));
+}
+
+// Whole numbers for the up-and-down axis: the lowest and highest line, and each line
+// between. Never below 0, and never fewer than two steps apart.
+function scale(values) {
+  let low = Math.floor(Math.min(...values));
+  let high = Math.ceil(Math.max(...values));
+  if (high - low < 2) { low = Math.max(0, low - 1); high = Math.max(high + 1, low + 2); }
+  const step = Math.ceil((high - low) / 4);
+  const ticks = [];
+  for (let tick = low; tick < high; tick += step) ticks.push(tick);
+  ticks.push(ticks[ticks.length - 1] + step);
+  return { low, high: ticks[ticks.length - 1], ticks };
+}
+
+// Where each point sits in a box: x by its place in the row, y by its value.
+function plot(points, range, box) {
+  const wide = box.right - box.left;
+  const tall = box.bottom - box.top;
+  return points.map((point, place) => ({
+    x: box.left + (points.length > 1 ? (place / (points.length - 1)) * wide : wide / 2),
+    y: box.bottom - ((point.value - range.low) / (range.high - range.low)) * tall,
+  }));
+}
+
+// A value as the graph shows it: to one decimal, with no trailing zero.
+function tenth(value) { return String(Math.round(value * 10) / 10); }
+
+function svg(tag, attributes, text) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  Object.entries(attributes || {}).forEach(([name, value]) => node.setAttribute(name, value));
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+const INK = '#3b2a4f';
+const BOX = { left: 54, right: 388, top: 14, bottom: 176 };
+
+function chart(points, label) {
+  const range = scale(points.map((point) => point.value));
+  const spots = plot(points, range, BOX);
+  const picture = svg('svg', { viewBox: '0 0 400 226', role: 'img' });
+  picture.style.cssText = 'display: block; width: 100%; height: auto; background: #fff; border: 2px solid ' + INK + '; border-radius: 14px;';
+  const told = points.map((point) => 'trip ' + point.trip + ': ' + tenth(point.value)).join(', ');
+  picture.setAttribute('aria-label', label + ' after each trip home. ' + told);
+  const small = { 'font-size': 12, fill: INK, 'font-family': 'inherit' };
+  // The up-and-down axis: a line and a number for each step, and the stat's name.
+  range.ticks.forEach((tick) => {
+    const y = BOX.bottom - ((tick - range.low) / (range.high - range.low)) * (BOX.bottom - BOX.top);
+    picture.append(
+      svg('line', { x1: BOX.left, x2: BOX.right, y1: y, y2: y, stroke: '#eadfcd', 'stroke-width': 1 }),
+      svg('text', { ...small, x: BOX.left - 8, y: y + 4, 'text-anchor': 'end' }, String(tick)),
+    );
+  });
+  picture.append(svg('text', {
+    ...small, 'font-weight': 600, 'text-anchor': 'middle', transform: 'translate(14 ' + (BOX.top + BOX.bottom) / 2 + ') rotate(-90)',
+  }, label));
+  // The side-to-side axis: the trip's number under its point, and what the numbers count.
+  const every = Math.ceil(points.length / 8);
+  points.forEach((point, place) => {
+    if (place % every && place !== points.length - 1) return;
+    if (place !== points.length - 1 && points.length - 1 - place < every) return;
+    picture.append(svg('text', { ...small, x: spots[place].x, y: BOX.bottom + 18, 'text-anchor': 'middle' }, String(point.trip)));
+  });
+  picture.append(
+    svg('text', { ...small, 'font-weight': 600, x: (BOX.left + BOX.right) / 2, y: 216, 'text-anchor': 'middle' }, 'Trips home'),
+    svg('path', { d: 'M' + BOX.left + ' ' + BOX.top + 'V' + BOX.bottom + 'H' + BOX.right, fill: 'none', stroke: INK, 'stroke-width': 2 }),
+  );
+  if (spots.length > 1) {
+    const line = spots.map((spot) => spot.x.toFixed(1) + ' ' + spot.y.toFixed(1)).join('L');
+    picture.append(svg('path', { d: 'M' + line, fill: 'none', stroke: INK, 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  }
+  spots.forEach((spot, place) => {
+    const dot = svg('circle', { cx: spot.x, cy: spot.y, r: points.length > 20 ? 3 : 5, fill: '#ffd36b', stroke: INK, 'stroke-width': 2 });
+    dot.appendChild(svg('title', {}, 'Trip ' + points[place].trip + ': ' + tenth(points[place].value)));
+    picture.appendChild(dot);
+  });
+  return picture;
+}
+
+// Ask the server for the open blob's history. The answer is kept by blob, so going
+// from one stat to the next shows at once, and it is read again each time a graph opens.
+function readHistory(card) {
+  const id = shownId;
+  if (histories[id] === undefined) histories[id] = null;
+  fetch('/blobs/' + encodeURIComponent(id) + '/stats-history', { headers: { Accept: 'application/json' } })
+    .then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error('no history'))))
+    .then((data) => { histories[id] = data.history || []; })
+    .catch(() => { if (!histories[id]) histories[id] = false; })
+    .then(() => { if (dialog.open && shownId === id && view === 'graph') draw(shown || card); });
+}
+
+function graph(card) {
+  const label = (STATS.find(([key]) => key === graphKey) || [null, words(graphKey)])[1];
+  const who = card.name || 'This blob';
+  const name = el('h2', '', (card.name || 'A blob') + "'s " + label);
+  name.id = 'blob-card-name';
+  const back = el('button', 'rel-back', '← Back to ' + (card.name || 'the blob'));
+  back.type = 'button';
+  back.addEventListener('click', () => { view = 'card'; tab = 'about'; draw(card); });
+  const now = el('p', 'card-line');
+  now.append(el('strong', '', 'Now: '), document.createTextNode(String(whole((card.stats || {})[graphKey]))));
+  const body = el('div', 'card-tab');
+  const history = histories[shownId];
+  const points = series(history, graphKey);
+  const note = who + ' gets a point each time it comes home from an expedition.';
+  if (history === null) body.append(el('p', 'rel-note', 'Looking it up...'));
+  else if (history === false) body.append(el('p', 'rel-note', 'The graph could not be read. Try again in a moment.'));
+  else if (!points.length) body.append(el('p', 'card-line', 'No trips home yet.'), el('p', 'rel-note', note));
+  else body.append(chart(points, label), el('p', 'rel-note', note));
+  dialog.append(closeButton(), name, back, now, body);
+  back.focus();
 }
 
 function closeButton() {
@@ -247,6 +375,8 @@ let shownId = null;
 let everyone = {};
 let tab = 'now';
 let view = 'card';
+let graphKey = null;
+const histories = {};
 
 function build() {
   dialog = el('dialog', 'popup blob-card');
@@ -259,6 +389,7 @@ function build() {
 function draw(card) {
   dialog.replaceChildren();
   if (view === 'rel') { relationships(card); return; }
+  if (view === 'graph') { graph(card); return; }
   const close = closeButton();
 
   const top = el('div', 'card-top');
@@ -307,5 +438,7 @@ function update(card) {
   if (dialog && dialog.open && shown === card) draw(card);
 }
 
+if (typeof module !== 'undefined') module.exports = { series, scale, plot };
+if (typeof window === 'undefined') return;
 window.BlobCard = { open, update };
 })();

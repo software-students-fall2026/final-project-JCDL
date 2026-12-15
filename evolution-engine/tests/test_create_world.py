@@ -36,6 +36,7 @@ WORLD_FIELDS = {
     "meadow_expansions",
 }
 BLOB_FIELDS = {
+    "stats_history",
     "world_id", "name", "named_by_player", "origin", "parents", "found_by",
     "generation", "born_at", "genes", "mutations", "base", "evolved", "stats_now",
     "hidden", "age", "life_stage", "health_now", "fatigue", "love", "love_level",
@@ -81,6 +82,7 @@ def test_a_new_world_has_four_adult_founders_at_home(db):
             True,
         )
         assert blob["evolved"] == {}
+        assert blob["stats_history"] == []
         assert blob["stats_now"] == blob["base"]
         assert blob["health_now"] == blob["base"]["health"]
 
