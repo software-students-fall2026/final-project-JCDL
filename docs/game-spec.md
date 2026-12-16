@@ -129,11 +129,11 @@ A state describes a blob right now. It is not a stat. Every state is shown to th
 | Rank | Its experience (section 10) |
 | Location | At home in the Meadow, travelling (towards a checkpoint or on the way home), or waiting at a checkpoint |
 
-**What a blob is doing.** Next to its location, the game shows a short line about what the blob is up to, picked at random from a list for that location: a funny line about the journey for a travelling blob, one about camp for a blob waiting at a checkpoint, and one about its current activity for a blob at home. The lines are for colour only and change nothing in the rules.
+**What a blob is doing.** Now and then a blob at home shows a bubble with a short line about its current activity, picked at random from a list for that activity. A blob that is away shows where it is on its card: exploring a biome, waiting at a checkpoint or walking home. The lines are for colour only and change nothing in the rules.
 
 ## 6. Life at home
 
-Blobs at home act on their own. The player does not control them.
+Blobs at home act on their own. The player does not control them, apart from moving them: the player can pick a blob up and put it down elsewhere in the Meadow, and it wanders on from there. Where a blob stands is for show and changes nothing in the rules.
 
 - **Activities.** A blob at home wanders, rests, plays, jumps and spends time with other blobs. Each activity has its own animation. Activities are for show: they do not change stats or love.
 - **Friendships.** Blobs at home grow close to each other over time. Friendships are real: they are remembered, they are shown to the player, and closer friends are more likely to have children together (section 9). See below.
@@ -220,7 +220,7 @@ Rank is experience, separate from stats. From lowest to highest: Rookie, Experie
 
 Deity points are the god's own currency, and they are rare.
 
-**Earning.** A world earns deity points through achievements. The player can see which achievements the world has earned.
+**Earning.** A world earns deity points through achievements. Every achievement is announced in the news. The Achievements panel shows which of the others the world has earned. Checkpoints are shown on the map instead: each checkpoint no blob of the world has cleared yet shows the deity points its first clearing pays (section 12).
 
 Achievements that can repeat:
 
@@ -229,7 +229,6 @@ Achievements that can repeat:
 Achievements earned once per world, or once for each item named:
 
 - **A checkpoint cleared for the first time.** Once per checkpoint.
-- **A biome fully cleared.** All three of its checkpoints. Once per biome.
 - **A new evolved stat.** The first time any blob of the world gains it. Once per evolved stat.
 - **A new rank.** The first time any blob of the world reaches it. Once per rank.
 - **The first blob made Beloved.**
@@ -254,7 +253,7 @@ More may be added. Ideas for them are collected in [ideas/achievements.md](ideas
 
 **The concept.** The player picks a blob at home and sends it into an open biome. Any blob can go, whatever its age. Inside the biome the blob meets three checkpoints in order. Between checkpoints it travels. At a checkpoint it faces a challenge that tests certain stats. If it lives, it stops there and waits for the player, who chooses whether it keeps going to the next checkpoint or comes home. Every checkpoint further offers bigger gains and a bigger chance of dying, and the player decides when to stop. What happens at a checkpoint is decided by one roll, made in secret when the blob sets off towards it (see One roll). A blob the roll dooms dies somewhere on the way, not at the checkpoint itself, so a death can come at any moment. Nothing is gained on the way between checkpoints. The player sees what happened at a checkpoint when the blob gets there, and its gains, a new rank and any achievements arrive at that moment.
 
-**The map.** Expeditions are shown on a map of each biome, in a pop-up over the Meadow. The map shows the way from the Meadow to the biome's three checkpoints, and each blob that is out there as a token on its way or at the checkpoint where it waits. There is one map per biome. A biome that is not open yet is shown locked, and the player can open it there with deity points (section 11). Several blobs can be out at once, in the same biome or in different ones. The map is where the player sends a blob, and where they choose for a blob that waits at a checkpoint. A blob that is away can also be found on the map from its own card. The button that opens the map shows how many blobs are waiting at a checkpoint, exploring (travelling towards one) and coming home, leaving out any count that is 0. How a token moves on the map is for show and changes nothing in the rules. How the map looks is described in [ideas/expeditions.md](ideas/expeditions.md).
+**The map.** Expeditions are shown on a map of each biome, in a pop-up over the Meadow. The map shows the way from the Meadow only as far as the world's blobs have gone: the trail appears behind a blob as it walks, and a checkpoint appears once any blob of the world has reached it, and stays for the rest of the world. Each checkpoint not yet cleared, and the choice to keep going, shows the deity points that clearing new checkpoints would pay. The map also shows each blob that is out there as a token on its way or at the checkpoint where it waits. There is one map per biome. A biome that is not open yet is shown locked, and the player can open it there with deity points (section 11). Several blobs can be out at once, in the same biome or in different ones. The map is where the player sends a blob, and where they choose for a blob that waits at a checkpoint. A blob that is away can also be found on the map from its own card. The button that opens the map shows how many blobs are waiting at a checkpoint, exploring (travelling towards one) and coming home, leaving out any count that is 0. How a token moves on the map is for show and changes nothing in the rules. How the map looks is described in [ideas/expeditions.md](ideas/expeditions.md).
 
 **Before sending.** When the player is about to send a blob, a pop-up lists each checkpoint's recommended stats next to the blob's own. Each of the blob's stats is coloured by how it compares: **green** when it meets the recommended level, **gold** when it is somewhat below, and **red** when it is well below. The cut-offs between the colours are in the config. If the blob is tired, the pop-up says so, and it says so if the blob is hurt: low on health, by a share set in the config. The colours and the warnings are advice only: any blob may go.
 
