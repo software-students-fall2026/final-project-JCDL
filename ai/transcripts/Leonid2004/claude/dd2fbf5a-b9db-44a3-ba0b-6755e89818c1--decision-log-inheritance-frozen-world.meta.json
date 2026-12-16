@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-12T18:56:32+00:00",
+  "branches": [
+    "decision-log-inheritance-frozen-world"
+  ],
+  "tool": "claude",
+  "session_id": "dd2fbf5a-b9db-44a3-ba0b-6755e89818c1",
+  "git_user_name": "Leonid2004",
+  "git_user_email": "leophilo7@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
+  "last_saved": "2026-12-12T18:56:32+00:00",
+  "last_event": "Stop",
+  "source_file": "dd2fbf5a-b9db-44a3-ba0b-6755e89818c1.jsonl",
+  "source_sha256": "86532d249c42d51786a66b1fb006ad6004f302ce31861e0abb6c5912e19c16eb",
+  "copy": {
+    "records": 78,
+    "skipped": 26,
+    "shortened": 11,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 1
+}

@@ -1,0 +1,90 @@
+name: evolution-engine
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: evolution-engine
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install the locked dependencies
+        run: |
+          pip install pipenv==2026.9.1
+          pipenv sync --dev
+      - name: Check formatting with black
+        run: pipenv run black --check .
+      - name: Lint with pylint
+        run: pipenv run pylint $(git ls-files '*.py')
+      - name: Run the tests
+        # pyproject.toml makes this fail under 80% coverage.
+        run: pipenv run pytest
+
+  build:
+    name: Build the image
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build -t blob-god-evolution-engine ./evolution-engine
+      - name: Push the image to Docker Hub
+        # Only after a merge to main. A pull request never publishes.
+        if: github.event_name == 'push'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          IMAGE="$DOCKERHUB_USERNAME/blob-god-evolution-engine"
+          echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          docker tag blob-god-evolution-engine "$IMAGE:latest"
+          docker tag blob-god-evolution-engine "$IMAGE:$GITHUB_SHA"
+          docker push --all-tags "$IMAGE"
+
+  deploy:
+    name: Update the server
+    needs: build
+    # Only after a merge to main, once the new image is on Docker Hub.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # A newer merge replaces an update still waiting, so the server ends on
+    # the latest image. The other service's workflow has its own queue.
+    concurrency:
+      group: droplet-evolution-engine
+      cancel-in-progress: false
+    steps:
+      - name: Pull the new image on the Droplet and restart the evolution-engine
+        # The secrets are entered by a person in the repository settings.
+        env:
+          DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+          DROPLET_USER: ${{ secrets.DROPLET_USER }}
+          DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
+          DROPLET_KNOWN_HOSTS: ${{ secrets.DROPLET_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DROPLET_SSH_KEY" > ~/.ssh/droplet
+          chmod 600 ~/.ssh/droplet
+          printf '%s\n' "$DROPLET_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The server takes the compose files from this same commit, so it
+          # runs what the repository says. The database is left running.
+          RAW="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA"
+          ssh -i ~/.ssh/droplet -o IdentitiesOnly=yes "$DROPLET_USER@$DROPLET_HOST" "set -e
+            cd /opt/blob-god
+            curl -fsSL $RAW/docker-compose.yml -o docker-compose.yml
+            curl -fsSL $RAW/docker-compose.server.yml -o docker-compose.server.yml
+            docker compose pull evolution-engine
+            docker compose up -d --no-build evolution-engine
+            docker image prune -f"

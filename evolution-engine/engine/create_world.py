@@ -8,6 +8,7 @@ function, so tests and the sandbox can call it without a database.
 import math
 
 from engine.actions import Rejected
+from engine.ageing import draw_life, stage_lengths
 from engine.names import auto_name
 from engine.registry import action_handler
 from engine.rng import new_seed, rng_for
@@ -41,12 +42,27 @@ def founder_genes(config, rng):
     return genes
 
 
-def make_founder(world_id, now, config, rng):
+def founder_age(config, rng, life=None):
+    """A founder's age: the end of childhood plus up to a fifth of adulthood.
+
+    The stages are the founder's own `life`, or the usual ones in the config.
+    """
+    lengths = life or stage_lengths(None, config)
+    return lengths["child_seconds"] + rng.random() * lengths["adult_seconds"] / 5
+
+
+def make_founder(world_id, now, config, rng, life_rng=None):
     """One founder blob: a generation 0 adult at home, as `blobs` stores it.
 
-    Founders arrive at the start of adulthood: their age is exactly the
-    length of childhood, which counts as adult. They have no evolved stats.
+    Founders arrive early in adulthood, each at its own age within the
+    first fifth of it, so they do not all grow old at once. They have no
+    evolved stats.
+
+    Its `life` is drawn from `life_rng`, a generator of its own, so the
+    founders' other rolls stay what they were before lives were drawn.
+    Without one the founder gets the usual stage lengths.
     """
+    life = draw_life(config, life_rng) if life_rng else stage_lengths(None, config)
     base_ranges = config["blobs"]["founder_base_ranges"]
     base = {key: pick_number(base_ranges[key], rng, False) for key in table.BASE_STATS}
     hidden_ranges = config["blobs"]["hidden_ranges"]
@@ -64,11 +80,12 @@ def make_founder(world_id, now, config, rng):
         "born_at": now,
         "genes": founder_genes(config, rng),
         "mutations": [],
+        "life": life,
         "base": base,
         "evolved": {},
         "stats_now": dict(base),
         "hidden": hidden,
-        "age": config["life"]["child_seconds"],
+        "age": founder_age(config, rng, life),
         "life_stage": "adult",
         "health_now": base["health"],
         "fatigue": 0,
@@ -77,6 +94,7 @@ def make_founder(world_id, now, config, rng):
         "rank": table.RANKS[0],
         "location": "home",
         "expedition_id": None,
+        "stats_history": [],
         "friends": [],
         "times_bred": 0,
         "last_bred_at": None,
@@ -86,10 +104,10 @@ def make_founder(world_id, now, config, rng):
     }
 
 
-def make_founders(world_id, now, config, rng):
-    """The founders of a new world."""
+def make_founders(world_id, now, config, rng, life_rng=None):
+    """The founders of a new world. `life_rng` draws their lives, as in make_founder."""
     return [
-        make_founder(world_id, now, config, rng)
+        make_founder(world_id, now, config, rng, life_rng)
         for _ in range(config["blobs"]["founders"])
     ]
 
@@ -113,6 +131,8 @@ def new_world(user_id, now, config, seed):
         "achievements": [],
         "capacity": config["meadow"]["start_capacity"],
         "meadow_expansions": 0,
+        # Null runs the world at config time.speed until the player picks one.
+        "speed": None,
     }
 
 
@@ -156,5 +176,9 @@ def create_world(ctx, seed=None):
 def _founders_of(world, config):
     """The founders of a world, from its seed, so a retry makes the same ones."""
     return make_founders(
-        world["_id"], world["created_at"], config, rng_for(world["seed"], 0, "founders")
+        world["_id"],
+        world["created_at"],
+        config,
+        rng_for(world["seed"], 0, "founders"),
+        rng_for(world["seed"], 0, "founders:life"),
     )

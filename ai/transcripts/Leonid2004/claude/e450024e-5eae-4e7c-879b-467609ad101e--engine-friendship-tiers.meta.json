@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-13T09:52:50+00:00",
+  "branches": [
+    "engine-friendship-tiers"
+  ],
+  "tool": "claude",
+  "session_id": "e450024e-5eae-4e7c-879b-467609ad101e",
+  "git_user_name": "Leonid2004",
+  "git_user_email": "leophilo7@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
+  "last_saved": "2026-12-13T10:11:09+00:00",
+  "last_event": "SessionEnd",
+  "source_file": "e450024e-5eae-4e7c-879b-467609ad101e.jsonl",
+  "source_sha256": "cef9c192e8b1ca13086914ebe66be2ae4ad3f561f09da1606dc5b59c92686709",
+  "copy": {
+    "records": 480,
+    "skipped": 159,
+    "shortened": 44,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 5
+}

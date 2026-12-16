@@ -5,10 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Blob god{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=DM+Sans:wght@400;500;700&family=Fredoka:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='activities.css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
+  {% block page %}
   <div class="page">
     <header>
       <img class="logo" src="{{ url_for('static', filename='blob-god-logo.svg') }}" alt="Blob god">
@@ -29,6 +31,7 @@
       </div>
     </section>
   </div>
+  {% endblock %}
   <script src="{{ url_for('static', filename='blob.js') }}"></script>
   <script>
     // Pages with a world list its blobs. Login and signup have no player yet, so a few
@@ -38,8 +41,10 @@
       const list = real || Array.from({ length: 4 }, () => ({
         genes: BlobGod.randomGenes(), size: 70 + Math.floor(Math.random() * 26),
       }));
-      BlobGod.roam(document.querySelector('.stage'), list);
+      BlobGod.roam(document.querySelector('.stage'), list, window.stageOptions);
     })();
   </script>
+  {# Resting, playing and the bubbles, on the Meadow only. After roam(), so the blobs are there. #}
+  <script src="{{ url_for('static', filename='activities.js') }}"></script>
 </body>
 </html>

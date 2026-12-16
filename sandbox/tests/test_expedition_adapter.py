@@ -15,8 +15,8 @@ def config():
 
 def test_the_default_config_is_the_engines_and_a_copy(config):
     assert config == trips.DEFAULT_CONFIG
-    config["expeditions"]["rest_seconds"] = 1
-    assert trips.DEFAULT_CONFIG["expeditions"]["rest_seconds"] != 1
+    config["expeditions"]["stamina"]["per_checkpoint"] = 99
+    assert trips.DEFAULT_CONFIG["expeditions"]["stamina"]["per_checkpoint"] != 99
 
 
 def test_check_config_catches_a_broken_config(config):
@@ -70,14 +70,14 @@ def test_explain_checkpoint_shows_the_real_odds_and_every_roll(config):
     assert len(shown["rolls"]) == 3 + 3 + 5
 
 
-def test_a_founder_turns_back_at_checkpoint_2_or_dies(config):
-    """The worked example in the decision entry: no founder reaches checkpoint 3."""
+def test_founders_sent_straight_on_meet_the_survival_targets(config):
+    """ai/decisions.md: about 80%, 65% and 45% alive after checkpoints 1 to 3."""
     summary = trips.summarize(
-        trips.run_trips(trips.make_blob(), WOODS, config, seed=1, times=300)
+        trips.run_trips(trips.make_blob(), WOODS, config, seed=1, times=600)
     )
-    assert summary["checkpoints"][2]["reached"] == 0
-    assert summary["outcomes"]["turned_back"] + summary["outcomes"]["died"] == 1
-    assert summary["checkpoints"][1]["death_rate"] == pytest.approx(0.28, abs=0.08)
+    alive = [point["reached"] - point["died"] for point in summary["checkpoints"]]
+    assert alive == pytest.approx([0.80, 0.65, 0.45], abs=0.1)
+    assert summary["outcomes"]["came_home"] + summary["outcomes"]["died"] == 1
 
 
 def test_a_strong_blob_with_stamina_finishes_the_woods(config):
@@ -199,12 +199,21 @@ def test_fatigue_never_passes_stamina(config):
     assert all(line["fatigue"] <= 2 for line in trip["checkpoints"])
 
 
-def test_no_rest_after_the_last_checkpoint(config):
+def test_a_blob_is_sent_straight_on_however_tired(config):
+    """No blob turns back by itself: it goes on until it dies or comes home."""
+    blob = trips.make_blob(strength=40, speed=40, stamina=2)
+    trip = trips.run_trip(blob, WOODS, config, 3)
+    assert trip["outcome"] in (trips.CAME_HOME, trips.DIED)
+    assert all(line["fatigue"] <= 2 for line in trip["checkpoints"])
+    if trip["outcome"] == trips.CAME_HOME:
+        assert len(trip["checkpoints"]) == 3
+
+
+def test_a_trip_takes_only_its_travel_time(config):
     blob = trips.make_blob(strength=40, speed=40, stamina=30)
     trip = trips.run_trip(blob, WOODS, config, 2)
     assert trip["outcome"] == trips.CAME_HOME
-    rests = config["expeditions"]["rest_seconds"] * 2
-    travel = trip["seconds"] - rests
+    travel = trip["seconds"]
     longest = sum(
         point["travel_seconds"] * 1.3 * 1.15
         for point in config["expeditions"]["biomes"][WOODS]["checkpoints"]
@@ -221,4 +230,27 @@ def test_what_happens_next_adds_up_to_who_arrived(config):
 def test_new_evolved_stats_are_counted_apart_from_growth(config):
     summary = trips.summarize(trips.run_trips(trips.make_blob(), WOODS, config, 1, 200))
     assert 0 < summary["new_stat_share"]["physical_resistance"] <= 1
-    assert summary["average_gains"].get("physical_resistance", 0) == 0
+    # A new stat's starting value is not counted as growth.
+    start = config["expeditions"]["evolved"]["start_value"]
+    assert summary["average_gains"].get("physical_resistance", 0) < start
+
+
+def test_a_death_says_whether_the_roll_or_the_damage_caused_it(config):
+    blob = trips.make_blob(strength=4, speed=4, health=6)
+    lines = [
+        line
+        for trip in trips.run_trips(blob, WOODS, config, "cause", 300)
+        for line in trip["checkpoints"]
+    ]
+    dead = [line for line in lines if line["result"] == trips.DIED]
+    assert {line["cause"] for line in dead} == {"roll", "damage"}
+    assert all("cause" not in line for line in lines if line["result"] != trips.DIED)
+    config["expeditions"]["odds"]["death_curve"].update(y0=0, y1=0)
+    spared = trips.run_trips(blob, WOODS, config, "cause", 100)
+    causes = {
+        line["cause"]
+        for trip in spared
+        for line in trip["checkpoints"]
+        if line["result"] == trips.DIED
+    }
+    assert causes <= {"damage"}

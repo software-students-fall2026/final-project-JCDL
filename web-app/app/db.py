@@ -48,3 +48,39 @@ def request_world(user_id):
         }
     )
     return True
+
+
+def request_love(user_id, world_id, blob_id, amount):
+    """Ask the engine to move `amount` love from the pool to one blob.
+
+    The engine checks the pool and that the blob is at home, then marks the
+    action done or rejected. Returns the new action's id.
+    """
+    return request_action(
+        user_id, world_id, "give_love", {"blob_id": blob_id, "amount": amount}
+    )
+
+
+def request_action(user_id, world_id, action_type, payload):
+    """Add one pending action for the engine and return its id.
+
+    The web app only checks that a request is well formed and about the player's
+    own world. The engine checks the game rules and marks the action done or
+    rejected (data contract, `actions`).
+    """
+    return (
+        get_db()
+        .actions.insert_one(
+            {
+                "user_id": user_id,
+                "world_id": world_id,
+                "type": action_type,
+                "payload": payload,
+                "created_at": now(),
+                "status": "pending",
+                "reason": None,
+                "handled_at": None,
+            }
+        )
+        .inserted_id
+    )

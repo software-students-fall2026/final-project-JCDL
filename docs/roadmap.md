@@ -11,7 +11,7 @@ Something runs end to end.
 - Sign up, log in, log out.
 - Starting a world: four founders appear in the Meadow, drawn from their look genes.
 - The engine wakes up on its own, handles player requests and moves the world's clock forward.
-- Each service has its own database login, limited to what the data contract allows it.
+- Each service writes only what the data contract allows it. Separate database logins that enforce this are planned but not set up in the class version.
 - Both services build, test and deploy through their own pipeline.
 
 ## 0.2 Life at home
@@ -20,7 +20,7 @@ A bloodline you can watch and care for.
 
 - Ageing through the three life stages, and death of old age.
 - The love pool, giving love, and the love levels up to Loved.
-- Blobs acting on their own at home: activities, and making friends.
+- Blobs acting on their own at home: activities, and friendships that grow through five tiers.
 - Breeding: pairing, children, and inheritance by blend, throwback and big mutation.
 - Meadow capacity.
 - Naming blobs, the blob bio and the family tree page.
@@ -30,14 +30,14 @@ A bloodline you can watch and care for.
 
 ## 0.3 Expeditions
 
-Risk, and a reason to take it. This version waits on the expedition model being settled (see [ideas/expeditions.md](ideas/expeditions.md)).
+Risk, and a reason to take it. The expedition model in [game-spec.md](game-spec.md), section 12: the player decides at each checkpoint whether a blob keeps going or comes home.
 
-- Sending a blob into the Whispering Woods and getting it back, or not.
-- Checkpoints, what can happen at each one, and how a trip ends.
-- Fatigue and health on a trip.
+- Sending a blob into the Whispering Woods from the map, to the checkpoint the player picks, after a pop-up compares its stats with the recommended ones in green, gold and red.
+- A blob's card showing the gains of its trip so far, and the map button showing how many blobs are waiting, exploring and coming home.
+- Checkpoints, what can happen at each one, and the choice to keep going or come home.
+- Fatigue and health on a trip, the way home, and quicker known paths.
 - Stat growth, evolved stats and ranks.
-- Following a blob that is away: where it is, its health and its fatigue, in the simple view. The map view if time allows.
-- Wild mates.
+- Following a blob that is away on the map: where it is, its health and its energy.
 
 ## 0.4 Deity points
 
@@ -59,6 +59,8 @@ The god's own choices.
 
 Not planned for the class version. Listed so good ideas are not lost.
 
-- The expedition simulator described in [ideas/expeditions.md](ideas/expeditions.md).
+- Wild mates: meeting a wild blob on an expedition and bringing it home (see [ideas/expeditions.md](ideas/expeditions.md)).
+- Checkpoint capacity: a limit on how many blobs can wait at one checkpoint (see [ideas/expeditions.md](ideas/expeditions.md)).
+- Family: blobs that know their relatives, and rules for who may pair (see [ideas/relationships.md](ideas/relationships.md)).
 - Omen.
 - More achievements (see [ideas/](ideas/)).

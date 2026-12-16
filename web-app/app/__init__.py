@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from flask import Flask
 from pymongo import ASCENDING, MongoClient
 
-from app import auth, world
+from app import auth, deity, expedition, family, news, speed, world
 
 
 def create_app(test_config=None):
@@ -17,6 +17,10 @@ def create_app(test_config=None):
         SECRET_KEY=os.environ.get("SECRET_KEY"),
         MONGO_URI=os.environ.get("MONGO_URI", "mongodb://localhost:27017"),
         MONGO_DBNAME=os.environ.get("MONGO_DBNAME", "blob_god"),
+        # Lax keeps the login cookie off posts that start on another site.
+        SESSION_COOKIE_SAMESITE="Lax",
+        # Only turn this on once the site is served over HTTPS.
+        SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "true",
     )
     if test_config:
         flask_app.config.update(test_config)
@@ -32,4 +36,9 @@ def create_app(test_config=None):
 
     flask_app.register_blueprint(auth.bp)
     flask_app.register_blueprint(world.bp)
+    flask_app.register_blueprint(family.bp)
+    flask_app.register_blueprint(news.bp)
+    flask_app.register_blueprint(deity.bp)
+    flask_app.register_blueprint(expedition.bp)
+    flask_app.register_blueprint(speed.bp)
     return flask_app

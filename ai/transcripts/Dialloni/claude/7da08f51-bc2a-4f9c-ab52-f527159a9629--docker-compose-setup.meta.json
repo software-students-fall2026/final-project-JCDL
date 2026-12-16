@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-13T00:08:49+00:00",
+  "branches": [
+    "docker-compose-setup"
+  ],
+  "tool": "claude",
+  "session_id": "7da08f51-bc2a-4f9c-ab52-f527159a9629",
+  "git_user_name": "Dialloni",
+  "git_user_email": "dialoabo@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
+  "last_saved": "2026-12-13T00:08:49+00:00",
+  "last_event": "Stop",
+  "source_file": "7da08f51-bc2a-4f9c-ab52-f527159a9629.jsonl",
+  "source_sha256": "9e924068310a5925d7481e1982213ea711216d65cb65bb97a1084365f9d9266f",
+  "copy": {
+    "records": 64,
+    "skipped": 28,
+    "shortened": 13,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 1
+}
