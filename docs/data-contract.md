@@ -89,7 +89,7 @@ An account. Nothing about the game is stored here.
 | `username` | string | W | Unique |
 | `password_hash` | string | W | Never the password itself |
 | `created_at` | time | W | |
-| `last_seen_at` | time | W | Updated when the player loads their world. The engine reads it to apply the cap on time away |
+| `last_seen_at` | time | W | Updated on every request from a logged-in player. The engine reads it to apply the cap on time away |
 | `news_seen_at` | time or null | W | When the player last opened the news. Null until they first do |
 
 **Indexes:** `username`, unique.
@@ -575,6 +575,7 @@ Listed in [`env.example`](../env.example). These are deployment settings. Game t
 | `MONGO_URI` | both | Where MongoDB is. In deployment each service has its own value, carrying its own database user (see [Database roles](#2-database-roles)) |
 | `MONGO_DBNAME` | both | The database name. Give each working copy its own, so two people's tests never share data |
 | `SECRET_KEY` | web app | Signs login sessions |
+| `SESSION_COOKIE_SECURE` | web app | `true` marks the login cookie for HTTPS only. Leave it `false` while the site is served over plain HTTP |
 | `TICK_SECONDS` | engine | How often the engine wakes up to handle actions and move worlds forward |
 
 Real values are never committed. In deployment they are GitHub Actions secrets, entered by a person.
