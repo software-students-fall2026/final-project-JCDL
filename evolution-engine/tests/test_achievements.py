@@ -326,10 +326,10 @@ def test_open_biome_is_registered():
     assert REGISTRY.handlers["open_biome"] is achievements.open_biome
 
 
-def test_clearing_a_whole_biome_pays_nothing_on_top(db):
-    """The last checkpoint carries the reward; the biome itself adds no points."""
+def test_the_last_checkpoint_carries_the_biome_s_reward(db):
+    """Clearing all three checkpoints earns no achievement for the whole biome."""
     world = _world(db)
     ctx = _ctx(db, world)
     assert achievements.award(ctx, "checkpoint_cleared", f"{WOODS}:3") == 3
-    assert achievements.award(ctx, "biome_cleared", WOODS) == 0
+    assert "biome_cleared" not in DEFAULT_CONFIG["deity"]["achievements"]
     assert db.worlds.find_one({"_id": world["_id"]})["deity_points"] == 3

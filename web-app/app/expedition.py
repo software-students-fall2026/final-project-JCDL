@@ -302,13 +302,12 @@ def first_clear_pay(world, biome, count):
     """The deity points each checkpoint of a biome still pays, in order.
 
     A checkpoint pays once, the first time any blob of the world clears it, so
-    one already cleared pays 0. The last checkpoint also carries what clearing
-    the whole biome pays. Read from `deity.achievements` in the config.
+    one already cleared pays 0. Read from `deity.achievements` in the config.
     """
     config = get_db().config.find_one({"_id": "config"}, {"deity": 1}) or {}
     pays = (config.get("deity") or {}).get("achievements") or {}
     been = reached(world, biome)
-    answer = [
+    return [
         (
             0
             if been[number - 1]
@@ -317,15 +316,6 @@ def first_clear_pay(world, biome, count):
         )
         for number in range(1, count + 1)
     ]
-    whole = any(
-        isinstance(entry, dict)
-        and entry.get("key") == "biome_cleared"
-        and entry.get("item") == biome
-        for entry in world.get("achievements") or []
-    )
-    if answer and not whole:
-        answer[-1] += pay_for(pays.get("biome_cleared")) or 0
-    return answer
 
 
 def biome_list(world, settings):

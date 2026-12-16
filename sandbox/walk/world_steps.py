@@ -336,7 +336,6 @@ def _reward_fields(_biome):
         number("m_cp1", "Points for clearing checkpoint 1 the first time"),
         number("m_cp2", "Points for clearing checkpoint 2 the first time"),
         number("m_cp3", "Points for clearing checkpoint 3 the first time"),
-        number("m_bio", "Points for clearing a whole place"),
     ]
 
 
@@ -362,7 +361,7 @@ def _reward_picture(decisions, _biome):
 
 def _reward_means(decisions, _biome):
     checkpoints = [decisions[f"m_cp{number}"] for number in (1, 2, 3)]
-    woods = sum(checkpoints) + decisions["m_bio"]
+    woods = sum(checkpoints)
     left, cost, bought = woods, decisions["m_cost"], 0
     while left >= cost and bought < 20:
         left -= cost
@@ -372,8 +371,7 @@ def _reward_means(decisions, _biome):
     return [
         f"Clearing all of the Woods for the first time earns {woods:g} points: "
         f"{', '.join(f'{points:g}' for points in checkpoints)} for its three "
-        "checkpoints and "
-        f"{decisions['m_bio']:g} for the place.",
+        "checkpoints.",
         "That pays for "
         + (
             f"opening the Desert ({opening:g} points) with {woods - opening:g} left over"

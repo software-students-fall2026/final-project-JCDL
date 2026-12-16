@@ -452,16 +452,14 @@ def test_the_plan_shows_what_new_ground_pays(client, db, signup):
             "$set": {
                 "deity.achievements": {
                     "checkpoint_cleared": [1, 2, 3],
-                    "biome_cleared": 2,
                 }
             }
         },
     )
     url = f"/expeditions/plan/{pip['_id']}?biome={WOODS}"
     plan = client.get(url).get_json()
-    # Nothing is cleared: the trip pays for every checkpoint on the way, and
-    # the last one also pays for the whole biome.
-    assert [d["earns"] for d in plan["destinations"]] == [1, 3, 8]
+    # Nothing is cleared: the trip pays for every checkpoint on the way.
+    assert [d["earns"] for d in plan["destinations"]] == [1, 3, 6]
     db.worlds.update_one(
         {"_id": world_id},
         {
