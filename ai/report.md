@@ -112,7 +112,7 @@ We think the product is great. It's a working, deployed game where blobs grow up
 
 - **Size:** about 6,500 lines of Python in the web app and the engine, and about 12,500 lines of tests.
 - **Code quality:** every engine pull request we checked got 10/10 on pylint and passed black.
-- **Test quality:** the engine has 778 tests with 100% coverage. The web app has 257 Python tests with 99.8% coverage, and CI fails if either one goes below 80%. The web app's page scripts also have 115 JavaScript tests, which all pass but CI doesn't run yet.
+- **Test quality:** the engine has 778 tests with 100% coverage. The web app has 257 Python tests with 99.8% coverage, and CI fails if either one goes below 80%. CI also runs the web app's 115 JavaScript tests for its page scripts, which all pass.
 - **Pull requests:** 111 merged into `main` by Dec 16. Since Dec 10, each one needed an approval from someone who wasn't the last to push.
 - **How often work was redone:** in the transcripts up to Dec 15 we corrected our agents 98 times (Julian 21, Leo 25, Carina 43, Diallo 9). The clearest bug that got to `main` was the #202 and #205 one, and it was fixed the same evening.
 - **Time spent:** about one week of agent work, from Dec 9 to Dec 16 (the first skeleton was pushed on Dec 4), with around 160 saved agent sessions.
