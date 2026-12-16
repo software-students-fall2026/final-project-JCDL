@@ -847,6 +847,22 @@ This replaces "Love does not lengthen a life yet" in the #43 entry (2026-12-12) 
 - `age` is now the blob's biological age, not the time since it was born, and the web app draws its size from that.
 - Blobs stored before `blobs.life` existed use `config.life`.
 
+## 2026-12-09: Claude Code as the AI product for all four teammates (team)
+
+**Decided:** All four teammates use Claude Code as their agent for this project.
+
+**Problem:** Each of us works with several agents. If we used different AI products, the agents, their transcripts and their setup would differ from person to person and get confusing. We wanted one tool for the whole team.
+
+**Options considered:**
+- Claude Code. Chosen.
+- Cursor.
+- OpenAI Codex.
+- GitHub Copilot.
+
+**Why this one:** All four of us were already using Claude and Claude Code before this project. We find it more comfortable and better than the other tools, both for coding and for managing agents. We all have paid Claude subscriptions, and we understand each Claude model well and how it works.
+
+**Known limits:** The subscription is expensive, and it has usage limits. Claude reset the usage limits for all of us during the project, and we made use of those resets.
+
 ## 2026-12-15: The docs follow the play-test changes, and a cleared biome no longer earns an achievement (Julian)
 
 **Decided:** The game spec, data contract and design notes now describe what #178 built. The map shows the trail and checkpoints only as far as the world's blobs have gone, and shows what new checkpoints pay. Checkpoint achievements are shown on the map and announced in the news, not in the Achievements panel. The player can drag a blob in the Meadow, for show. A name is 1 to 14 characters. A blob that is away has no random line about its trip, only where it is. `biome_cleared` is no longer earned: it already paid 0, and the third checkpoint's reward covers the whole biome.
