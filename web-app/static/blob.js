@@ -986,6 +986,9 @@ function addBlob(stage, blob, x, y) {
   }
   let held = false;
   element.addEventListener('pointerdown', () => { held = false; });
+  // A click does not focus the blob, so a pop-up opened from it does not hand focus back to it
+  // on closing, where the keyboard focus ring would show. Tab still reaches it.
+  element.addEventListener('mousedown', (event) => event.preventDefault());
   element.addEventListener('click', () => {
     if (element.classList.contains('leaving')) return; // Enter on a blob already going
     if (held) { held = false; return; }
