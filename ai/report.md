@@ -90,7 +90,7 @@ All 39 decisions are in the [decision log](decisions.md). These are the main one
 - **A project board and a claim rule** (Dec 10): every task is an issue, and the assignee is the claim.
 - **Two rulesets protect the branches** (Dec 10): everything gets to `main` through a reviewed pull request.
 - **One DigitalOcean Droplet runs all three containers** (Dec 10): the web app, the engine and MongoDB run with docker compose, and GitHub Actions updates the Droplet over SSH after a merge.
-- **The web app asks, the engine decides, and MongoDB enforces it** (Dec 11): the web app only writes accounts and player requests, only the engine writes game state, and each service has its own database login that can only write to its own collections.
+- **The web app asks, the engine decides** (Dec 11): the web app only writes accounts and player requests, and only the engine writes game state. Both services follow this as a rule. We planned a separate database login for each service so MongoDB would enforce it, but that isn't set up in the class version.
 - **A personal checker subagent** (Dec 11): leo-checker, which runs only when you ask for it.
 - **How genes and stats are inherited** (Dec 12): each gene and stat is decided on its own, by blend, throwback or big mutation.
 - **The player decides at each checkpoint** (Dec 13): one expedition model instead of the simpler one we had before.
@@ -112,7 +112,7 @@ We think the product is great. It's a working, deployed game where blobs grow up
 
 - **Size:** about 6,500 lines of Python in the web app and the engine, and about 12,500 lines of tests.
 - **Code quality:** every engine pull request we checked got 10/10 on pylint and passed black.
-- **Test quality:** the engine has 778 tests with 100% coverage. The web app has 257 tests with 99.8% coverage, and CI fails if either one goes below 80%.
+- **Test quality:** the engine has 778 tests with 100% coverage. The web app has 257 Python tests with 99.8% coverage, and CI fails if either one goes below 80%. The web app's page scripts also have 115 JavaScript tests, which all pass but CI doesn't run yet.
 - **Pull requests:** 111 merged into `main` by Dec 16. Since Dec 10, each one needed an approval from someone who wasn't the last to push.
 - **How often work was redone:** in the transcripts up to Dec 15 we corrected our agents 98 times (Julian 21, Leo 25, Carina 43, Diallo 9). The clearest bug that got to `main` was the #202 and #205 one, and it was fixed the same evening.
 - **Time spent:** about one week of agent work, from Dec 9 to Dec 16 (the first skeleton was pushed on Dec 4), with around 160 saved agent sessions.
