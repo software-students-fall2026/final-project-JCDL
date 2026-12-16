@@ -115,6 +115,14 @@ body.fullscreen input:focus-visible, body.fullscreen a:focus-visible, body.fulls
 .blob .orbit { animation: tilt 5s ease-in-out infinite alternate; }
 .blob .bolt { animation: bolt 2.6s linear infinite; }
 .blob .light { animation: twinkle 2.2s ease-in-out infinite alternate; }
+/* Life stages (blob.js adds stage-child, stage-adult or stage-elder from life_stage). A child
+   wobbles and waddles quicker; an elder sways and walks slower, and its colours have faded a
+   little. Only the speed changes here, so resting and playing (activities.css) keep their own. */
+.blob.stage-child .squash { animation-duration: 1.5s; }
+.blob.stage-child.walking .squash { animation-duration: .46s; }
+.blob.stage-elder .squash { animation-duration: 3.1s; }
+.blob.stage-elder.walking .squash { animation-duration: .9s; }
+.blob.stage-elder > .hopper { filter: saturate(.72) brightness(1.04); }
 .impact { position: absolute; left: 50%; bottom: 21%; width: 70%; height: 0; transform: translateX(-50%); pointer-events: none; }
 .impact::before, .impact::after { content: ""; position: absolute; bottom: 0; width: 12%; height: 3px; border-radius: 2px;
   background: #ffe27a; animation: spark .38s ease-out forwards; }

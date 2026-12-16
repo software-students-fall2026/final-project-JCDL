@@ -576,6 +576,12 @@ function syncStage(state) {
       const card = data.cards[id] || {};
       window.BlobGod.add(stage, { id, name: card.name, genes: card.genes, life_stage: card.life_stage });
     });
+    // A blob that grew up since it was drawn is drawn again for its new stage, in place.
+    home.filter((id) => before.indexOf(id) !== -1).forEach((id) => {
+      const element = stage.querySelector('.blob[data-blob-id="' + id + '"]:not(.leaving)');
+      const card = data.cards[id];
+      if (element && card && card.life_stage && window.BlobGod.restage) window.BlobGod.restage(element, card.life_stage);
+    });
   }
   data.home = home.slice();
   if (changed) showStageNote(home.length > 0);
