@@ -846,3 +846,17 @@ This replaces "Love does not lengthen a life yet" in the #43 entry (2026-12-12) 
 - Love fades slowly (0.05 a game hour), so a blob filled to 50 love and then left alone gains about 16 days of life in total.
 - `age` is now the blob's biological age, not the time since it was born, and the web app draws its size from that.
 - Blobs stored before `blobs.life` existed use `config.life`.
+
+## 2026-12-15: The docs follow the play-test changes, and a cleared biome no longer earns an achievement (Julian)
+
+**Decided:** The game spec, data contract and design notes now describe what #178 built. The map shows the trail and checkpoints only as far as the world's blobs have gone, and shows what new checkpoints pay. Checkpoint achievements are shown on the map and announced in the news, not in the Achievements panel. The player can drag a blob in the Meadow, for show. A name is 1 to 14 characters. A blob that is away has no random line about its trip, only where it is. `biome_cleared` is no longer earned: it already paid 0, and the third checkpoint's reward covers the whole biome.
+
+**Problem:** #178 changed how the map, achievements, naming and the Meadow work, and the docs still described the old game. `biome_cleared` was still earned and shown in the news while paying nothing.
+
+**Options considered:**
+- Keep `biome_cleared` as a news item that pays nothing. Rejected by Julian: it adds noise and no reward.
+- Make the news name which checkpoint was cleared, with a bigger item the first time. Left for later: it is new behaviour, and the code freeze is tonight.
+
+**Why this one:** The docs are the source of truth and should match the game being handed in. Removing a 0-point achievement is the smallest change.
+
+**Known limits:** Worlds made before the change may hold a `biome_cleared` entry, so the enum keeps the value. The news still says only "Checkpoint cleared", without which one.

@@ -14,12 +14,11 @@ These files are reference for whoever builds the UI. Images the running game use
 
 - **The Meadow is the home screen.** The player looks down on it from above, like a god. Everything else opens as a pop-up over it.
 - **No nav menu.** Game pieces, not web pieces: no nav bar, no page-after-page, no long text panels.
-- **Love budget** is a bar in the top left.
-- **Deity points** are a number in the top right with a button to spend them. Always call them "deity points", never "gems".
-- **Profile** is the round button in the top right corner.
-- **Map** and **Family tree** are big buttons in the bottom corners.
-- **Tap a blob** to give it love. **Press and hold** a blob to open its info pop-up.
-- **The Woods and the Desert are shown as maps**, with a trail and three checkpoints, in the same painted style as the Meadow.
+- **Profile** is the round button in the top left corner.
+- **Top right:** the game speed, the love bar, the Meadow's room, the deity points and Achievements. Always call them "deity points", never "gems".
+- **Map** and **Family** are big buttons in the bottom left. **Matchmake** and **News** are in the bottom right.
+- **Tap a blob** to give it love. **Press and hold** or **right-click** a blob to open its info pop-up. **Press and drag** a blob to move it.
+- **The Woods and the Desert are shown as maps**, in the same painted style as the Meadow. The trail and its three checkpoints appear only as far as the world's blobs have gone.
 
 ## The feel
 

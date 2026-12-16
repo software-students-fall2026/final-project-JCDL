@@ -142,7 +142,7 @@ The Meadow:
 |---|---|---|
 | `new_generation` | the generation number | Every new generation. Every fifth pays more |
 | `checkpoint_cleared` | biome and checkpoint, such as `whispering_woods:2` | Once per checkpoint |
-| `biome_cleared` | the biome | Once per biome |
+| `biome_cleared` | the biome | No longer earned. A world made before this change may still hold it |
 | `evolved_stat` | the stat's key, such as `regen` | Once per evolved stat |
 | `rank_reached` | the rank | Once per rank |
 | `first_wild_mate` | null | Once |
@@ -360,7 +360,7 @@ The queue of player requests. The web app adds a document and never touches it a
 |---|---|---|---|
 | `create_world` | none | Start a world with four founders | The user already has an active world |
 | `give_love` | `blob_id`, `amount` | Spend love from the pool on a blob | The pool holds less than `amount`, or the blob is not at home |
-| `name_blob` | `blob_id`, `name` | Name or rename a blob | The blob is not a child |
+| `name_blob` | `blob_id`, `name` | Name or rename a blob | The blob is not a living child, the name is empty once extra spaces are taken out, or it is longer than 14 characters |
 | `send_expedition` | `blob_id`, `biome`, `checkpoint` | Send a blob into a biome, to stop first at `checkpoint` (1 to 3). It passes the checkpoints before it without stopping | The blob is not at home, the biome is not open, `checkpoint` is not a whole number from 1 to the biome's last checkpoint, or it is above 1 and the blob's `checkpoint_visits` for the checkpoint before it is 0 |
 | `expedition_choice` | `blob_id`, `choice` | For a blob waiting at a checkpoint: keep going to the next checkpoint, or come home. `choice` is a Choice | The blob is not waiting at a checkpoint, or `choice` is `keep_going` at the third checkpoint |
 | `matchmake` | `blob_a`, `blob_b` | Have two blobs breed | Either is not an adult at home, either has no breedings left, the Meadow is full, or there are too few deity points. The rest between breedings does not apply, and at least one child is born |
@@ -490,6 +490,8 @@ The web app can read every collection, so it must leave these out of anything it
 - **How many blobs are waiting, exploring and coming home.** The web app counts them from `location` and `heading`.
 - **Activities at home and the activity lines.** They are for show and change no rule, so the web app picks and animates them itself. The lists of lines live with the web app's own files.
 - **A blob's size.** The web app draws it from `age`.
+- **Where a blob stands in the Meadow.** The player can move a blob there, but that is for show, so nothing is stored.
+- **How much of a map is uncovered.** The web app works it out from the `checkpoint_cleared` entries in `worlds.achievements` and from the running trips.
 - **The reason for a mishap.** The engine stores only the death cause `mishap`. The web app picks the reason the news shows, the same one every time for one event. The list of reasons lives with the web app's own files.
 - **Pairs.** Two blobs pair, breed and are done. Only `times_bred` and `last_bred_at` remember it.
 - **Login sessions.** They are kept in signed cookies, not in the database.
@@ -552,6 +554,8 @@ Stat keys, used in `base`, `evolved`, `stats_now`, `hidden` and `gains`:
 Expeditions are settled (game spec, section 12), and so are the `expeditions` collection, `blobs.checkpoint_visits`, the `send_expedition` and `expedition_choice` payloads and the `expeditions` group in `config`.
 
 **Wild blobs are not in the class version** (game spec, section 12). The fields and values for them stay in this file so a later version can use them, but the engine never writes them: `blobs.origin` `wild`, `blobs.found_by`, `expeditions.wild_blob_id`, the `wild_mate` Outcome and Checkpoint result, the `first_wild_mate` achievement, and `odds.wild_mate_curve`, which stays at 0.
+
+**`biome_cleared` is no longer earned** (game spec, section 11). The value stays in the Achievement enum because worlds made before the change may hold it, but the engine never writes it again.
 
 Two things about expeditions may still add to this file. Neither changes what is here:
 
