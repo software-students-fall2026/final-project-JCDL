@@ -94,7 +94,7 @@ body.fullscreen input:focus-visible, body.fullscreen a:focus-visible, body.fulls
   transform: translate(-50%, 21.05%); transition: left 2.4s ease-in-out, bottom 2.4s ease-in-out, width 2.4s ease-in-out;
   cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .blob svg { display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 79%;
-  filter: drop-shadow(0 0 .8px #2a1840) drop-shadow(0 0 .8px #2a1840) drop-shadow(0 3px 2px rgba(30, 40, 20, .25)) !important; }
+  filter: drop-shadow(0 3px 2px rgba(30, 40, 20, .25)) !important; }
 .blob .edge { stroke-opacity: 1; }
 .blob .pool { display: none; }
 .hopper { display: block; transform-origin: 50% 79%; }
