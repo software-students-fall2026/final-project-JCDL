@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-16T05:45:38+00:00",
+  "branches": [
+    "decision-ai-product"
+  ],
+  "tool": "claude",
+  "session_id": "90cd11df-c9c1-4211-a827-306d80997d17",
+  "git_user_name": "Leonid2004",
+  "git_user_email": "leophilo7@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
+  "last_saved": "2026-12-16T05:59:26+00:00",
+  "last_event": "Stop",
+  "source_file": "90cd11df-c9c1-4211-a827-306d80997d17.jsonl",
+  "source_sha256": "6ef5abdb51fcba3046c6e456b5b26e33249ecca9a5f3539e02c68f5490b20fee",
+  "copy": {
+    "records": 191,
+    "skipped": 67,
+    "shortened": 12,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 5
+}
