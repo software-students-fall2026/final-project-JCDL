@@ -1,6 +1,6 @@
 services:
   mongodb:
-    image: mongo
+    image: mongo:9
     restart: unless-stopped
     # Only this computer can reach the database, for running the services with pipenv.
     ports:
