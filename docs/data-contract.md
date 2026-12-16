@@ -89,7 +89,7 @@ An account. Nothing about the game is stored here.
 | `username` | string | W | Unique |
 | `password_hash` | string | W | Never the password itself |
 | `created_at` | time | W | |
-| `last_seen_at` | time | W | Updated when the player loads their world. The engine reads it to apply the cap on time away |
+| `last_seen_at` | time | W | Updated on every request from a logged-in player. The engine reads it to apply the cap on time away |
 | `news_seen_at` | time or null | W | When the player last opened the news. Null until they first do |
 
 **Indexes:** `username`, unique.
