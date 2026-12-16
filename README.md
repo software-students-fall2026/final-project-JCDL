@@ -24,6 +24,8 @@ This repository is the class version: a small, playable slice of the game. The r
 | Evolution engine | `evolution-engine/` | Python worker. Moves each world forward in time: ageing, breeding and expeditions. |
 | Database | none (official `mongo` image) | Stores the worlds. The two services only communicate through it. |
 
+The `sandbox/` folder is a developer-only tool for tuning the game's balance. It is not one of the three subsystems and is not in any Docker image. See [sandbox/README.md](sandbox/README.md).
+
 ## Automated checks
 
 Each service has its own GitHub Actions workflow: [web-app.yml](.github/workflows/web-app.yml) and [evolution-engine.yml](.github/workflows/evolution-engine.yml). Both run on every push and pull request to `main`. They check the code with black and pylint, run the tests, which must cover at least 80% of the code, and build the Docker image. The badges at the top show the latest result on `main`.
