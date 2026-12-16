@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "first_saved": "2026-12-16T01:36:46+00:00",
+  "branches": [
+    "world-ended-start-again"
+  ],
+  "tool": "claude",
+  "session_id": "6f100b1b-8bde-43ed-a62c-29d52dae7638",
+  "git_user_name": "Leonid2004",
+  "git_user_email": "leophilo7@gmail.com",
+  "repository_url": "https://github.com/software-students-fall2026/final-project-JCDL.git",
+  "last_saved": "2026-12-16T01:36:46+00:00",
+  "last_event": "Stop",
+  "source_file": "6f100b1b-8bde-43ed-a62c-29d52dae7638.jsonl",
+  "source_sha256": "25116c4b9b49c1f5fb6576058f4c288115fa0e1fb03d0820faa4eead8275890f",
+  "copy": {
+    "records": 456,
+    "skipped": 160,
+    "shortened": 28,
+    "redacted": 0,
+    "unreadable": 0,
+    "limits": [
+      4000,
+      1500
+    ]
+  },
+  "saves": 1
+}

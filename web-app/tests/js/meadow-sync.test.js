@@ -270,6 +270,19 @@ test('a refresh with the same blobs touches nothing on the stage', async (t) => 
   assert.strictEqual(page.reloads, 0);
 });
 
+test('a blob that grows old while the page is open is drawn as an elder in place', async (t) => {
+  const page = meadow(t, { cards: { a: card('a'), b: card('b') }, home: ['a', 'b'] });
+  const a = page.blob('a');
+  const b = page.blob('b');
+  page.server.cards.a = card('a', { life_stage: 'elder' });
+  await wait(t, REFRESH_MS + 100);
+  assert.strictEqual(page.blob('a'), a); // the same blob, not taken off and put back
+  assert.ok(a.classList.contains('stage-elder') && !a.classList.contains('stage-adult'));
+  assert.ok(a.hopper.html.includes('class="spectacles"'));
+  assert.ok(b.classList.contains('stage-adult')); // the others are left as they were
+  assert.strictEqual(page.reloads, 0);
+});
+
 test('a blob that dies on a trip is told once, and its card goes', async (t) => {
   const page = meadow(t, { cards: { a: card('a'), b: card('b', { location: 'away', trip: { state: 'exploring' } }) }, home: ['a'] });
   delete page.server.cards.b;
