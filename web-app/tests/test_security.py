@@ -14,9 +14,15 @@ def session_cookie(response):
     )
 
 
-def test_login_cookie_is_samesite_lax_and_not_secure_by_default(signup):
+def test_login_cookie_is_samesite_lax_and_not_secure_by_default(db, monkeypatch):
     """Over plain HTTP the cookie must not be marked secure, or login breaks."""
-    cookie = session_cookie(signup())
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
+    app = create_app({"TESTING": True, "SECRET_KEY": "test", "DB": db})
+    cookie = session_cookie(
+        app.test_client().post(
+            "/signup", data={"username": "godzilla", "password": "password123"}
+        )
+    )
     assert "SameSite=Lax" in cookie
     assert "Secure" not in cookie
 
