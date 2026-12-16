@@ -1,4 +1,6 @@
-"""The login cookie's flags."""
+"""The login cookie's flags, and posts sent from another site."""
+
+import pytest
 
 from app import create_app
 
@@ -28,3 +30,53 @@ def test_login_cookie_is_secure_when_turned_on(db, monkeypatch):
     )
     assert "Secure" in session_cookie(response)
 
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Origin": "http://evil.example"},
+        {"Origin": "null"},
+        {"Referer": "http://evil.example/page"},
+        {"Origin": "http://evil.example", "Referer": "http://localhost/"},
+    ],
+)
+def test_post_from_another_site_is_refused(client, db, signup, headers):
+    """A forged delete-account post is refused and the account stays."""
+    signup()
+    response = client.post("/account/delete", headers=headers)
+    assert response.status_code == 403
+    assert db.users.count_documents({}) == 1
+    assert client.get("/").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Origin": "http://localhost"},
+        {"Referer": "http://localhost/"},
+        {"Origin": "https://localhost"},
+        {},
+    ],
+)
+def test_post_from_this_site_still_works(client, signup, headers):
+    """Same-site posts, and posts with no source header, go through."""
+    signup()
+    response = client.post("/logout", headers=headers)
+    assert response.status_code == 302
+    assert client.get("/").headers["Location"] == "/login"
+
+
+def test_get_from_another_site_is_allowed(client, signup):
+    """Following a link from another site still opens the page."""
+    signup()
+    response = client.get("/", headers={"Referer": "http://evil.example/"})
+    assert response.status_code == 200
+
+
+def test_signup_and_login_from_this_site_still_work(client):
+    """The login forms post with this site's Origin and must still work."""
+    same = {"Origin": "http://localhost"}
+    form = {"username": "godzilla", "password": "password123"}
+    assert client.post("/signup", data=form, headers=same).status_code == 302
+    client.post("/logout", headers=same)
+    assert client.post("/login", data=form, headers=same).status_code == 302
