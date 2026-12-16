@@ -57,15 +57,20 @@ def refuse_cross_site_post():
 
 @bp.before_app_request
 def load_user():
-    """Put the logged-in user, without the password hash, on g.user."""
+    """Put the logged-in user, without the password hash, on g.user.
+
+    Every request from a logged-in player, apart from static files, also
+    updates `users.last_seen_at`. g.user keeps the earlier value.
+    """
     g.user = None
     user_id = session.get("user_id")
     if user_id and ObjectId.is_valid(user_id):
-        g.user = get_db().users.find_one(
-            {"_id": ObjectId(user_id)}, {"password_hash": 0}
-        )
+        users = get_db().users
+        g.user = users.find_one({"_id": ObjectId(user_id)}, {"password_hash": 0})
         if g.user is None:
             session.clear()
+        elif request.endpoint != "static":
+            users.update_one({"_id": g.user["_id"]}, {"$set": {"last_seen_at": now()}})
 
 
 def login_required(view):

@@ -18,7 +18,6 @@ from app.auth import login_required
 from app.db import (
     active_world,
     get_db,
-    now,
     pending_create_world,
     request_action,
     request_love,
@@ -83,7 +82,6 @@ def home():
         return render_template("home.html", world=None, waiting=waiting)
 
     db = get_db()
-    db.users.update_one({"_id": user_id}, {"$set": {"last_seen_at": now()}})
     blobs = list(
         db.blobs.find({"world_id": world["_id"], "alive": True}, BLOB_FIELDS).sort(
             "born_at", 1
