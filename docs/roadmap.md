@@ -11,7 +11,7 @@ Something runs end to end.
 - Sign up, log in, log out.
 - Starting a world: four founders appear in the Meadow, drawn from their look genes.
 - The engine wakes up on its own, handles player requests and moves the world's clock forward.
-- Each service has its own database login, limited to what the data contract allows it.
+- Each service writes only what the data contract allows it. Separate database logins that enforce this are planned but not set up in the class version.
 - Both services build, test and deploy through their own pipeline.
 
 ## 0.2 Life at home
