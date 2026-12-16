@@ -342,8 +342,6 @@ def _news_of_arrival(ctx, blob, where, outcome, gained):
     blob_id = [blob["_id"]]
     add_event(ctx, "checkpoint_reached", blob_id, f"{number}:{outcome['result']}")
     award(ctx, "checkpoint_cleared", f"{biome}:{number}")
-    if number == len(ctx.config["expeditions"]["biomes"][biome]["checkpoints"]):
-        award(ctx, "biome_cleared", biome)
     learned = [
         key
         for key in gained["gains"]

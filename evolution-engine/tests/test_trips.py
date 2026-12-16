@@ -792,4 +792,4 @@ def test_clearing_the_last_checkpoint_clears_the_biome(db):
     earned = _earned(db, world)
     for number in (1, 2, 3):
         assert ("checkpoint_cleared", f"{WOODS}:{number}") in earned
-    assert ("biome_cleared", WOODS) in earned
+    assert not any(key == "biome_cleared" for key, _item in earned)

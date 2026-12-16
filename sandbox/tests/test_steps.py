@@ -240,7 +240,7 @@ def test_meadow_room_and_cost_grow_with_each_expansion():
 
 def test_rewards_count_each_checkpoint_at_its_own_pay():
     first = steps.view("rewards", "w", DEFAULTS)["means"][0]
-    assert "earns 5 points: 1, 1, 3 for its three checkpoints and 0" in first
+    assert "earns 5 points: 1, 1, 3 for its three checkpoints." in first
 
 
 def test_rewards_say_when_the_woods_do_not_pay_for_the_desert():

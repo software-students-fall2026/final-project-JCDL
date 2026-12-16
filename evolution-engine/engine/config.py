@@ -45,7 +45,7 @@ DEFAULT_CONFIG = {
         # The speeds a player can pick for their world with the speed button.
         # 300 runs a week-long life in about 35 minutes, for a demo.
         "speed_choices": [1, 4, 60, 300],
-        # Real seconds a player can be away before their world pauses.
+        # Game seconds a player can be away before their world pauses.
         "away_cap_seconds": 2 * DAY,
         # A world counts as paused only when the player came back more than
         # this many real seconds after its clock stopped.
@@ -192,8 +192,8 @@ DEFAULT_CONFIG = {
             # By a generation's place in its five: the fifth, the tenth and
             # so on pay the last entry.
             "new_generation": [1, 1, 2, 2, 3],
-            # The last checkpoint pays the most, and with it the whole biome:
-            # clearing all three pays nothing on top.
+            # The last checkpoint pays the most, and stands for the whole
+            # biome: clearing all three earns nothing more.
             # By biome and checkpoint, so a harder biome can pay more.
             "checkpoint_cleared": {
                 "whispering_woods:1": 1,
@@ -203,7 +203,6 @@ DEFAULT_CONFIG = {
                 "sunscorch_desert:2": 2,
                 "sunscorch_desert:3": 4,
             },
-            "biome_cleared": 0,
             # By how many evolved stats the world has found: the first, the
             # second and so on.
             "evolved_stat": [1, 1, 2, 2, 3],

@@ -45,7 +45,6 @@ _SCALED = {
     "m_cp1": ("deity.achievements.checkpoint_cleared.whispering_woods:1", 1),
     "m_cp2": ("deity.achievements.checkpoint_cleared.whispering_woods:2", 1),
     "m_cp3": ("deity.achievements.checkpoint_cleared.whispering_woods:3", 1),
-    "m_bio": ("deity.achievements.biome_cleared", 1),
 }
 
 # The hazard levels a checkpoint asks for: decision, biome, checkpoint, stat.
