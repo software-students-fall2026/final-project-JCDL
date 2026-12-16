@@ -335,11 +335,18 @@ def test_stats_history_never_carries_a_hidden_stat(client, db, signup):
 
 
 def snapshot(db):
-    """Everything stored, to show a refused request changed nothing."""
-    return {
+    """Everything stored, to show a refused request changed nothing.
+
+    Except `users.last_seen_at`: every request from a logged-in player updates it
+    (data contract, `users`), a refused one too. Every other field is compared.
+    """
+    stored = {
         name: sorted(db[name].find(), key=lambda doc: str(doc["_id"]))
         for name in ["users", "worlds", "blobs", "actions", "expeditions", "events"]
     }
+    for user in stored["users"]:
+        user.pop("last_seen_at", None)
+    return stored
 
 
 def test_another_players_blob_or_action_is_not_found_and_nothing_changes(
