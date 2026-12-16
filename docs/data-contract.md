@@ -29,7 +29,7 @@ So every field has exactly one writer, and work on one service cannot corrupt wh
 
 ## 2. Database roles
 
-The rule above is enforced by MongoDB itself, not only by this file. Each service connects as its own database user, and each user can do only what this table allows.
+This table says what each service may do. Both services follow it in their code, and tests check parts of it. Giving each service its own database user, limited to this table, is planned but not set up in the class version, so MongoDB does not enforce it yet.
 
 | Collection | Web app | Engine |
 |---|---|---|
@@ -43,8 +43,8 @@ The rule above is enforced by MongoDB itself, not only by this file. Each servic
 
 - Delete rights exist for one purpose only: a player deleting their account (see [`actions`](#actions)). Nothing else is ever deleted.
 - The engine can only insert `config` and `events`, never update them. The config is seeded once and then left alone, and an event is a record of something that happened.
-- A third user, the database administrator, exists for setup and for people fixing things by hand. No service uses it.
-- On a developer's machine and in tests, a service may connect without these users. The rule still holds there, kept by the code and by this file.
+- Once these users are set up, a third user, the database administrator, will exist for setup and for people fixing things by hand. No service will use it.
+- Until then, every service connects without a database user, on a developer's machine, in tests and on the server. The rule still holds, kept by the code and by this file.
 
 ## 3. Conventions
 
@@ -572,7 +572,7 @@ Listed in [`env.example`](../env.example). These are deployment settings. Game t
 
 | Variable | Used by | What it is |
 |---|---|---|
-| `MONGO_URI` | both | Where MongoDB is. In deployment each service has its own value, carrying its own database user (see [Database roles](#2-database-roles)) |
+| `MONGO_URI` | both | Where MongoDB is. Once database users are set up, each service will have its own value, carrying its own database user (see [Database roles](#2-database-roles)) |
 | `MONGO_DBNAME` | both | The database name. Give each working copy its own, so two people's tests never share data |
 | `SECRET_KEY` | web app | Signs login sessions |
 | `SESSION_COOKIE_SECURE` | web app | `true` marks the login cookie for HTTPS only. Leave it `false` while the site is served over plain HTTP |

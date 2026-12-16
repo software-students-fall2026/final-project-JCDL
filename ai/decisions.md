@@ -876,3 +876,16 @@ This replaces "Love does not lengthen a life yet" in the #43 entry (2026-12-12) 
 **Why this one:** The docs are the source of truth and should match the game being handed in. Removing a 0-point achievement is the smallest change.
 
 **Known limits:** Worlds made before the change may hold a `biome_cleared` entry, so the enum keeps the value. The news still says only "Checkpoint cleared", without which one.
+
+## 2026-12-16: Separate database logins are not set up in the class version (Julian)
+
+**Decided:** The docs now say that each service's database login is planned but not set up. The 2026-12-11 entry still stands as the plan. Until the logins exist, the write split is kept by the code, with tests checking parts of it, not by MongoDB.
+
+**Problem:** `docs/architecture.md`, `docs/data-contract.md` and `docs/roadmap.md` said MongoDB enforces the split with one login per service. But `docker-compose.yml` gives both services `mongodb://mongodb:27017` with no login, and the server uses the same file, so no logins exist.
+
+**Options considered:**
+- Set up the logins now. Left for later: it changes deployment after the code freeze.
+
+**Why this one:** The docs are the source of truth and should describe the game being handed in.
+
+**Known limits:** Code that breaks the split would not fail with a permission error. Only code review and the tests catch it.
