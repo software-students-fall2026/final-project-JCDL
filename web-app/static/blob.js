@@ -7,7 +7,8 @@
    Size is not a gene: the page passes it in, from the blob's life stage.
 
    Use it from a page as window.BlobGod:
-     BlobGod.svg(genes, size)          the SVG markup for one blob
+     BlobGod.svg(genes, size, look)    the SVG markup for one blob; look.glasses adds an elder's
+                                       spectacles
      BlobGod.randomGenes()             random genes, for decorative blobs
      BlobGod.roam(stage, list)         puts blobs on a stage and lets them wander and hop;
                                        list holds {genes, name} records with a size,
@@ -587,7 +588,32 @@ function bodyPath(shape, W, H, element) {
 
 // Turn a slime's genes into its SVG shapes. On land it gets a shadow on the grass in place of
 // Blossom Pond's ripples, and in the golden light a pool of its own light.
-function blobSVG(genes) {
+// An elder's spectacles: a thin gold rim round each eye, a bridge between neighbouring
+// eyes, and short arms from the outer two towards the sides. Drawn from the eye layout,
+// so they fit every eye count. A faint lens lets the eye show through.
+function spectacles(genes, W, H, eye) {
+  const eyes = EYE_LAYOUTS[genes.eyes].map(([across, up]) => [W * across * 0.9, H * up]);
+  const r = eye * 2.1;
+  const pen = `fill="none" stroke="#c9962b" stroke-width="${n(eye * 0.42)}" stroke-linecap="round"`;
+  let marks = eyes.map(([x, y]) => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="#fff" fill-opacity=".18"/>`
+    + `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" ${pen}/>`).join('');
+  for (let i = 1; i < eyes.length; i++) {
+    const [x1, y1] = eyes[i - 1], [x2, y2] = eyes[i];
+    const gap = Math.hypot(x2 - x1, y2 - y1);
+    if (gap <= r * 2) continue; // rims that touch need no bridge
+    const ux = (x2 - x1) / gap, uy = (y2 - y1) / gap;
+    const from = [x1 + ux * r, y1 + uy * r], to = [x2 - ux * r, y2 - uy * r];
+    const lift = -eye * 0.6;
+    marks += `<path d="M${n(from[0])},${n(from[1])} Q${n((from[0] + to[0]) / 2)},${n((from[1] + to[1]) / 2 + lift)} ${n(to[0])},${n(to[1])}" ${pen}/>`;
+  }
+  const [lx, ly] = eyes[0], [rx, ry] = eyes[eyes.length - 1];
+  const arm = r * 1.3;
+  marks += `<path d="M${n(lx - r)},${n(ly)} L${n(lx - r - arm)},${n(ly - eye * 0.5)}" ${pen}/>`
+    + `<path d="M${n(rx + r)},${n(ry)} L${n(rx + r + arm)},${n(ry - eye * 0.5)}" ${pen}/>`;
+  return `<g class="spectacles">${marks}</g>`;
+}
+
+function blobSVG(genes, look) {
   const id = 'blob' + nextId++;
   const W = genes.size * 0.66;
   const H = genes.size * 1.05;
@@ -687,6 +713,7 @@ function blobSVG(genes) {
     + `<g class="mouth-open"><path d="${openPath}" fill="${c.mouth}"/><ellipse clip-path="url(#${id}m)" cx="0" cy="${n(mouthY + m * 0.95)}" rx="${n(m * 0.5)}" ry="${n(m * 0.4)}" fill="${c.tongue}"/></g>`
     + `<path class="mouth-flat" d="M${n(-m * 0.5)},${n(mouthY + m * 0.3)} L${n(m * 0.5)},${n(mouthY + m * 0.3)}" ${pen}/>`;
   inner += `<g class="front">${cheeks}<g class="eyes-normal">${dots}</g><g class="eyes-closed">${closed}</g><g class="eyes-happy">${glad}</g><g class="eyes-hurt">${squints}</g><g class="eyes-dead">${crosses}</g>${mouths}</g>`;
+  if (look && look.glasses) inner += spectacles(genes, W, H, eye);
 
   const [sx, sy] = SHINE_SPOT[genes.element === 'ghost' ? 'dome' : genes.shape];
   const shineX = W * sx, shineY = H * sy;
@@ -750,14 +777,29 @@ function addSharedGradients() {
   document.body.appendChild(holder.firstChild);
 }
 
-function svg(genes, size) { return blobSVG(cleanGenes(genes, size)); }
+function svg(genes, size, look) { return blobSVG(cleanGenes(genes, size), look); }
+
+// How a blob's life stage changes its look and its ways on the stage, from life_stage only:
+// an elder wears spectacles, and each stage has a class for style.css (stage-child, ...).
+// A child hops more than it walks, an elder walks a little less.
+const WANDER_SHARE = { child: 0.3, adult: 0.5, elder: 0.4 };
+function lookOf(lifeStage) { return { glasses: lifeStage === 'elder' }; }
+function stageClass(lifeStage) {
+  return Object.prototype.hasOwnProperty.call(SIZE_BY_STAGE, lifeStage) ? 'stage-' + lifeStage : null;
+}
+function wanderShare(lifeStage) {
+  return Object.prototype.hasOwnProperty.call(WANDER_SHARE, lifeStage) ? WANDER_SHARE[lifeStage] : WANDER_SHARE.adult;
+}
 
 // Node's test runner loads the drawing code without a page; the rest needs a browser.
-if (typeof module !== 'undefined') module.exports = { svg, cleanGenes, patternBand, sheenBand, ELEMENTS, SHAPES };
+if (typeof module !== 'undefined') module.exports = { svg, cleanGenes, patternBand, sheenBand, ELEMENTS, SHAPES, SIZE_BY_STAGE, lookOf, stageClass, wanderShare };
 if (typeof window === 'undefined') return;
 
 // ---------- wandering and hopping ----------
 const stillness = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// How long a walk across the stage takes, as the .blob transition in style.css.
+const WALK_MS = 2400;
 
 function hop(element) {
   element.classList.remove('hop');
@@ -797,16 +839,48 @@ function place(element, x, y, area) {
 
 function wander(element, stage) {
   const area = lane(stage);
-  const x = area.left + Math.random() * (area.right - area.left);
-  const y = area.low + Math.random() * (area.high - area.low);
+  walk(element, stage, area.left + Math.random() * (area.right - area.left),
+    area.low + Math.random() * (area.high - area.low), Math.random() < 0.8);
+}
+
+// Walks a blob to x, y (percent of the stage, kept inside the lane), facing the way it
+// goes, and hops at the end if `hopAfter`. Returns how long the walk takes, in ms.
+function walk(element, stage, toX, toY, hopAfter) {
+  const area = lane(stage);
+  const x = Math.min(area.right, Math.max(area.left, toX));
+  const y = Math.min(area.high, Math.max(area.low, toY));
   const from = parseFloat(element.style.left);
   element.style.setProperty('--turn', x < from ? '-1' : '1');
   element.classList.add('walking');
   place(element, x, y, area);
-  setTimeout(() => {
+  // One walk at a time: a walk cut short (by a drag, or a new walk) leaves no timer
+  // behind to stop the next walk early or to hop in the middle of something else.
+  clearTimeout(element.walkTimer);
+  element.walkTimer = setTimeout(() => {
     element.classList.remove('walking');
-    if (Math.random() < 0.8) hop(element);
-  }, 2400);
+    if (hopAfter) hop(element);
+  }, WALK_MS);
+  return WALK_MS;
+}
+
+// How far apart, in percent of the stage, two blobs stand side by side: most of a body
+// width, so they stand close without one hiding the other. 7 when nothing is measured.
+function besideGap(element, friend, stage) {
+  const across = stage.getBoundingClientRect().width;
+  const wide = (element.offsetWidth + friend.offsetWidth) / 2;
+  return across > 0 && wide > 0 ? (wide * 0.75 * 100) / across : 7;
+}
+
+// Walks a blob over to stand beside another, on the side it comes from, or on the other
+// side when that one is past the edge of the lane. Returns how long the walk takes, in ms.
+function walkTo(element, stage, friend) {
+  const area = lane(stage);
+  const fx = parseFloat(friend.style.left), fy = parseFloat(friend.style.bottom);
+  const gap = besideGap(element, friend, stage);
+  let side = parseFloat(element.style.left) < fx ? -1 : 1;
+  const fits = (towards) => fx + towards * gap >= area.left && fx + towards * gap <= area.right;
+  if (!fits(side) && fits(-side)) side = -side;
+  return walk(element, stage, fx + side * gap, fy, false);
 }
 
 // How far a press must move, in pixels, before it is a drag and no longer a click.
@@ -836,6 +910,7 @@ function draggable(element, stage, onStart) {
     if (!press.moving) {
       if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_START) return;
       press.moving = true;
+      clearTimeout(element.walkTimer);
       element.classList.remove('walking');
       element.classList.add('dragging');
       onStart();
@@ -889,8 +964,12 @@ function addBlob(stage, blob, x, y) {
   } else {
     element.setAttribute('aria-hidden', 'true');
   }
-  const size = blob.size || SIZE_BY_STAGE[blob.life_stage];
-  element.innerHTML = '<span class="hopper">' + svg(blob.genes, size) + '</span>';
+  const hopper = document.createElement('span');
+  hopper.className = 'hopper';
+  element.appendChild(hopper);
+  element.hopper = hopper;
+  element.blobLook = { genes: blob.genes, size: blob.size };
+  drawStage(element, blob.life_stage);
   // A stage with data-names writes each blob's name under it.
   if (blob.name && 'names' in stage.dataset) {
     const label = document.createElement('span');
@@ -931,8 +1010,9 @@ function addBlob(stage, blob, x, y) {
   if (on.drag) draggable(element, stage, () => { held = true; clearTimeout(element.pressTimer); });
   if (stillness.matches) return element;
   const again = () => {
-    if (!document.hidden && !element.classList.contains('dragging')) {
-      if (Math.random() < 0.5) wander(element, stage); else hop(element);
+    // A blob being held, or spending time with a friend (activities.js), stays put.
+    if (!document.hidden && !element.classList.contains('dragging') && !element.classList.contains('together')) {
+      if (Math.random() < wanderShare(element.dataset.lifeStage)) wander(element, stage); else hop(element);
     }
     element.roamTimer = setTimeout(again, 2600 + Math.random() * 3800);
   };
@@ -975,6 +1055,7 @@ function add(stage, blob) {
 // dropped, so its card does not open after it has gone, and so is the keyboard's focus.
 function remove(element) {
   clearTimeout(element.roamTimer);
+  clearTimeout(element.walkTimer);
   clearTimeout(element.hopTimer);
   clearTimeout(element.pressTimer);
   if (element.dropDrag) element.dropDrag();
@@ -984,6 +1065,28 @@ function remove(element) {
   setTimeout(() => element.remove(), LEAVE_MS);
 }
 
+// Draws a blob on the stage for its life stage: its size, an elder's spectacles, and
+// the stage-child, stage-adult or stage-elder class style.css reads. Used when it is
+// put on the stage, and again when it grows up while the page is open.
+function drawStage(element, lifeStage) {
+  const look = element.blobLook || {};
+  const size = look.size || SIZE_BY_STAGE[lifeStage];
+  element.hopper.innerHTML = svg(look.genes, size, lookOf(lifeStage));
+  Object.keys(SIZE_BY_STAGE).forEach((name) => element.classList.remove('stage-' + name));
+  const stageName = stageClass(lifeStage);
+  if (stageName) element.classList.add(stageName);
+  if (lifeStage) element.dataset.lifeStage = lifeStage; else delete element.dataset.lifeStage;
+}
+
+// A blob on the stage that has grown up: drawn again for its new stage, with a hop.
+// Nothing happens if it is already drawn for that stage.
+function restage(element, lifeStage) {
+  if (!element.hopper || element.dataset.lifeStage === lifeStage) return false;
+  drawStage(element, lifeStage);
+  if (!stillness.matches) hop(element);
+  return true;
+}
+
 // The name under a blob on the stage, after the player names or renames it.
 function rename(element, name) {
   element.setAttribute('aria-label', name);
@@ -991,5 +1094,5 @@ function rename(element, name) {
   if (label) label.textContent = name;
 }
 
-window.BlobGod = { svg, randomGenes, cleanGenes, roam, add, remove, rename, dropPoint, SIZE_BY_STAGE };
+window.BlobGod = { svg, randomGenes, cleanGenes, roam, add, remove, rename, restage, dropPoint, walkTo, SIZE_BY_STAGE };
 })();

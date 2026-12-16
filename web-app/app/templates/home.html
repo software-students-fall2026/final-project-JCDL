@@ -198,9 +198,17 @@
 {% endblock %}
 
 {% block content %}
+{% if ended %}
+<h2>Your world has ended</h2>
+<p class="intro">Every blob has died, so your world has ended. Start again and four new founders arrive in an empty Meadow.</p>
+<form method="post" action="{{ url_for('world.new_world') }}">
+  <button class="btn primary" type="submit">Start again</button>
+</form>
+{% else %}
 <h2>No world yet</h2>
 <p class="intro">You have no world yet. Start one and four founder blobs arrive in an empty Meadow.</p>
 <form method="post" action="{{ url_for('world.new_world') }}">
   <button class="btn primary" type="submit">Start a world</button>
 </form>
+{% endif %}
 {% endblock %}

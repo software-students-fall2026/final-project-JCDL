@@ -576,6 +576,12 @@ function syncStage(state) {
       const card = data.cards[id] || {};
       window.BlobGod.add(stage, { id, name: card.name, genes: card.genes, life_stage: card.life_stage });
     });
+    // A blob that grew up since it was drawn is drawn again for its new stage, in place.
+    home.filter((id) => before.indexOf(id) !== -1).forEach((id) => {
+      const element = stage.querySelector('.blob[data-blob-id="' + id + '"]:not(.leaving)');
+      const card = data.cards[id];
+      if (element && card && card.life_stage && window.BlobGod.restage) window.BlobGod.restage(element, card.life_stage);
+    });
   }
   data.home = home.slice();
   if (changed) showStageNote(home.length > 0);
@@ -588,6 +594,7 @@ function syncStage(state) {
 // older answer would bring back a blob that has just died or left.
 let asked = 0;
 let followed = 0;
+let ended = false; // the world is gone and the page is being drawn again
 // After the player changes something (a name), reads already on their way are older than
 // that change, so the blobs and cards skip them and wait for the next one.
 function skipReadsOnTheirWay() { followed = asked + 1; }
@@ -600,6 +607,12 @@ async function refresh() {
   const number = asked;
   try {
     const response = await fetch('/meadow/state', { headers: { Accept: 'application/json' } });
+    // No world any more: its last blob died. The page drawn again says so and offers
+    // to start again. Once only, however many reads were on their way.
+    if (response.status === 404 && !response.redirected) {
+      if (!ended) { ended = true; window.location.reload(); }
+      return;
+    }
     if (!response.ok) return;
     state = await response.json();
   } catch (error) {

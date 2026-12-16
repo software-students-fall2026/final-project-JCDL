@@ -369,3 +369,87 @@ def test_love_bar_opens_the_refill_pop_up(client, db, signup):
     assert b'data-open="love-info"' in page and b'id="love-info"' in page
     # An empty pool of the default 5 fills in 4 hours at the default pace.
     assert b'"refill": {"per_minute": 0.0208, "seconds_to_full": 14400}' in page
+
+
+def end_world(db, world_id):
+    """The engine's write when the last blob dies: every blob dead, the world ended."""
+    db.blobs.update_many({"world_id": world_id}, {"$set": {"alive": False}})
+    db.worlds.update_one(
+        {"_id": world_id},
+        {
+            "$set": {
+                "status": "ended",
+                "ended_at": datetime(2026, 2, 1, tzinfo=timezone.utc),
+            }
+        },
+    )
+
+
+def test_ended_world_offers_to_start_again(client, db, signup):
+    """When every blob has died the page says the world ended and offers a new one."""
+    signup()
+    user = db.users.find_one()
+    db.actions.update_many({}, {"$set": {"status": "done"}})
+    end_world(db, make_world(db, user["_id"]))
+    page = client.get("/").data.decode()
+    assert "Your world has ended" in page
+    assert "Every blob has died, so your world has ended." in page
+    assert ">Start again</button>" in page
+    assert 'action="/world/new"' in page
+    assert "No world yet" not in page
+    assert "Your world is being made" not in page
+
+
+def test_start_again_asks_for_one_new_world(client, db, signup):
+    """Start again adds one create_world action, and pressing it twice adds no second."""
+    signup()
+    user = db.users.find_one()
+    db.actions.update_many({}, {"$set": {"status": "done"}})
+    end_world(db, make_world(db, user["_id"]))
+    response = client.post("/world/new")
+    assert response.headers["Location"] == "/"
+    client.post("/world/new")
+    pending = list(db.actions.find({"type": "create_world", "status": "pending"}))
+    assert len(pending) == 1
+    assert pending[0]["user_id"] == user["_id"]
+    assert db.worlds.count_documents({}) == 1  # the web app still never writes worlds
+    assert b"Your world is being made" in client.get("/").data
+
+
+def test_player_who_never_had_a_world_is_not_told_it_ended(client, db, signup):
+    """No world and no ended world: the first-time page, not the ended one."""
+    signup()
+    db.actions.update_many({}, {"$set": {"status": "rejected"}})
+    page = client.get("/").data.decode()
+    assert "No world yet" in page and ">Start a world</button>" in page
+    assert "Your world has ended" not in page
+
+
+def test_someone_elses_ended_world_is_not_the_players(client, db, signup):
+    """Another player's ended world never makes this player's page say theirs ended."""
+    end_world(db, make_world(db, ObjectId()))
+    signup()
+    db.actions.update_many({}, {"$set": {"status": "rejected"}})
+    assert b"Your world has ended" not in client.get("/").data
+
+
+def test_new_world_after_an_ended_one_shows_the_meadow(client, db, signup):
+    """Once the new world exists, the old ended one no longer shows."""
+    signup()
+    user = db.users.find_one()
+    db.actions.update_many({}, {"$set": {"status": "done"}})
+    end_world(db, make_world(db, user["_id"]))
+    make_world(db, user["_id"])
+    page = client.get("/").data.decode()
+    assert "Your Meadow" in page
+    assert "Your world has ended" not in page
+
+
+def test_meadow_state_is_gone_once_the_world_ends(client, db, signup):
+    """The Meadow's poll is told not found, which makes the page draw itself again."""
+    signup()
+    user = db.users.find_one()
+    world_id = make_world(db, user["_id"])
+    assert client.get("/meadow/state").status_code == 200
+    end_world(db, world_id)
+    assert client.get("/meadow/state").status_code == 404

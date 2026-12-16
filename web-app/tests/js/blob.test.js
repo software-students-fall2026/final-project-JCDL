@@ -5,7 +5,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { svg, cleanGenes, patternBand, sheenBand, ELEMENTS, SHAPES } = require('../../static/blob.js');
+const {
+  svg, cleanGenes, patternBand, sheenBand, ELEMENTS, SHAPES, SIZE_BY_STAGE, lookOf, stageClass, wanderShare,
+} = require('../../static/blob.js');
 
 // What blob.js drew before pattern and sheen were drawn, saved from that version.
 const before = require(path.join(__dirname, 'fixtures', 'blob-before.json'));
@@ -171,4 +173,40 @@ test('the gradients an element brings are named after their own blob', () => {
   const id = (markup) => markup.match(/<linearGradient id="(blob\d+cap)"/)[1];
   assert.notStrictEqual(id(one), id(two));
   assert.ok(one.includes(`fill="url(#${id(one)})"`));
+});
+
+test('an elder wears spectacles, and a child and an adult do not', () => {
+  assert.deepStrictEqual(lookOf('elder'), { glasses: true });
+  ['child', 'adult', undefined, 'toString'].forEach((stage) => assert.deepStrictEqual(lookOf(stage), { glasses: false }));
+});
+
+test('spectacles are drawn with a rim for every eye, for every eye count', () => {
+  for (let eyes = 1; eyes <= 5; eyes += 1) {
+    const genes = { eyes, hue: 200 };
+    const glasses = svg(genes, 80, { glasses: true });
+    const block = glasses.match(/<g class="spectacles">(.*?)<\/g>/);
+    assert.ok(block, `eyes ${eyes}`);
+    const rims = (block[1].match(/<circle[^>]*stroke="#c9962b"/g) || []).length;
+    assert.strictEqual(rims, eyes, `eyes ${eyes}`);
+    assert.ok(!/NaN|undefined/.test(block[1]), `eyes ${eyes}`);
+    assert.ok(!svg(genes, 80).includes('spectacles'), `eyes ${eyes}`);
+    assert.ok(!svg(genes, 80, { glasses: false }).includes('spectacles'), `eyes ${eyes}`);
+  }
+});
+
+test('a blob is born small and grows with age (game spec, section 3)', () => {
+  assert.ok(SIZE_BY_STAGE.child < SIZE_BY_STAGE.adult && SIZE_BY_STAGE.adult <= SIZE_BY_STAGE.elder);
+});
+
+test('each life stage has its own class on the stage, and anything else has none', () => {
+  assert.strictEqual(stageClass('child'), 'stage-child');
+  assert.strictEqual(stageClass('adult'), 'stage-adult');
+  assert.strictEqual(stageClass('elder'), 'stage-elder');
+  [undefined, null, 'baby', 'toString', 'constructor'].forEach((stage) => assert.strictEqual(stageClass(stage), null));
+});
+
+test('a child hops more than it walks, an elder walks less than an adult', () => {
+  assert.ok(wanderShare('child') < wanderShare('elder') && wanderShare('elder') < wanderShare('adult'));
+  assert.strictEqual(wanderShare(undefined), wanderShare('adult'));
+  assert.strictEqual(wanderShare('toString'), wanderShare('adult'));
 });
