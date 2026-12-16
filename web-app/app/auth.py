@@ -2,10 +2,12 @@
 
 import functools
 import re
+from urllib.parse import urlsplit
 
 from bson import ObjectId
 from flask import (
     Blueprint,
+    abort,
     flash,
     g,
     redirect,
@@ -32,6 +34,25 @@ def validate(username, password):
     if len(password) < MIN_PASSWORD_LENGTH:
         return f"Passwords need at least {MIN_PASSWORD_LENGTH} characters."
     return None
+
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+@bp.before_app_request
+def refuse_cross_site_post():
+    """Refuse a form post or click that another site sent as this player.
+
+    Browsers name the page a post came from in `Origin`, or else `Referer`.
+    Only the host is compared, so a proxy in front that adds HTTPS still
+    matches. A post that names neither header (not a browser) is let through;
+    the SameSite cookie covers older browsers.
+    """
+    if request.method in SAFE_METHODS:
+        return
+    source = request.headers.get("Origin") or request.headers.get("Referer")
+    if source and urlsplit(source).netloc != request.host:
+        abort(403)
 
 
 @bp.before_app_request

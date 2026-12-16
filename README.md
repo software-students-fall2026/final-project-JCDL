@@ -81,6 +81,7 @@ They live in `.env`, which is never committed. [env.example](env.example) is the
 | Setting | What it is |
 |---|---|
 | `SECRET_KEY` | Signs the login sessions. Required. Use a long random value and keep it private. |
+| `SESSION_COOKIE_SECURE` | Set to `true` only when the site is served over HTTPS, so the login cookie is sent over HTTPS alone. Leave it `false` otherwise, or logging in stops working. |
 | `MONGO_DBNAME` | The name of the database. |
 | `TICK_SECONDS` | How many seconds the engine waits between updates of the worlds. |
 | `MONGO_URI` | Where MongoDB is, when you run a service without Docker. Docker Compose ignores it. |
