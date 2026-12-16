@@ -80,7 +80,9 @@ def home():
     world = active_world(user_id)
     if world is None:
         waiting = pending_create_world(user_id) is not None
-        return render_template("home.html", world=None, waiting=waiting)
+        return render_template(
+            "home.html", world=None, waiting=waiting, ended=world_has_ended(user_id)
+        )
 
     db = get_db()
     db.users.update_one({"_id": user_id}, {"$set": {"last_seen_at": now()}})
@@ -256,6 +258,18 @@ def blob_cards(blobs, love_max, trips=None, love_full=None):
         }
         for blob in blobs
     }
+
+
+def world_has_ended(user_id):
+    """Whether the player's last world ended, so they start again rather than begin.
+
+    Only asked when the player has no active world. Ended worlds stay in the
+    database while the account exists (data contract, `worlds`).
+    """
+    return (
+        get_db().worlds.find_one({"user_id": user_id, "status": "ended"}, {"_id": 1})
+        is not None
+    )
 
 
 def own_world_or_404():
