@@ -121,6 +121,8 @@ Our advice to a team starting the same project: settle the spec and the data con
 
 ### Carina Ilie
 
+I used Claude projects – it works like a chat folder, but you have an agent managing other agents (threads). The way I used it was by making sure all the agents know the ground rules. I laid out all the course rules, alongside which documents were the “bible docs” (such as Claude.md, specs etc). For the first few features, I made sure the agents understood the workflow. Claude projects became particularly helpful when someone needed a PR checked and approved, and we were all on the go. It allowed me to do an audit and merge a teammate’s PR from my phone. The agentic workflow turned out to be much more challenging than I expected but I really enjoyed it!
+
 ### Abubakar Diallo
 
 I handled Docker, CI/CD, deployment to the DigitalOcean Droplet, and some of my teammates' work. The agent followed our team rules and the course requirements, and nothing was committed without my approval. It wrote the YAML and docs I couldn't, but I checked and tested everything before merging. I learned to be specific: when I was vague, it fixed the wrong task, added things outside the requirements, and once pulled my private chats into the project. I learned Docker, CI/CD, deployment, guardrails and agent supervision, and used Claude in Chrome for repetitive setup while I entered personal details myself. Next time I'd set stronger hooks and CLAUDE.md rules from the start, so that sensitive data, like a private key pasted by mistake, gets redacted automatically.
