@@ -32,6 +32,11 @@ jobs:
       - name: Run the tests
         # pyproject.toml makes this fail under 80% coverage.
         run: pipenv run pytest
+      - name: Run the page-script tests
+        # Node's own test runner, preinstalled on the runner. No packages.
+        run: |
+          node --version
+          node --test tests/js/*.test.js
 
   build:
     name: Build the image
