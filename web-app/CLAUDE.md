@@ -11,7 +11,7 @@ Run these from inside `web-app/`.
 | Install | `pipenv sync --dev` |
 | Test with coverage | `pipenv run pytest` |
 | Run one test | `pipenv run pytest tests/test_file.py::test_name` |
-| Test the page scripts | `node --test tests/js/*.test.js` (Node's own runner, no packages; CI does not run it yet) |
+| Test the page scripts | `node --test tests/js/*.test.js` (Node's own runner, no packages; CI runs it after `pytest`) |
 | Format | `pipenv run black .` |
 | Lint | `pipenv run pylint $(git ls-files '*.py')` |
 | Run locally | Start MongoDB with `docker compose up -d mongodb` from the repository root, then `pipenv run flask --app app run`. Settings come from `.env`, see `../env.example` |
