@@ -106,6 +106,10 @@ function meadow(t, { cards, home, still = false, names = false }) {
   const pageListeners = {};
   const fetch = async (url) => {
     if (url === '/meadow/state') {
+      // The world has ended: not found, as own_world_or_404 answers. Or the login has
+      // run out, and the fetch followed the redirect to the login page.
+      if (server.gone) return { ok: false, status: 404, redirected: false };
+      if (server.loggedOut) return { ok: true, status: 200, redirected: true, json: async () => { throw new Error('html'); } };
       const answer = JSON.parse(JSON.stringify({
         world: { love_pool: 50, love_cap: 100, living: Object.keys(server.cards).length, capacity: 8, deity_points: 0 },
         cards: server.cards,
@@ -469,4 +473,22 @@ test('the open blob list and the Map pills follow a blob leaving on a trip', asy
   assert.strictEqual(page.roster.children.length, 2);
   assert.ok(page.roster.find((one) => one.textContent === 'Adult · Exploring'), 'the list says b is exploring');
   assert.strictEqual(page.pills.children.map((one) => one.textContent).join(), 'Exploring: 1');
+});
+
+test('when the world ends the page draws itself again, once, to offer a new world', async (t) => {
+  const page = meadow(t, { cards: { a: card('a') }, home: ['a'] });
+  page.server.gone = true;
+  page.server.delays = [];
+  await Promise.all([page.refresh(), page.refresh()]); // two reads on their way at once
+  assert.strictEqual(page.reloads, 1);
+  await wait(t, REFRESH_MS * 2 + 100); // the timer keeps asking until the page goes
+  assert.strictEqual(page.reloads, 1);
+});
+
+test('a login that ran out is not taken for an ended world', async (t) => {
+  const page = meadow(t, { cards: { a: card('a') }, home: ['a'] });
+  page.server.loggedOut = true;
+  await page.refresh();
+  assert.strictEqual(page.reloads, 0);
+  assert.deepStrictEqual(page.ids(), ['a']);
 });
